@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileUp, HandCoins, Plus, QrCode, Trash2, Users } from "lucide-react";
+import { FileUp, HandCoins, Pencil, Plus, QrCode, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { deleteTeam } from "@/app/admin/teams/actions";
 import { CorrectionDialog } from "@/components/admin/correction-dialog";
 import { MembersImportDialog } from "@/components/admin/members-import-dialog";
+import { TeamEditDialog } from "@/components/admin/team-edit-dialog";
 import { TeamMembersDialog } from "@/components/admin/team-members-dialog";
 import { TeamCreateDialog } from "@/components/admin/team-create-dialog";
 import { TeamQrDialog } from "@/components/admin/team-qr-dialog";
@@ -70,6 +71,7 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
   const [creating, setCreating] = useState(false);
   const [membersTeam, setMembersTeam] = useState<TeamRow | null>(null);
   const [importing, setImporting] = useState(false);
+  const [editTeam, setEditTeam] = useState<TeamRow | null>(null);
 
   const runDelete = async () => {
     if (!deleting) return;
@@ -123,9 +125,9 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
         <DataTable
           caption="Peringkat langsung semua tim"
           head={["#", "Tim", "Anggota", "Saldo", "Nilai aset", "Total", ""]}
-          // Kolom aksi punya lebar sendiri (empat tombol 36 px + jarak + padding): tanpa itu ia menyusut dan tombolnya menutupi Total.
-          widths={[80, 190, 96, 130, 140, 140, 200]}
-          minWidth={976}
+          // Kolom aksi punya lebar sendiri (lima tombol 36 px + jarak + padding): tanpa itu ia menyusut dan tombolnya menutupi Total.
+          widths={[80, 190, 96, 130, 140, 140, 252]}
+          minWidth={1028}
           align={["left", "left", "right", "right", "right", "right", "right"]}
         >
           {rows.map((r, i) => (
@@ -153,6 +155,13 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
                     label={`Koreksi saldo ${r.name}`}
                     tooltip="Koreksi saldo"
                     onClick={() => setCorrect(r.teamId)}
+                  />
+                  <IconButton
+                    variant="secondary"
+                    icon={Pencil}
+                    label={`Ubah ${r.name}`}
+                    tooltip="Ubah nama tim"
+                    onClick={() => setEditTeam(r)}
                   />
                   <IconButton
                     variant="secondary"
@@ -187,11 +196,12 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
         </DataTable>
         <p className="text-ink-muted text-sm">
           Total = saldo + nilai aset menurut harga tayang saat ini. Koreksi saldo mengubah saldo bebas, wajib
-          beralasan, dan tercatat di audit. Anggota mengelola daftar peserta tim; Impor anggota mengisi banyak
-          tim sekaligus dari CSV (mengganti anggota tim yang ada di berkas). Lihat QR menampilkan kartu tim
-          untuk diunduh ulang; setiap pembukaan tercatat di audit. Hapus menghilangkan tim beserta akun login
-          dan kartu QR-nya; hanya bisa saat status game Setup dan untuk tim tanpa saldo atau riwayat (Reset
-          game mengosongkannya).
+          beralasan, dan tercatat di audit. Ubah mengganti nama tim (boleh kapan saja, termasuk saat game
+          berjalan). Anggota mengelola daftar peserta tim; Impor anggota mengisi banyak tim sekaligus dari CSV
+          (mengganti anggota tim yang ada di berkas). Lihat QR menampilkan kartu tim untuk diunduh ulang;
+          setiap pembukaan tercatat di audit. Hapus menghilangkan tim beserta akun login dan kartu QR-nya;
+          hanya bisa saat status game Setup dan untuk tim tanpa saldo atau riwayat (Reset game
+          mengosongkannya).
         </p>
         {blockedReason ? (
           <p id="hapus-tim-alasan" className="text-bad-text text-sm font-medium">
@@ -242,6 +252,15 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
         onConfirm={() => void runDelete()}
       />
 
+      <TeamEditDialog
+        team={editTeam ? { id: editTeam.teamId, name: editTeam.name } : null}
+        onOpenChange={(o) => !o && setEditTeam(null)}
+        onDone={(name) => {
+          toast.success(`Tim diganti nama menjadi ${name}.`);
+          setEditTeam(null);
+          void refresh();
+        }}
+      />
       <TeamMembersDialog
         team={membersTeam ? { id: membersTeam.teamId, name: membersTeam.name } : null}
         onOpenChange={(o) => !o && setMembersTeam(null)}

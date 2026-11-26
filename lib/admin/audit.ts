@@ -36,6 +36,7 @@ export function categoryOf(action: string): AuditCategory {
     action === "adjust_cash" ||
     action === "rotate_qr" ||
     action === "create_team" ||
+    action === "rename_team" ||
     action === "delete_team" ||
     action === "view_team_qr" ||
     action === "import_members" ||
@@ -56,6 +57,8 @@ export function categoryOf(action: string): AuditCategory {
       "upsert_post",
       "create_guard",
       "create_pic",
+      "update_post",
+      "reset_post_password",
       "delete_post",
     ].includes(action)
   )
@@ -119,6 +122,19 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       return `${team} ${signed(num(p.delta))} · alasan: ${str(p.reason)}`;
     case "create_team":
       return `Tim baru: ${str(p.name)} (${str(p.username)})`;
+    case "rename_team":
+      return `Tim diganti nama: ${str(p.before)} → ${str(p.after)}`;
+    case "update_post": {
+      const nameChanged = str(p.name_before) !== str(p.name_after);
+      const locChanged = str(p.location_before) !== str(p.location_after);
+      const parts = [
+        nameChanged ? `${str(p.name_before)} → ${str(p.name_after)}` : str(p.name_after),
+        locChanged ? `lokasi ${str(p.location_before)} → ${str(p.location_after)}` : null,
+      ].filter(Boolean);
+      return `Pos diubah: ${parts.join(", ")}`;
+    }
+    case "reset_post_password":
+      return `Kata sandi akun ${post} diatur ulang`;
     case "create_guard":
       return `Penjaga baru: ${str(p.username)} + ${post}`;
     case "create_pic":

@@ -239,3 +239,53 @@ describe("ringkasan anggota tim", () => {
     ]);
   });
 });
+
+describe("ubah tim dan pos", () => {
+  it("ganti nama tim memuat nama lama dan baru, kategori koreksi", () => {
+    const [r] = buildAuditRows(
+      [row("rename_team", { team_id: "t1", before: "Elang", after: "Elang Emas" }, "ad")],
+      lookup,
+    );
+    expect(r.category).toBe("koreksi");
+    expect(r.summary).toBe("Tim diganti nama: Elang → Elang Emas");
+  });
+  it("ubah pos menyebut hanya bagian yang berubah", () => {
+    const rows = buildAuditRows(
+      [
+        row(
+          "update_post",
+          {
+            post_id: "p1",
+            name_before: "Pos 3 · A",
+            name_after: "Pos 3 · B",
+            location_before: "Aula",
+            location_after: "Aula",
+          },
+          "ad",
+        ),
+        row(
+          "update_post",
+          {
+            post_id: "p1",
+            name_before: "Pos 3 · A",
+            name_after: "Pos 3 · A",
+            location_before: "Aula",
+            location_after: "Lapangan",
+          },
+          "ad",
+        ),
+      ],
+      lookup,
+    );
+    expect(rows.map((x) => x.summary)).toEqual([
+      "Pos diubah: Pos 3 · A → Pos 3 · B",
+      "Pos diubah: Pos 3 · A, lokasi Aula → Lapangan",
+    ]);
+    expect(categoryOf("update_post")).toBe("pos");
+  });
+  it("reset kata sandi pos tidak memuat kata sandi", () => {
+    const [r] = buildAuditRows([row("reset_post_password", { post_id: "p1", guard_id: "g1" }, "ad")], lookup);
+    expect(r.category).toBe("pos");
+    expect(r.summary).toBe("Kata sandi akun Pos 3 · Merakit diatur ulang");
+  });
+});

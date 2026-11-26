@@ -5,7 +5,14 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import { mapRpcError } from "@/lib/errors";
 import { authEmail } from "@/lib/qr";
 import type { ActionResult } from "@/lib/schemas/common";
-import { createPostSchema, deletePostSchema, setPostOpenSchema } from "@/lib/schemas/admin";
+import { splitPostName } from "@/lib/guard/data";
+import {
+  createPostSchema,
+  deletePostSchema,
+  resetPostPasswordSchema,
+  setPostOpenSchema,
+  updatePostSchema,
+} from "@/lib/schemas/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, ServiceKeyMissing } from "@/lib/supabase/service";
 
@@ -135,6 +142,102 @@ export async function createPost(input: unknown): Promise<ActionResult<NewPost>>
     payload: { guard_id: guardId, username: guardUsername, post_id: postId },
   });
   return { ok: true, data: { postId, name, guardUsername, kind } };
+}
+
+/**
+ * Ubah nama game dan lokasi pos atau lomba (`admin_update_post`): boleh di semua status game (hanya label; hadiah terhubung lewat id).
+ * Awalan nomor ("Pos 3 · " atau "Lomba 2 · ") dipertahankan dari nama yang tersimpan; jenis dan penjaga/PIC tidak berubah. Hanya admin
+ * (dicek di database); tercatat di audit (`update_post`) dengan nilai sebelum dan sesudah. Tanpa kunci service role.
+ */
+export async function updatePost(input: unknown): Promise<ActionResult<{ name: string }>> {
+  const parsed = updatePostSchema.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      message: "Nama game dan lokasi 2+ huruf.",
+      code: "invalid_input",
+      retryable: false,
+    };
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("posts")
+    .select("name")
+    .eq("id", parsed.data.postId)
+    .maybeSingle();
+  if (!current)
+    return { ok: false, message: "Pos tidak ditemukan.", code: "post_not_found", retryable: false };
+  const { label } = splitPostName(current.name);
+  const name = label ? `${label} · ${parsed.data.gameName}` : parsed.data.gameName;
+  const { error } = await supabase.rpc("admin_update_post", {
+    p_post_id: parsed.data.postId,
+    p_name: name,
+    p_location: parsed.data.location,
+  });
+  if (error) {
+    const mapped = mapRpcError(error);
+    if (!mapped.code && !mapped.retryable)
+      console.error("[admin_update_post] galat tak terduga:", error.message);
+    return { ok: false, ...mapped };
+  }
+  return { ok: true, data: { name } };
+}
+
+/**
+ * Atur ulang kata sandi akun penjaga (pos rally) atau PIC (lomba) milik sebuah pos. Admin diperiksa dulu, lalu kata sandi diganti
+ * lewat Auth admin (service role). Kata sandi baru diisi admin dan tidak dikembalikan atau dicatat; audit (`reset_post_password`)
+ * hanya memuat id pos dan akun. Sesi yang sedang berjalan tetap sampai habis; kata sandi baru dipakai untuk masuk berikutnya.
+ */
+export async function resetPostPassword(input: unknown): Promise<ActionResult> {
+  const parsed = resetPostPasswordSchema.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      message: "Kata sandi minimal 8 karakter.",
+      code: "invalid_input",
+      retryable: false,
+    };
+  const supabase = await createClient();
+  const adminId = await requireAdmin(supabase);
+  if (!adminId) return { ok: false, message: "Hanya admin.", code: "forbidden", retryable: false };
+
+  let svc: ReturnType<typeof createServiceClient>;
+  try {
+    svc = createServiceClient();
+  } catch (e) {
+    if (e instanceof ServiceKeyMissing)
+      return {
+        ok: false,
+        message:
+          "Kunci layanan server belum diatur (SUPABASE_SERVICE_ROLE_KEY di .env.local), lalu mulai ulang server.",
+        code: "service_key_missing",
+        retryable: false,
+      };
+    throw e;
+  }
+
+  const { data: post } = await svc
+    .from("posts")
+    .select("guard_id")
+    .eq("id", parsed.data.postId)
+    .maybeSingle();
+  if (!post?.guard_id)
+    return { ok: false, message: "Pos tidak ditemukan.", code: "post_not_found", retryable: false };
+  const updated = await svc.auth.admin.updateUserById(post.guard_id, { password: parsed.data.password });
+  if (updated.error) {
+    console.error("[resetPostPassword] updateUserById gagal:", updated.error.message);
+    return {
+      ok: false,
+      message: "Kata sandi gagal diganti (terlalu lemah?). Coba kata sandi lain.",
+      code: null,
+      retryable: false,
+    };
+  }
+  await svc.from("audit_log").insert({
+    actor_id: adminId,
+    action: "reset_post_password",
+    payload: { post_id: parsed.data.postId, guard_id: post.guard_id },
+  });
+  return { ok: true, data: undefined };
 }
 
 /**

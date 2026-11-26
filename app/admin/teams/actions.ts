@@ -7,7 +7,13 @@ import { qrDataUrl } from "@/lib/admin/qr-png";
 import { mapRpcError } from "@/lib/errors";
 import { authEmail, formatTeamQr } from "@/lib/qr";
 import type { ActionResult } from "@/lib/schemas/common";
-import { adjustCashSchema, createTeamSchema, deleteTeamSchema, viewTeamQrSchema } from "@/lib/schemas/admin";
+import {
+  adjustCashSchema,
+  createTeamSchema,
+  deleteTeamSchema,
+  renameTeamSchema,
+  viewTeamQrSchema,
+} from "@/lib/schemas/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, ServiceKeyMissing } from "@/lib/supabase/service";
 
@@ -124,6 +130,29 @@ export async function createTeam(input: unknown): Promise<ActionResult<NewTeam>>
   });
   const qr = await qrDataUrl(formatTeamQr({ username, token }));
   return { ok: true, data: { teamId: id, name, username, qr } };
+}
+
+/**
+ * Ganti nama tim (`admin_rename_team`): boleh di semua status game (nama hanya label; saldo, aset, dan riwayat terhubung lewat id).
+ * Hanya admin (dicek di database); nama kembar tanpa membedakan huruf ditolak (`team_name_taken`). Nama di tabel tim dan profil
+ * berubah sekaligus; QR, username, dan kode cadangan tidak. Nama lama dan baru tercatat di audit (`rename_team`). Tanpa kunci service role.
+ */
+export async function renameTeam(input: unknown): Promise<ActionResult<{ name: string }>> {
+  const parsed = renameTeamSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, message: "Nama tim 2–40 huruf.", code: "invalid_input", retryable: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_rename_team", {
+    p_team_id: parsed.data.teamId,
+    p_name: parsed.data.name,
+  });
+  if (error) {
+    const mapped = mapRpcError(error);
+    if (!mapped.code && !mapped.retryable)
+      console.error("[admin_rename_team] galat tak terduga:", error.message);
+    return { ok: false, ...mapped };
+  }
+  return { ok: true, data: { name: String(data) } };
 }
 
 export type TeamQrView = { teamId: string; name: string; username: string; qr: string | null };

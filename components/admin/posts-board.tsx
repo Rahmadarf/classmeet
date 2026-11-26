@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DoorClosed, DoorOpen, Plus, Trash2 } from "lucide-react";
+import { DoorClosed, DoorOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deletePost, setPostOpen } from "@/app/admin/posts/actions";
 import { PostCreateDialog } from "@/components/admin/post-create-dialog";
+import { PostEditDialog } from "@/components/admin/post-edit-dialog";
 import { PageHeader } from "@/components/shell/page-header";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card } from "@/components/ui/card";
@@ -29,6 +30,7 @@ const GAME_POLL_MS = 5_000;
  * N Tidak tersedia". Admin bisa mengubah ketersediaan pos (Tersedia / Tidak tersedia) lewat `admin_set_post_open` (docs/04 §3.9), dinonaktifkan saat game
  * selesai. Hapus pos (beserta akun penjaganya; konfirmasi) HANYA saat status game Setup: status dibaca langsung (kunci
  * `admin/game`), tombol diblokir dengan alasan selain Setup, dan database menegakkan aturan yang sama (`admin_delete_post`).
+ * Ubah (nama game, lokasi, dan atur ulang kata sandi penjaga/PIC) boleh di semua status game: hanya label, hadiah terhubung lewat id.
  * Berubah lewat Realtime `posts`.
  */
 export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; initialGame: AdminGame }) {
@@ -55,6 +57,7 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<AdminPost | null>(null);
   const [filter, setFilter] = useState<"all" | "rally" | "lomba">("all");
 
   useRealtime("admin-posts", [
@@ -155,8 +158,8 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
         <DataTable
           caption="Daftar pos"
           head={["No", "Game", "Lokasi", "Penjaga / PIC", "Total hadiah", "Status", ""]}
-          widths={[64, 170, 170, 150, 150, 160, 140]}
-          minWidth={960}
+          widths={[64, 170, 170, 150, 150, 160, 176]}
+          minWidth={996}
         >
           {shown.map((p) => (
             <tr key={p.id}>
@@ -205,6 +208,13 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
                     />
                   )}
                   <IconButton
+                    variant="secondary"
+                    icon={Pencil}
+                    label={`Ubah ${p.title}`}
+                    tooltip={p.kind === "lomba" ? "Ubah lomba" : "Ubah pos"}
+                    onClick={() => setEditing(p)}
+                  />
+                  <IconButton
                     variant="danger"
                     icon={Trash2}
                     label={`Hapus ${p.title}`}
@@ -226,8 +236,9 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
           memulai permainan; Tidak tersedia = pos penuh atau permainan sedang dimulai. Penjaga dan admin bisa
           mengubahnya. Lomba (dijaga PIC lomba) tidak punya status buka/tutup.
           {finished ? " Game selesai: status pos tidak bisa diubah." : ""} Total hadiah mengikuti halaman
-          Hadiah. Hapus menghilangkan pos beserta akun penjaganya; hanya bisa saat status game Setup dan untuk
-          pos yang belum pernah memberi hadiah (Reset game mengosongkan hadiah).
+          Hadiah. Ubah mengganti nama game dan lokasi serta mengatur ulang kata sandi penjaga/PIC (boleh di
+          semua status game). Hapus menghilangkan pos beserta akun penjaganya; hanya bisa saat status game
+          Setup dan untuk pos yang belum pernah memberi hadiah (Reset game mengosongkan hadiah).
         </p>
         {blockedReason ? (
           <p id="hapus-pos-alasan" className="text-bad-text text-sm font-medium">
@@ -256,6 +267,19 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
         error={deleteError}
         confirmDisabled={!canDelete}
         onConfirm={() => void runDelete()}
+      />
+      <PostEditDialog
+        post={editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+        onSaved={(what, title) => {
+          if (what === "password") {
+            toast.success("Kata sandi diatur ulang.");
+            return;
+          }
+          toast.success(`${title} diperbarui.`);
+          setEditing(null);
+          void refresh();
+        }}
       />
       <PostCreateDialog
         open={creating}

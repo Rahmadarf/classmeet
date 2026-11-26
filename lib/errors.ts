@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   member_not_found: "Anggota tidak ditemukan.",
   invalid_amount: "Nominal tidak valid.",
   team_not_found: "Tim tidak ditemukan.",
+  team_name_taken: "Nama tim sudah dipakai.",
   news_not_found: "Berita tidak ditemukan.",
   news_wrong_status: "Berita ini tidak bisa diubah pada statusnya sekarang.",
   game_started_locked: "Game sudah dimulai. Harga, daftar aset, dan berita tidak bisa diubah lagi.",

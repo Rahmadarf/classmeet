@@ -82,6 +82,9 @@ export const setNewsEventSchema = z
 /** Tim baru (akun tim dibuat di server): hanya nama; username, QR, dan kode cadangan dibuat otomatis. */
 export const createTeamSchema = z.object({ name: z.string().trim().min(2).max(40) });
 
+/** Ganti nama tim (`admin_rename_team`): hanya nama; QR, username, dan kode cadangan tidak berubah. */
+export const renameTeamSchema = z.object({ teamId: uuidSchema, name: z.string().trim().min(2).max(40) });
+
 /**
  * Impor anggota tim (`admin_import_team_members`): baris datar hasil pengurai (`lib/admin/members.ts`). Hanya pagar bentuk;
  * database memvalidasi ulang (tim ada, nama tidak kembar, batas panjang). Maksimal 2.000 baris.
@@ -117,6 +120,19 @@ export const createPostSchema = z.object({
   kind: z.enum(["rally", "lomba"]).default("rally"),
   gameName: z.string().trim().min(2).max(60),
   location: z.string().trim().min(2).max(80),
+  password: z.string().min(8).max(72),
+});
+
+/** Ubah nama game dan lokasi satu pos/lomba (`admin_update_post`); nomor, jenis, dan penjaga/PIC tidak berubah. */
+export const updatePostSchema = z.object({
+  postId: uuidSchema,
+  gameName: z.string().trim().min(2).max(60),
+  location: z.string().trim().min(2).max(80),
+});
+
+/** Atur ulang kata sandi akun penjaga/PIC sebuah pos (hanya admin, lewat service role). */
+export const resetPostPasswordSchema = z.object({
+  postId: uuidSchema,
   password: z.string().min(8).max(72),
 });
 
