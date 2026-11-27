@@ -501,6 +501,23 @@ create table leaderboard_snapshot (
 
 Tabel ini tanpa kebijakan `select`: hanya terbaca lewat `get_leaderboard()`.
 
+### 3.12b Modul CTF (`ctf_*`)
+
+Dibuat oleh `scripts/sql/ctf.sql` (idempoten; uji: `scripts/sql/test-ctf.sql`). Tabel: `ctf_event`, `ctf_phases`, `ctf_challenges`, `ctf_challenge_flags`, `ctf_hints`, `ctf_hint_unlocks`, `ctf_submissions`, `ctf_solves`, `ctf_adjustments`, `ctf_announcements`. RLS aktif tanpa grant ke klien; semua akses lewat RPC. Rincian, aturan skor/jam/hint, dan daftar RPC: `docs/22-ctf.md`.
+
+### 3.12a `submission_contests` dan `submissions` (pengumpulan lomba hari pertama)
+
+Dibuat oleh `scripts/sql/submissions.sql` (idempoten; uji: `scripts/sql/test-submissions.sql`). Tim mengumpulkan **satu link Google AI Studio per lomba** (`scratch` = game dari nol, `website`) di `/team/submit/scratch` dan `/team/submit/website`; admin melihat semuanya di `/admin/submissions`.
+
+| Tabel | Kolom | Catatan |
+|---|---|---|
+| `submission_contests` | `contest` (pk: `scratch`/`website`), `is_open` (awal `false`), `updated_at` | Saklar buka/tutup. Terbaca semua pengguna masuk; tulis hanya lewat `admin_set_submission_open`. |
+| `submissions` | `id`, `team_id` (cascade dengan tim), `contest`, `url` (maks 500), `submit_count`, `first_submitted_at`, `updated_at`, `unique(team_id, contest)` | Satu baris per tim per lomba. Terbaca tim pemiliknya dan admin (`team_id = auth.uid() or app_role()='admin'`); tanpa tulis langsung. |
+
+- `team_submit(p_contest, p_url)`: role `team`; lomba harus buka (`submission_closed`); link harus `https://` ke host tepat `aistudio.google.com` atau `ai.studio`, tanpa spasi, userinfo, atau port (`invalid_link`). Kirim ulang **menimpa** link dan menaikkan `submit_count`; `audit_log` mencatat `submission_sent` dengan link lama dan baru.
+- `admin_set_submission_open(p_contest, p_open)`: admin; mencatat `submission_toggled` hanya bila nilainya berubah. Kiriman yang sudah masuk tidak terpengaruh saat ditutup.
+- Aturan hari (hanya hari 1) **tidak** ditegakkan sistem; yang mengatur hanya saklar admin. `game-reset.sql` tidak mengosongkan `submissions` (kiriman lomba bukan data pasar); hapus manual bila perlu.
+
 ### 3.13 Penguncian setelah game dibuka
 
 Keputusan 17 Nov: **panitia tidak pernah bisa mengatur perubahan harga sejak game dibuka sampai selesai.** Harga acuan hanya berubah lewat `process_news_cycle()`; kuotasi bandar dan pencocokan hanya dikerjakan fungsi sistem. Penguncian dipasang di tiga lapis: (1) fungsi admin yang bisa mengubah harga, antrean, atau kumpulan berita dihapus atau menolak dengan `game_started_locked`; (2) RLS menutup baca `news`/`news_effects` untuk admin; (3) trigger di bawah menolak tulis langsung ke tabel terkait, kecuali dari fungsi sistem yang menyalakan penanda `classmeet.system`.

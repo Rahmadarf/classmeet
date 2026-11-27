@@ -1,4 +1,5 @@
 import { formatRupiah } from "@/lib/money";
+import { CONTESTS, isContestKey } from "@/lib/submit/view";
 
 export type AuditRaw = {
   id: number;
@@ -16,7 +17,7 @@ export type Lookup = {
 };
 
 export type AuditCategory =
-  "hadiah" | "koreksi" | "status" | "pos" | "berita" | "aset" | "perangkat" | "lainnya";
+  "hadiah" | "koreksi" | "status" | "pos" | "berita" | "aset" | "kiriman" | "ctf" | "perangkat" | "lainnya";
 
 export const FILTERS: { key: "semua" | AuditCategory; label: string }[] = [
   { key: "semua", label: "Semua" },
@@ -26,6 +27,8 @@ export const FILTERS: { key: "semua" | AuditCategory; label: string }[] = [
   { key: "pos", label: "Pos" },
   { key: "berita", label: "Berita" },
   { key: "aset", label: "Aset" },
+  { key: "kiriman", label: "Kiriman" },
+  { key: "ctf", label: "CTF" },
   { key: "perangkat", label: "Perangkat" },
 ];
 
@@ -91,6 +94,8 @@ export function categoryOf(action: string): AuditCategory {
     ].includes(action)
   )
     return "aset";
+  if (action === "submission_sent" || action === "submission_toggled") return "kiriman";
+  if (action.startsWith("ctf_")) return "ctf";
   if (action.startsWith("kiosk_")) return "perangkat";
   return "lainnya";
 }
@@ -108,6 +113,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
 /** Basis poin → persen dengan koma desimal: 200 → "2", 20 → "0,2". */
 const pctText = (bps: number) => String(bps / 100).replace(".", ",");
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const contestLabel = (v: unknown) => (isContestKey(v) ? CONTESTS[v].label : "lomba");
 const signed = (n: number) => `${n < 0 ? "−" : "+"}${formatRupiah(Math.abs(n))}`;
 
 /** Ringkasan satu baris (dalam Bahasa Indonesia) dari payload log; isi bebas pengguna diperlakukan sebagai teks biasa. */
@@ -221,6 +227,34 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       const device = str(p.device);
       return `${lookup.actors[row.actorId ?? ""] ?? "Tim"} ${what}${device ? ` · ${device}` : ""}`;
     }
+    case "submission_sent": {
+      const n = num(p.submit_count);
+      return `${lookup.actors[row.actorId ?? ""] ?? "Tim"} mengirim link ${contestLabel(p.contest)}${n > 1 ? ` (ke-${n})` : ""}`;
+    }
+    case "submission_toggled":
+      return `Pengumpulan ${contestLabel(p.contest)} ${p.is_open === true ? "dibuka" : "ditutup"}`;
+    case "ctf_state_changed": {
+      const verb: Record<string, string> = { start: "dimulai", pause: "dijeda", resume: "dilanjutkan", end: "diakhiri" };
+      return `Kompetisi CTF ${verb[str(p.action)] ?? str(p.action)}`;
+    }
+    case "ctf_phases_saved":
+      return "Fase kompetisi CTF diatur";
+    case "ctf_challenge_saved": {
+      const changed = Array.isArray(p.changed) ? p.changed.map(String).join(", ") : "";
+      const why = str(p.reason) ? ` · alasan: ${str(p.reason)}` : "";
+      if (p.created === true) return `Challenge CTF dibuat: ${str(p.title) || "baru"}`;
+      return `Challenge CTF diubah: ${str(p.title)}${changed ? ` (${changed})` : ""}${why}`;
+    }
+    case "ctf_challenges_imported":
+      return `Impor challenge CTF dari CSV: ${num(p.created)} dibuat, ${num(p.skipped)} dilewati${num(p.published) > 0 ? `, ${num(p.published)} diterbitkan` : ""}`;
+    case "ctf_challenge_status":
+      return `Challenge CTF ${str(p.from)} → ${str(p.to)}${str(p.reason) ? ` · alasan: ${str(p.reason)}` : ""}`;
+    case "ctf_score_adjusted":
+      return `${team} ${num(p.delta) < 0 ? "−" : "+"}${Math.abs(num(p.delta))} poin CTF (${num(p.before)} → ${num(p.after)}) · alasan: ${str(p.reason)}`;
+    case "ctf_announcement":
+      return `Pengumuman CTF: ${str(p.body)}`;
+    case "ctf_reset":
+      return "Data CTF direset (latihan)";
     default:
       return row.action;
   }

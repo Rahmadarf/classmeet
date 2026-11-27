@@ -25,6 +25,8 @@ describe("categoryOf", () => {
     expect(categoryOf("restart_news")).toBe("berita");
     expect(categoryOf("reset_game")).toBe("status");
     expect(categoryOf("kiosk_idle_logout")).toBe("perangkat");
+    expect(categoryOf("submission_sent")).toBe("kiriman");
+    expect(categoryOf("submission_toggled")).toBe("kiriman");
     expect(categoryOf("aneh")).toBe("lainnya");
     expect(categoryOf("delete_team")).toBe("koreksi");
     expect(categoryOf("delete_post")).toBe("pos");
@@ -287,5 +289,57 @@ describe("ubah tim dan pos", () => {
     const [r] = buildAuditRows([row("reset_post_password", { post_id: "p1", guard_id: "g1" }, "ad")], lookup);
     expect(r.category).toBe("pos");
     expect(r.summary).toBe("Kata sandi akun Pos 3 · Merakit diatur ulang");
+  });
+});
+
+describe("ringkasan kiriman lomba", () => {
+  const sent = (n: number) =>
+    buildAuditRows([row("submission_sent", { contest: "scratch", submit_count: n }, "a1")], lookup)[0]
+      .summary;
+  it("kiriman pertama dan kiriman ulang", () => {
+    expect(sent(1)).toBe("guard1 · Alya mengirim link Scratch");
+    expect(sent(3)).toBe("guard1 · Alya mengirim link Scratch (ke-3)");
+  });
+  it("saklar buka/tutup", () => {
+    const [open] = buildAuditRows(
+      [row("submission_toggled", { contest: "website", is_open: true }, "ad")],
+      lookup,
+    );
+    const [shut] = buildAuditRows(
+      [row("submission_toggled", { contest: "website", is_open: false }, "ad")],
+      lookup,
+    );
+    expect(open.summary).toBe("Pengumpulan Website dibuka");
+    expect(shut.summary).toBe("Pengumpulan Website ditutup");
+  });
+});
+
+describe("ringkasan CTF", () => {
+  const one = (action: string, payload: Record<string, unknown>) => buildAuditRows([row(action, payload, "ad")], lookup)[0];
+  it("semua aksi ctf_ masuk kategori ctf", () => {
+    expect(categoryOf("ctf_state_changed")).toBe("ctf");
+    expect(categoryOf("ctf_score_adjusted")).toBe("ctf");
+    expect(categoryOf("ctf_reset")).toBe("ctf");
+  });
+  it("status kompetisi", () => {
+    expect(one("ctf_state_changed", { action: "pause" }).summary).toBe("Kompetisi CTF dijeda");
+  });
+  it("koreksi skor memuat selisih, sebelum/sesudah, alasan", () => {
+    expect(one("ctf_score_adjusted", { team_id: "t1", delta: -50, before: 390, after: 340, reason: "aturan hint" }).summary).toBe(
+      "Tim Elang −50 poin CTF (390 → 340) · alasan: aturan hint",
+    );
+  });
+  it("perubahan challenge menyebut bagian yang berubah dan alasan, tanpa nilai flag", () => {
+    const s = one("ctf_challenge_saved", { title: "Pola", changed: ["points", "flags"], reason: "bobot" }).summary;
+    expect(s).toBe("Challenge CTF diubah: Pola (points, flags) · alasan: bobot");
+  });
+  it("impor CSV menyebut jumlah dibuat, dilewati, dan diterbitkan", () => {
+    expect(one("ctf_challenges_imported", { created: 18, skipped: 2, published: 0 }).summary).toBe(
+      "Impor challenge CTF dari CSV: 18 dibuat, 2 dilewati",
+    );
+    expect(one("ctf_challenges_imported", { created: 3, skipped: 0, published: 3 }).summary).toBe(
+      "Impor challenge CTF dari CSV: 3 dibuat, 0 dilewati, 3 diterbitkan",
+    );
+    expect(categoryOf("ctf_challenges_imported")).toBe("ctf");
   });
 });

@@ -44,6 +44,24 @@ const MESSAGES: Record<string, string> = {
   no_live_news: "Belum ada berita yang tayang untuk dianalisa.",
   window_closed: "Waktu membeli analisa untuk berita ini sudah habis.",
   analysis_unavailable: "Laporan analisa untuk berita ini belum tersedia.",
+  submission_closed: "Pengumpulan lomba ini sedang ditutup panitia.",
+  invalid_link:
+    "Link harus diawali https:// dan berasal dari Google AI Studio (aistudio.google.com atau ai.studio).",
+  // CTF (scripts/sql/ctf.sql). `rate_limited` dipakai bersama di atas.
+  ctf_not_started: "Kompetisi CTF belum dimulai.",
+  ctf_paused: "Kompetisi sedang dijeda. Tunggu panitia melanjutkan.",
+  ctf_finished: "Kompetisi CTF sudah selesai.",
+  ctf_running: "Tidak bisa dilakukan saat kompetisi sedang berlangsung.",
+  ctf_locked: "Pengaturan ini hanya bisa diubah sebelum kompetisi dimulai.",
+  challenge_not_found: "Challenge tidak ditemukan.",
+  challenge_locked: "Challenge ini belum dibuka.",
+  hint_not_found: "Hint tidak ditemukan.",
+  hint_order: "Buka hint sebelumnya lebih dulu.",
+  already_solved: "Challenge ini sudah kalian selesaikan.",
+  reason_required: "Isi alasan perubahan (minimal 3 karakter).",
+  challenge_has_solves: "Flag tidak bisa diubah karena sudah ada tim yang menyelesaikan challenge ini.",
+  hint_in_use: "Hint ini sudah dibuka tim, jadi tidak bisa dihapus.",
+  no_flag: "Tambahkan minimal satu flag sebelum challenge diterbitkan.",
 };
 
 export const GENERIC_ERROR = "Terjadi kesalahan, coba lagi.";

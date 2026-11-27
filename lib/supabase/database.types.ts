@@ -1,6 +1,10 @@
 // Dibuat dari database Docker lokal lewat postgres-meta (`/generators/typescript`, skema public), 23 Nov 2026,
 // setelah migrasi analisa pay-to-win (scripts/sql/analysis.sql). `ComputedFields` dan `NonNullable<Json>` dari
 // generator yang lebih baru dihapus agar cocok dengan supabase-js terpasang. Jangan disunting tangan; buat ulang bila skema berubah.
+// 26 Nov 2026: tabel submission_contests dan submissions beserta RPC team_submit dan admin_set_submission_open
+// (scripts/sql/submissions.sql) ditambahkan dari keluaran generator yang sama, tanpa membuat ulang seluruh berkas.
+// 26 Nov 2026: RPC modul CTF (scripts/sql/ctf.sql, semuanya mengembalikan jsonb) ditambahkan tangan; tabel ctf_* sengaja tidak
+// ada karena tidak ada grant ke klien. Buat ulang dari generator setelah ctf.sql dimuat bila ingin tipe yang lebih rinci.
 export type Json =
   | string
   | number
@@ -839,6 +843,67 @@ export type Database = {
         }
         Relationships: []
       }
+      submission_contests: {
+        Row: {
+          contest: string
+          is_open: boolean
+          updated_at: string
+        }
+        Insert: {
+          contest: string
+          is_open?: boolean
+          updated_at?: string
+        }
+        Update: {
+          contest?: string
+          is_open?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      submissions: {
+        Row: {
+          contest: string
+          first_submitted_at: string
+          id: string
+          submit_count: number
+          team_id: string
+          updated_at: string
+          url: string
+        }
+        Insert: {
+          contest: string
+          first_submitted_at?: string
+          id?: string
+          submit_count?: number
+          team_id: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          contest?: string
+          first_submitted_at?: string
+          id?: string
+          submit_count?: number
+          team_id?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "submissions_contest_fkey"
+            columns: ["contest"]
+            referencedRelation: "submission_contests"
+            referencedColumns: ["contest"]
+          },
+          {
+            foreignKeyName: "submissions_team_id_fkey"
+            columns: ["team_id"]
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_members: {
         Row: {
           class_name: string | null
@@ -1142,6 +1207,10 @@ export type Database = {
       admin_set_stock: {
         Args: { p_asset_id: string; p_reason: string; p_stock: number }
         Returns: number
+      }
+      admin_set_submission_open: {
+        Args: { p_contest: string; p_open: boolean }
+        Returns: boolean
       }
       admin_set_trade_settings: {
         Args: {
@@ -1569,6 +1638,108 @@ export type Database = {
       suspend_asset: {
         Args: { p_asset_id: string; p_minutes: number; p_news_id: string }
         Returns: undefined
+      }
+      admin_ctf_adjust_score: {
+        Args: { p_delta: number; p_reason: string; p_team: string }
+        Returns: number
+      }
+      admin_ctf_duplicate: {
+        Args: { p_id: string }
+        Returns: string
+      }
+      admin_ctf_get_challenge: {
+        Args: { p_id: string }
+        Returns: Json
+      }
+      admin_ctf_import_challenges: {
+        Args: { p_publish?: boolean; p_rows: Json }
+        Returns: Json
+      }
+      admin_ctf_list_challenges: {
+        Args: never
+        Returns: Json
+      }
+      admin_ctf_post_announcement: {
+        Args: { p_body: string }
+        Returns: number
+      }
+      admin_ctf_reset: {
+        Args: never
+        Returns: Json
+      }
+      admin_ctf_results: {
+        Args: never
+        Returns: Json
+      }
+      admin_ctf_save_challenge: {
+        Args: { p: Json }
+        Returns: string
+      }
+      admin_ctf_save_phases: {
+        Args: { p_phases: Json }
+        Returns: Json
+      }
+      admin_ctf_set_state: {
+        Args: { p_action: string }
+        Returns: Json
+      }
+      admin_ctf_set_status: {
+        Args: { p_id: string; p_reason?: string; p_status: string }
+        Returns: string
+      }
+      admin_ctf_submissions: {
+        Args: { p_limit?: number }
+        Returns: Json
+      }
+      admin_ctf_test_flag: {
+        Args: { p_answer: string; p_id: string }
+        Returns: boolean
+      }
+      ctf_get_challenge: {
+        Args: { p_id: string }
+        Returns: Json
+      }
+      ctf_get_state: {
+        Args: never
+        Returns: Json
+      }
+      ctf_leaderboard: {
+        Args: never
+        Returns: Json
+      }
+      ctf_list_announcements: {
+        Args: { p_limit?: number }
+        Returns: Json
+      }
+      ctf_list_challenges: {
+        Args: never
+        Returns: Json
+      }
+      ctf_submit_flag: {
+        Args: { p_answer: string; p_challenge: string }
+        Returns: Json
+      }
+      ctf_unlock_hint: {
+        Args: { p_challenge: string; p_level: number }
+        Returns: Json
+      }
+      team_submit: {
+        Args: { p_contest: string; p_url: string }
+        Returns: {
+          contest: string
+          first_submitted_at: string
+          id: string
+          submit_count: number
+          team_id: string
+          updated_at: string
+          url: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "submissions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

@@ -2,7 +2,9 @@ import {
   ArrowLeftRight,
   Box,
   Download,
+  Flag,
   Gift,
+  Inbox,
   ListChecks,
   MapPin,
   Newspaper,
@@ -27,6 +29,8 @@ const NAV = [
   { href: "/admin/news", label: "Berita", icon: <Newspaper /> },
   { href: "/admin/teams", label: "Tim", icon: <Users /> },
   { href: "/admin/posts", label: "Pos", icon: <MapPin /> },
+  { href: "/admin/submissions", label: "Kiriman", icon: <Inbox /> },
+  { href: "/admin/ctf", label: "CTF", icon: <Flag /> },
   { href: "/admin/audit", label: "Audit", icon: <ListChecks /> },
   { href: "/admin/export", label: "Ekspor", icon: <Download /> },
 ];

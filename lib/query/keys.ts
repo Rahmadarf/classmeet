@@ -11,6 +11,13 @@ export const qk = {
   news: (limit: number) => ["news", limit] as const,
   portfolio: ["portfolio"] as const,
   history: (teamId: string) => ["history", teamId] as const,
+  submission: (teamId: string, contest: string) => ["submission", teamId, contest] as const,
+  /** Modul CTF sisi tim (halaman /ctf). */
+  ctf: {
+    home: ["ctf", "home"] as const,
+    challenge: (id: string) => ["ctf", "challenge", id] as const,
+    leaderboard: ["ctf", "leaderboard"] as const,
+  },
   display: {
     leaderboard: ["display", "leaderboard"] as const,
     indexHistory: ["display", "index-history"] as const,

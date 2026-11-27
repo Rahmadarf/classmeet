@@ -47,7 +47,7 @@ Urutan blok `sql` pada dokumen ini adalah urutan eksekusi migrasi, setelah semua
 | `get_post_list()` | semua peran login | SQL + uji | Daftar pos dan lomba (nama, lokasi, tersedia atau tidak, `kind`) tanpa rentang hadiah; layar publik hanya menampilkan `kind = 'rally'` |
 | `admin_set_game_state(state)` | admin | SQL + uji | Pindah status game. Pembukaan pertama mengisi `started_at` dan mengunci harga, kumpulan, dan pengaturan berita |
 | `admin_adjust_cash(team_id, delta, reason)` | admin | SQL + uji | Koreksi saldo |
-| `admin_import_team_members(rows jsonb)` | admin | SQL + uji | Impor anggota: `rows` = array `{team, name, class?, captain?}` (maks. 2.000). **Mengganti** seluruh anggota tiap tim yang tercantum, tim lain tidak tersentuh; satu transaksi (tim tak dikenal membatalkan semuanya). Nama tim dicocokkan tanpa membedakan huruf dan spasi ganda. Mengembalikan `{teams, removed, added}`. Galat: `invalid_input`, `team_not_found`. `scripts/sql/team-members.sql`, uji `test-team-members.sql` |
+| `admin_import_team_members(rows jsonb)` | admin | SQL + uji | Impor anggota: `rows` = array `{team, name, class?, captain?}` (maks. 2.000). **Mengganti** seluruh anggota tiap tim yang tercantum, tim lain tidak tersentuh; satu transaksi (tim tak dikenal membatalkan semuanya). Nama tim dicocokkan tanpa membedakan huruf dan spasi ganda. Mengembalikan `{teams, removed, added}`. Galat: `invalid_input`, `team_not_found`. RPC sendiri tidak membuat tim; server action `importTeamMembers` dengan `createMissing` membuat tim yang belum ada lebih dulu (service role, lihat `lib/admin/team-provision.ts`). `scripts/sql/team-members.sql`, uji `test-team-members.sql` |
 | `admin_upsert_team_member(member_id?, team_id, name, class?, captain?)` | admin | SQL + uji | Tambah (`member_id` null) atau ubah satu anggota. Galat: `member_exists`, `member_not_found`, `team_not_found`, `invalid_input` |
 | `admin_delete_team_member(member_id)` | admin | SQL + uji | Hapus satu anggota (`member_not_found`) |
 | `admin_member_counts()` | admin | SQL + uji | Jumlah anggota per tim untuk kolom "Anggota" |
@@ -987,6 +987,12 @@ Pemeriksaan peran di dalam setiap fungsi tetap wajib; hak `execute` hanya lapisa
 | `no_live_news` | Tidak ada berita tayang untuk dianalisa | "Belum ada berita yang tayang untuk dianalisa." |
 | `window_closed` | Sisa waktu efek berita < 30 detik | "Waktu membeli analisa untuk berita ini sudah habis." |
 | `analysis_unavailable` | Berita belum punya laporan | "Laporan analisa untuk berita ini belum tersedia." |
+| `ctf_not_started` / `ctf_paused` / `ctf_finished` | CTF belum mulai, dijeda, atau selesai (submit/hint ditolak) | "Kompetisi CTF belum dimulai." / "...sedang dijeda..." / "...sudah selesai." |
+| `ctf_running` / `ctf_locked` | Reset saat berjalan / ubah fase setelah mulai | "Tidak bisa dilakukan saat kompetisi sedang berlangsung." / "Pengaturan ini hanya bisa diubah sebelum kompetisi dimulai." |
+| `challenge_not_found` / `challenge_locked` | Challenge tidak ada atau belum terbit / fasenya belum tiba | "Challenge tidak ditemukan." / "Challenge ini belum dibuka." |
+| `hint_not_found` / `hint_order` | Level hint tidak ada / level sebelumnya belum dibuka | "Hint tidak ditemukan." / "Buka hint sebelumnya lebih dulu." |
+| `already_solved` | Tim sudah menyelesaikan challenge (buka hint sesudah solve) | "Challenge ini sudah kalian selesaikan." |
+| `reason_required` / `challenge_has_solves` / `hint_in_use` / `no_flag` | Builder: alasan wajib / flag dikunci karena ada solve / hint sudah dibuka tim / terbit tanpa flag | lihat `lib/errors.ts` |
 
 Kode yang **dihapus**: `qty_exceeds_limit`, `visit_limit_reached`, `news_already_published`. Batas per transaksi dan batas kepemilikan (`hold_limit_exceeded`) juga dihapus; pembatasnya hanya stok dan saldo.
 

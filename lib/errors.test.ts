@@ -25,6 +25,18 @@ describe("mapRpcError: hapus tim dan pos", () => {
   });
 });
 
+describe("mapRpcError: pengumpulan lomba", () => {
+  it.each([
+    ["submission_closed", "ditutup"],
+    ["invalid_link", "AI Studio"],
+  ])("%s dipetakan ke pesan Indonesia", (code, fragment) => {
+    const m = mapRpcError({ message: code });
+    expect(m.code).toBe(code);
+    expect(m.message).toContain(fragment);
+    expect(m.retryable).toBe(false);
+  });
+});
+
 describe("skema hapus tim/pos", () => {
   const id = "00000000-0000-4000-8000-0000000000a1";
   it("menerima uuid", () => {
@@ -35,5 +47,25 @@ describe("skema hapus tim/pos", () => {
     expect(deleteTeamSchema.safeParse({ teamId: "tim1" }).success).toBe(false);
     expect(deleteTeamSchema.safeParse({}).success).toBe(false);
     expect(deletePostSchema.safeParse({ postId: 5 }).success).toBe(false);
+  });
+});
+
+describe("mapRpcError: CTF", () => {
+  it.each([
+    ["ctf_not_started", "belum dimulai"],
+    ["ctf_paused", "dijeda"],
+    ["ctf_finished", "selesai"],
+    ["challenge_locked", "belum dibuka"],
+    ["hint_order", "sebelumnya"],
+    ["already_solved", "sudah"],
+    ["reason_required", "alasan"],
+    ["challenge_has_solves", "Flag"],
+    ["no_flag", "flag"],
+    ["rate_limited", "Terlalu banyak"],
+  ])("%s dipetakan ke pesan Indonesia", (code, fragment) => {
+    const m = mapRpcError({ message: code });
+    expect(m.code).toBe(code);
+    expect(m.message).toContain(fragment);
+    expect(m.retryable).toBe(false);
   });
 });

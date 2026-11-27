@@ -1,4 +1,4 @@
-import { BookOpen, Home, Store, Wallet } from "lucide-react";
+import { BookOpen, Gamepad2, Globe, Home, Store, Wallet } from "lucide-react";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AccountCard, AppShell } from "@/components/shell/app-shell";
@@ -17,6 +17,9 @@ const NAV = [
   { href: "/team/market", label: "Pasar", icon: <Store /> },
   { href: "/team/portfolio", label: "Portofolio", icon: <Wallet /> },
   { href: "/team/history", label: "Riwayat", icon: <BookOpen /> },
+  // Pengumpulan lomba hari pertama (link Google AI Studio); dibuka dan ditutup admin di /admin/submissions.
+  { href: "/team/submit/scratch", label: "Submit Scratch", icon: <Gamepad2 /> },
+  { href: "/team/submit/website", label: "Submit Website", icon: <Globe /> },
 ];
 
 export default function TeamLayout({ children }: { children: React.ReactNode }) {

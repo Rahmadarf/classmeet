@@ -24,6 +24,9 @@ export const ROLE_PREFIX: Record<AppRole, string> = {
 export const PUBLIC_PATHS = [
   "/kiosk",
   "/login",
+  // CTF: halaman sendiri (bukan bagian /team). Tanpa sesi tim yang menampilkan pemindai QR; sesi dan peran diperiksa
+  // di halamannya (lib/ctf/session.ts) dan oleh RPC database.
+  "/ctf",
   "/api/health",
   // Galeri komponen hanya ada saat pengembangan (app/dev/page.tsx memanggil notFound() di produksi).
   ...(process.env.NODE_ENV !== "production" ? ["/dev"] : []),

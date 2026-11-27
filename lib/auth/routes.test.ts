@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { isAppRole, ownerRole, ROLE_HOME, ROLE_PREFIX } from "./routes";
+import { isAppRole, isPublicPath, ownerRole, ROLE_HOME, ROLE_PREFIX, signedOutDestination } from "./routes";
+
+describe("rute CTF", () => {
+  it("publik (pemindai QR sendiri) dan bukan milik peran mana pun, jadi tidak ada di /team", () => {
+    expect(isPublicPath("/ctf")).toBe(true);
+    expect(isPublicPath("/ctf/c/abc")).toBe(true);
+    expect(isPublicPath("/ctfx")).toBe(false);
+    expect(ownerRole("/ctf")).toBeNull();
+    expect(ownerRole("/ctf/leaderboard")).toBeNull();
+    expect(signedOutDestination("/ctf")).toBe("/login");
+  });
+  it("beranda tim tetap /team", () => {
+    expect(ROLE_HOME.team).toBe("/team");
+  });
+});
 
 describe("peran pic", () => {
   it("dikenali sebagai peran aplikasi", () => {

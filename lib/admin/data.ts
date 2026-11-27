@@ -4,6 +4,7 @@ import { buildAuditRows, type AuditRow, type Lookup } from "./audit";
 import { buildPayoutRows, totalsBy, type PayoutRow } from "./payouts";
 import { postNumber } from "@/lib/history/view";
 import { postTitle } from "@/lib/posts/view";
+import { buildSubmissionsPage, type SubmissionsPage } from "@/lib/submit/admin";
 import { fetchNews, type NewsItem } from "@/lib/team/data";
 import { fetchNewsPool, type NewsPool } from "./state";
 import { buildTransactionsPage, type TransactionsPage } from "./transactions";
@@ -556,4 +557,16 @@ export async function fetchTransactionsPage(supabase: Db): Promise<TransactionsP
     settings?.stockMidPct,
     settings?.stockLowPct,
   );
+}
+
+// ---------- Kiriman lomba ----------
+/** Papan kiriman Scratch dan Website: semua tim, saklar buka/tutup, dan link terakhir (RLS: admin membaca semua). */
+export async function fetchSubmissionsPage(supabase: Db): Promise<SubmissionsPage | null> {
+  const [teams, gates, subs] = await Promise.all([
+    supabase.from("teams").select("id,name"),
+    supabase.from("submission_contests").select("contest,is_open"),
+    supabase.from("submissions").select("team_id,contest,url,submit_count,first_submitted_at,updated_at"),
+  ]);
+  if (teams.error || !teams.data || gates.error || !gates.data || subs.error || !subs.data) return null;
+  return buildSubmissionsPage(teams.data, gates.data, subs.data);
 }

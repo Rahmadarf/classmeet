@@ -32,7 +32,7 @@ export function useLivePage<T>({ initial, ...o }: Options<T> & { initial: T }) {
     await refetch();
   }, [refetch]);
   // `initialData` selalu ada, jadi `data` tidak pernah kosong; `?? initial` hanya untuk menenangkan tipe generik.
-  return { data: q.data ?? initial, stale: q.isError, refresh };
+  return { data: q.data ?? initial, stale: q.isError, refresh, updatedAt: q.dataUpdatedAt };
 }
 
 /** Sama, untuk data awal yang boleh `null` (server gagal memuat): Query mengambilnya langsung di browser. */
@@ -48,5 +48,5 @@ export function useLivePageMaybe<T>({ initial, ...o }: Options<T> & { initial: T
   const refresh = useCallback(async () => {
     await refetch();
   }, [refetch]);
-  return { data: q.data ?? null, stale: q.isError, refresh };
+  return { data: q.data ?? null, stale: q.isError, refresh, updatedAt: q.dataUpdatedAt };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchNewsPage } from "./data";
+import { fetchNewsPage, fetchSubmissionsPage } from "./data";
 
 type Res = { data: unknown; error: unknown };
 const ok = (data: unknown): Res => ({ data, error: null });
@@ -104,5 +104,37 @@ describe("fetchNewsPage (kumpulan v2)", () => {
     );
     expect(page?.kinds).toBeNull();
     expect(page).not.toBeNull();
+  });
+});
+
+describe("fetchSubmissionsPage", () => {
+  const teams = ok([{ id: "t1", name: "Tim Elang" }]);
+  const gates = ok([{ contest: "scratch", is_open: true }]);
+  const subs = ok([
+    {
+      team_id: "t1",
+      contest: "scratch",
+      url: "https://ai.studio/apps/1",
+      submit_count: 1,
+      first_submitted_at: "2026-11-26T01:00:00Z",
+      updated_at: "2026-11-26T01:00:00Z",
+    },
+  ]);
+  it("menggabungkan tim, saklar, dan kiriman", async () => {
+    const page = await fetchSubmissionsPage(
+      fakeClient({ teams, submission_contests: gates, submissions: subs }, {}),
+    );
+    expect(page?.totalTeams).toBe(1);
+    expect(page?.contests.find((c) => c.contest === "scratch")).toMatchObject({ isOpen: true, sent: 1 });
+    expect(page?.contests.find((c) => c.contest === "website")).toMatchObject({ isOpen: false, sent: 0 });
+  });
+  it("null bila salah satu tabel gagal dimuat", async () => {
+    const page = await fetchSubmissionsPage(
+      fakeClient(
+        { teams, submission_contests: gates, submissions: { data: null, error: { message: "x" } } },
+        {},
+      ),
+    );
+    expect(page).toBeNull();
   });
 });

@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
       .map((h) => h.trim())
       .filter(Boolean),
   ],
+  // Alamat pendek untuk pengumpulan lomba hari pertama: /submit/scratch dan /submit/website. Halamannya ada di bawah
+  // /team (butuh sesi tim lewat /kiosk); tanpa sesi, proxy.ts mengalihkan ke /kiosk. Sementara (307), bukan permanen.
+  redirects() {
+    return [
+      { source: "/submit", destination: "/team/submit/scratch", permanent: false },
+      { source: "/submit/:contest(scratch|website)", destination: "/team/submit/:contest", permanent: false },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
