@@ -101,6 +101,8 @@ export const importMembersSchema = z.object({
     )
     .min(1)
     .max(2000),
+  /** true: nama tim di berkas yang belum ada dibuat otomatis (akun, QR, kode cadangan); false: tim tak dikenal menolak impor. */
+  createMissing: z.boolean().optional(),
 });
 
 /** Satu anggota (`admin_upsert_team_member`): `memberId` null = tambah baru. */

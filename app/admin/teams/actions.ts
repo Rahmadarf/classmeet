@@ -1,11 +1,10 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
-import { makeShortCode, nextNumber } from "@/lib/admin/accounts";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { qrDataUrl } from "@/lib/admin/qr-png";
+import { loadTeamPool, provisionTeam } from "@/lib/admin/team-provision";
 import { mapRpcError } from "@/lib/errors";
-import { authEmail, formatTeamQr } from "@/lib/qr";
+import { formatTeamQr } from "@/lib/qr";
 import type { ActionResult } from "@/lib/schemas/common";
 import {
   adjustCashSchema,
@@ -84,50 +83,10 @@ export async function createTeam(input: unknown): Promise<ActionResult<NewTeam>>
     throw e;
   }
 
-  const name = parsed.data.name;
-  const [{ data: teamRows }, { data: profileRows }] = await Promise.all([
-    svc.from("teams").select("name,short_code"),
-    svc.from("profiles").select("username").like("username", "tim%"),
-  ]);
-  if ((teamRows ?? []).some((t) => t.name.toLowerCase() === name.toLowerCase()))
-    return { ok: false, message: "Nama tim sudah dipakai.", code: "team_name_taken", retryable: false };
-  const username = `tim${nextNumber(
-    "tim",
-    (profileRows ?? []).map((p) => p.username),
-  )}`;
-  const shortCode = makeShortCode(new Set((teamRows ?? []).map((t) => t.short_code)));
-  const token = randomUUID();
-
-  const created = await svc.auth.admin.createUser({
-    email: authEmail(username),
-    password: token,
-    email_confirm: true,
-  });
-  if (created.error || !created.data.user) {
-    console.error("[createTeam] createUser gagal:", created.error?.message);
-    return { ok: false, message: "Akun tim gagal dibuat.", code: null, retryable: true };
-  }
-  const id = created.data.user.id;
-  const rollback = async () => {
-    await svc.from("teams").delete().eq("id", id);
-    await svc.from("profiles").delete().eq("id", id);
-    await svc.auth.admin.deleteUser(id);
-  };
-  const profile = await svc.from("profiles").insert({ id, username, role: "team", display_name: name });
-  if (profile.error) {
-    await rollback();
-    return { ok: false, message: "Profil tim gagal dibuat.", code: null, retryable: true };
-  }
-  const team = await svc.from("teams").insert({ id, name, qr_token: token, short_code: shortCode });
-  if (team.error) {
-    await rollback();
-    return { ok: false, message: "Tim gagal dibuat.", code: null, retryable: true };
-  }
-  await svc.from("audit_log").insert({
-    actor_id: adminId,
-    action: "create_team",
-    payload: { team_id: id, name, username },
-  });
+  const pool = await loadTeamPool(svc);
+  const made = await provisionTeam(svc, adminId, parsed.data.name, pool);
+  if (!made.ok) return made;
+  const { id, name, username, token } = made;
   const qr = await qrDataUrl(formatTeamQr({ username, token }));
   return { ok: true, data: { teamId: id, name, username, qr } };
 }

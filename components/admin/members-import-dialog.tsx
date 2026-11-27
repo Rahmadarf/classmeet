@@ -1,20 +1,21 @@
 "use client";
 
-import { Download, FileUp } from "lucide-react";
+import { ExternalLink, FileUp } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { importTeamMembers, type ImportSummary } from "@/app/admin/teams/members-actions";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { fetchTeamsForImport } from "@/lib/admin/data";
-import { downloadText } from "@/lib/admin/download";
 import {
   hasErrors,
+  MAX_NEW_TEAMS,
+  MEMBERS_TEMPLATE_SHEET_URL,
   nameKey,
   parseMembers,
-  templateCsv,
   toImportRows,
   type ParsedTeam,
   type ParseResult,
+  validTeamName,
 } from "@/lib/admin/members";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -26,9 +27,10 @@ type Plan = { team: ParsedTeam; match: TeamInfo | null };
 
 /**
  * Impor anggota tim dari dokumen berformat blok (nama tim, lalu anggotanya; lihat `lib/admin/members.ts`). Tiga langkah:
- * pilih berkas atau tempel teks → PRATINJAU per tim (tidak menyimpan apa pun; galat dan peringatan per baris, tim yang tidak
- * dikenal, dan berapa anggota lama yang akan diganti) → konfirmasi. Impor MENGGANTI seluruh anggota tiap tim yang ada di berkas;
- * tim yang tidak ada di berkas tidak berubah. Berkas diurai di peramban; database memvalidasi ulang.
+ * pilih berkas atau tempel teks → PRATINJAU per tim (tidak menyimpan apa pun; galat dan peringatan per baris, tim baru yang
+ * akan dibuat otomatis, dan berapa anggota lama yang akan diganti) → konfirmasi. Impor MENGGANTI seluruh anggota tiap tim yang
+ * ada di berkas; tim yang tidak ada di berkas tidak berubah. Nama tim yang belum ada dibuat otomatis (akun dan QR; QR dilihat
+ * dari daftar Tim). Berkas diurai di peramban; database memvalidasi ulang.
  */
 export function MembersImportDialog({
   open,
@@ -110,10 +112,12 @@ export function MembersImportDialog({
   }, [parsed, teams]);
 
   const importing = plan.filter((p) => p.team.members.length > 0);
-  const unknown = importing.filter((p) => p.match === null);
+  const fresh = importing.filter((p) => p.match === null);
+  const badNames = fresh.filter((p) => !validTeamName(p.team.name));
+  const tooMany = fresh.length > MAX_NEW_TEAMS;
   const newCount = importing.reduce((n, p) => n + p.team.members.length, 0);
   const replaced = importing.reduce((n, p) => n + (p.match?.members ?? 0), 0);
-  const blocked = !parsed || hasErrors(parsed) || unknown.length > 0 || importing.length === 0;
+  const blocked = !parsed || hasErrors(parsed) || badNames.length > 0 || tooMany || importing.length === 0;
   const canImport = !blocked && (replaced === 0 || confirmed);
 
   const run = async () => {
@@ -121,7 +125,7 @@ export function MembersImportDialog({
     setBusy(true);
     setError(null);
     try {
-      const res = await importTeamMembers({ rows: toImportRows(parsed) });
+      const res = await importTeamMembers({ rows: toImportRows(parsed), createMissing: true });
       if (res.ok) setSummary(res.data);
       else setError(res.message);
     } catch {
@@ -142,6 +146,13 @@ export function MembersImportDialog({
             <DialogDescription className="text-ink-muted text-base">
               <strong className="text-ink">{summary.added}</strong> anggota disimpan di{" "}
               <strong className="text-ink">{summary.teams}</strong> tim
+              {summary.created > 0 ? (
+                <>
+                  {" "}
+                  (<strong className="text-ink">{summary.created}</strong> tim baru dibuat otomatis; ambil QR-nya di daftar
+                  Tim)
+                </>
+              ) : null}
               {summary.removed > 0 ? (
                 <>
                   ; <strong className="text-ink">{summary.removed}</strong> anggota lama diganti
@@ -162,6 +173,7 @@ export function MembersImportDialog({
 
             <p className="text-ink text-base font-semibold">
               {importing.length} tim, {newCount} anggota
+              {fresh.length > 0 ? `; ${fresh.length} tim baru akan dibuat otomatis` : ""}
               {replaced > 0 ? `; ${replaced} anggota lama akan diganti` : ""}.
             </p>
 
@@ -178,13 +190,17 @@ export function MembersImportDialog({
                             ? "text-ink-muted"
                             : match
                               ? "text-ink-muted"
-                              : "text-bad-text",
+                              : validTeamName(team.name)
+                                ? "text-ink-muted"
+                                : "text-bad-text",
                         )}
                       >
                         {team.members.length === 0
                           ? "tanpa anggota, dilewati"
                           : !match
-                            ? "tim tidak ditemukan"
+                            ? validTeamName(team.name)
+                              ? `tim baru, dibuat otomatis · ${team.members.length} anggota`
+                              : "nama tim harus 2–40 huruf"
                             : `${team.members.length} anggota baru${
                                 match.members > 0 ? `, menggantikan ${match.members} lama` : ""
                               }`}
@@ -204,10 +220,21 @@ export function MembersImportDialog({
               ))}
             </ul>
 
-            {unknown.length > 0 ? (
+            {badNames.length > 0 ? (
               <p role="alert" className="text-bad-text text-sm font-semibold">
-                Tim berikut belum ada di sistem: {unknown.map((u) => u.team.name).join(", ")}. Buat tim lebih
-                dulu di halaman Tim, atau perbaiki namanya di berkas.
+                Nama tim baru harus 2–40 huruf: {badNames.map((u) => u.team.name).join(", ")}. Perbaiki namanya di
+                berkas.
+              </p>
+            ) : null}
+            {tooMany ? (
+              <p role="alert" className="text-bad-text text-sm font-semibold">
+                Terlalu banyak tim baru ({fresh.length}); maksimal {MAX_NEW_TEAMS} per impor. Periksa apakah nama tim di
+                berkas salah ketik.
+              </p>
+            ) : fresh.length > 0 && badNames.length === 0 ? (
+              <p className="text-ink-muted text-sm">
+                Tim baru dibuat dengan saldo 0 beserta akun dan QR-nya. Periksa ejaan nama tim di atas: salah ketik akan
+                membuat tim baru, bukan mengisi tim yang sudah ada.
               </p>
             ) : null}
 
@@ -269,7 +296,11 @@ export function MembersImportDialog({
                 disabled={!canImport}
                 onClick={() => void run()}
               >
-                {replaced > 0 ? `Ganti dengan ${newCount} anggota` : `Impor ${newCount} anggota`}
+                {fresh.length > 0
+                  ? `Buat ${fresh.length} tim dan impor ${newCount} anggota`
+                  : replaced > 0
+                    ? `Ganti dengan ${newCount} anggota`
+                    : `Impor ${newCount} anggota`}
               </Button>
             </div>
           </div>
@@ -286,7 +317,7 @@ export function MembersImportDialog({
             </DialogTitle>
             <DialogDescription className="text-ink-muted text-base">
               Tulis nama tim di satu baris, lalu anggotanya di bawahnya (nama, kelas, peran). Pisahkan tim
-              dengan satu baris kosong. Impor mengganti seluruh anggota tim yang ada di berkas.
+              dengan satu baris kosong. Impor mengganti seluruh anggota tim yang ada di berkas; nama tim yang belum ada dibuat otomatis. Paling mudah: buka templat Google Sheets, salin, isi, lalu unduh sebagai CSV.
             </DialogDescription>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -306,13 +337,14 @@ export function MembersImportDialog({
                   e.target.value = "";
                 }}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => downloadText("templat-anggota-tim.csv", templateCsv())}
+              <a
+                href={MEMBERS_TEMPLATE_SHEET_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "ghost" })}
               >
-                <Download className="size-5" aria-hidden /> Unduh templat
-              </Button>
+                <ExternalLink className="size-5" aria-hidden /> Buka templat Google Sheets
+              </a>
               {fileName ? <span className="text-ink-muted text-sm">{fileName}</span> : null}
             </div>
 

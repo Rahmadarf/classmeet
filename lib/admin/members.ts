@@ -19,6 +19,10 @@
 export const MAX_MEMBER_ROWS = 2000;
 export const MAX_NAME_LEN = 80;
 export const MAX_CLASS_LEN = 40;
+/** Batas tim baru yang boleh dibuat otomatis dalam satu impor. */
+export const MAX_NEW_TEAMS = 50;
+export const TEAM_NAME_MIN = 2;
+export const TEAM_NAME_MAX = 40;
 
 export type ParsedMember = { name: string; className: string | null; captain: boolean; line: number };
 export type ParsedTeam = { name: string; line: number; members: ParsedMember[] };
@@ -40,7 +44,13 @@ export const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
 /** Kunci pencocokan nama (tanpa membedakan huruf besar/kecil dan spasi ganda). */
 export const nameKey = (s: string) => tidy(s).toLowerCase();
 
-type Row = { cells: string[]; line: number };
+/** `true` bila nama tim (setelah dirapikan) memenuhi aturan akun tim: 2 sampai 40 huruf. */
+export function validTeamName(name: string): boolean {
+  const n = tidy(name).length;
+  return n >= TEAM_NAME_MIN && n <= TEAM_NAME_MAX;
+}
+
+export type Row = { cells: string[]; line: number };
 
 const DELIMITERS = [",", ";", "\t"] as const;
 
@@ -72,7 +82,7 @@ export function detectDelimiter(text: string): ParseResult["delimiter"] {
 }
 
 /** Pecah teks jadi baris dan sel; mendukung sel berkutip (termasuk pemisah, kutip ganda "", dan baris baru di dalamnya). */
-function tokenize(text: string, d: string): Row[] {
+export function tokenize(text: string, d: string): Row[] {
   const rows: Row[] = [];
   let cells: string[] = [];
   let cell = "";
@@ -177,9 +187,10 @@ export function parseMembers(input: string): ParseResult {
       atBlockStart = false;
       continue;
     }
-    atBlockStart = false;
-
+    // Baris judul kolom (di atas berkas, mis. dari templat Google Sheets, atau di bawah nama tim) dilewati TANPA mengubah
+    // penanda awal blok: nama tim pertama tetap dikenali sesudah judul di baris 1.
     if (isHeaderRow(cells)) continue;
+    atBlockStart = false;
 
     if (!current) {
       issues.push({
@@ -311,7 +322,19 @@ export function teamBlockCsv(
   return lines.join("\n");
 }
 
-/** Templat yang diunduh admin: dua tim contoh dalam format blok. BOM supaya Excel membaca UTF-8. */
+/**
+ * Templat utama untuk admin: spreadsheet Google (tab Anggota dengan dropdown peran dan penanda warna baris nama tim, Panduan,
+ * Contoh, Referensi). Alamat `/copy` membuat Google menawarkan salinan ke Drive pengguna, jadi templat asli tidak ikut terubah.
+ * Spreadsheet harus dibagikan "siapa saja yang memiliki link" (Pelihat) agar admin lain bisa membukanya. Judul kolom di
+ * sana (`nama, kelas, peran`) harus tetap sama dengan yang dikenali `parseMembers`.
+ */
+export const MEMBERS_TEMPLATE_SHEET_URL =
+  "https://docs.google.com/spreadsheets/d/1MF2p27qfKvIETwwx9aB8CjoocArzJR_HP0YdX-qOfag/copy";
+
+/**
+ * Isi CSV padanan templat: dua tim contoh dalam format blok. BOM supaya Excel membaca UTF-8. Tidak lagi dipakai UI;
+ * dipertahankan sebagai fixture uji (contoh di templat harus terbaca tanpa galat).
+ */
 export function templateCsv(): string {
   return (
     "﻿" +

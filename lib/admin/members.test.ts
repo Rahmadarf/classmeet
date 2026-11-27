@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   detectDelimiter,
   hasErrors,
+  MEMBERS_TEMPLATE_SHEET_URL,
   nameKey,
   parseMembers,
   teamBlockCsv,
   templateCsv,
   tidy,
   toImportRows,
+  validTeamName,
 } from "./members";
 
 const BLOCKS = `Tim Elang
@@ -217,5 +219,39 @@ describe("keluaran CSV", () => {
     expect(r.issues).toEqual([]);
     expect(r.teams.map((t) => t.name)).toEqual(["Tim Elang", "Tim Naga"]);
     expect(templateCsv().startsWith("﻿")).toBe(true);
+  });
+});
+
+describe("CSV dari templat Google Sheets", () => {
+  // Bentuk hasil Download CSV tab Anggota: judul kolom di baris 1, sel kosong tetap diberi koma, baris pemisah hanya koma.
+  const sheet = "nama,kelas,peran\nTim Elang,,\nBudi Santoso,XI IPA 1,Ketua\nSiti Aminah,XI IPA 2,Anggota\n,,\nTim Naga,,\nRina Putri,X IPA 1,Ketua\n,,\n,,\n";
+  it("terbaca tanpa galat: judul di atas dilewati, nama tim dikenali, baris kosong memisah", () => {
+    const r = parseMembers(sheet);
+    expect(r.issues).toEqual([]);
+    expect(r.teams.map((t) => [t.name, t.members.length])).toEqual([
+      ["Tim Elang", 2],
+      ["Tim Naga", 1],
+    ]);
+    expect(r.teams[0].members[0]).toMatchObject({ name: "Budi Santoso", className: "XI IPA 1", captain: true });
+  });
+  it("kolom peran kosong dibaca sebagai Anggota, tim kedua dengan satu ketua tidak berperingatan", () => {
+    const r = parseMembers("nama,kelas,peran\nTim A,,\nAni,X,\n");
+    expect(r.issues).toEqual([]);
+    expect(r.teams[0].members[0].captain).toBe(false);
+  });
+  it("alamat templat mengarah ke salinan spreadsheet Google", () => {
+    expect(MEMBERS_TEMPLATE_SHEET_URL).toMatch(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+\/copy$/);
+  });
+});
+
+
+describe("validTeamName", () => {
+  it("2 sampai 40 huruf setelah dirapikan", () => {
+    expect(validTeamName("Tim 1")).toBe(true);
+    expect(validTeamName("  Ab  ")).toBe(true);
+    expect(validTeamName("A")).toBe(false);
+    expect(validTeamName("   ")).toBe(false);
+    expect(validTeamName("x".repeat(40))).toBe(true);
+    expect(validTeamName("x".repeat(41))).toBe(false);
   });
 });
