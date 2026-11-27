@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand } from "@/components/shell/brand";
 import { applyDeviceFromUrl, getKioskDevice } from "@/lib/kiosk/device";
 import { authEmail, parseTeamQr } from "@/lib/qr";
+import { useQrPasteEnabled } from "@/lib/auth/use-qr-paste";
 import { isNetworkError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -43,12 +44,9 @@ const Scanner = dynamic(
   { ssr: false },
 );
 
-// SEMENTARA (dev saja): login tanpa kamera lewat seret gambar QR. Lihat dev-qr-drop.tsx untuk cara menghapus.
-// Dibuat hanya di luar produksi, supaya kode ini tidak ikut terkirim ke build produksi sama sekali.
-const DevQrDrop =
-  process.env.NODE_ENV !== "production"
-    ? dynamic(() => import("./dev-qr-drop").then((m) => m.DevQrDrop), { ssr: false })
-    : null;
+// Masuk tanpa kamera (tempel/seret gambar QR): hanya tampil bila saklar admin menyala (atau mode dev). Dimuat malas, jadi
+// kodenya baru diunduh saat kotaknya dirender.
+const QrPasteDrop = dynamic(() => import("@/components/auth/qr-paste-drop").then((m) => m.QrPasteDrop), { ssr: false });
 
 type Phase = "booting" | "starting" | "ready" | "reading" | "success" | "hold";
 
@@ -57,6 +55,7 @@ export function KioskScanner() {
   const [message, setMessage] = useState<string | null>(null);
   const [holdLeft, setHoldLeft] = useState(0);
   const [cameraError, setCameraError] = useState<IScannerError | null>(null);
+  const pasteEnabled = useQrPasteEnabled();
 
   const busy = useRef(false);
   const failures = useRef(0);
@@ -198,7 +197,7 @@ export function KioskScanner() {
     [submitRaw],
   );
 
-  // SEMENTARA: gambar yang diseret tidak berisi QR yang terbaca.
+  // Gambar yang ditempel atau diseret tidak berisi QR yang terbaca.
   const onUnreadable = useCallback(() => {
     if (busy.current) return;
     busy.current = true;
@@ -302,8 +301,8 @@ export function KioskScanner() {
             ) : null}
           </div>
 
-          {DevQrDrop ? (
-            <DevQrDrop onRaw={submitRaw} onUnreadable={onUnreadable} disabled={phase === "booting"} />
+          {pasteEnabled ? (
+            <QrPasteDrop title="Masuk tanpa kamera" onRaw={submitRaw} onUnreadable={onUnreadable} disabled={phase === "booting"} />
           ) : null}
         </div>
       </div>

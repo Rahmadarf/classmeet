@@ -132,6 +132,38 @@ export async function fetchTeamMembers(supabase: Db, teamId: string): Promise<Te
   return data.map((m) => ({ id: m.id, name: m.name, className: m.class_name, captain: m.is_captain }));
 }
 
+// ---------- Peserta (semua anggota semua tim) ----------
+export type ParticipantRow = TeamMember & { teamId: string; teamName: string };
+export type ParticipantsPage = { rows: ParticipantRow[]; teams: { id: string; name: string }[] };
+
+/**
+ * Semua peserta lintas tim (RLS: hanya admin) beserta daftar tim untuk filter dan pilihan tim. Urut nama tim, ketua dulu, lalu
+ * nama. null bila gagal dimuat. Jumlah peserta kecil, jadi satu permintaan cukup (batas REST 1.000 baris jauh di atasnya).
+ */
+export async function fetchParticipantsPage(supabase: Db): Promise<ParticipantsPage | null> {
+  const [members, teams] = await Promise.all([
+    supabase.from("team_members").select("id,team_id,name,class_name,is_captain").limit(1000),
+    supabase.from("teams").select("id,name"),
+  ]);
+  if (members.error || !members.data || teams.error || !teams.data) return null;
+  const sortedTeams = [...teams.data].sort((a, b) => a.name.localeCompare(b.name, "id", { numeric: true }));
+  const teamName = new Map(sortedTeams.map((t) => [t.id, t.name]));
+  const rows = members.data
+    .flatMap((m): ParticipantRow[] => {
+      const name = teamName.get(m.team_id);
+      return name === undefined
+        ? []
+        : [{ id: m.id, name: m.name, className: m.class_name, captain: m.is_captain, teamId: m.team_id, teamName: name }];
+    })
+    .sort(
+      (a, b) =>
+        a.teamName.localeCompare(b.teamName, "id", { numeric: true }) ||
+        Number(b.captain) - Number(a.captain) ||
+        a.name.localeCompare(b.name, "id"),
+    );
+  return { rows, teams: sortedTeams };
+}
+
 /** Nama dan jumlah anggota semua tim, untuk pratinjau impor (mencocokkan nama tim berkas dengan tim yang ada). */
 export async function fetchTeamsForImport(
   supabase: Db,

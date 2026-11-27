@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand } from "@/components/shell/brand";
 import { Button } from "@/components/ui/button";
+import { useQrPasteEnabled } from "@/lib/auth/use-qr-paste";
 import { isNetworkError } from "@/lib/errors";
 import { authEmail, parseTeamQr } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/client";
@@ -41,11 +42,8 @@ const Scanner = dynamic(
   { ssr: false },
 );
 
-// Dev saja: masuk tanpa kamera lewat seret gambar QR (komponen yang sama dengan kiosk, tidak ikut build produksi).
-const DevQrDrop =
-  process.env.NODE_ENV !== "production"
-    ? dynamic(() => import("@/components/kiosk/dev-qr-drop").then((m) => m.DevQrDrop), { ssr: false })
-    : null;
+// Masuk tanpa kamera (tempel/seret gambar QR): hanya tampil bila saklar admin menyala (atau mode dev). Komponen sama dengan kiosk.
+const QrPasteDrop = dynamic(() => import("@/components/auth/qr-paste-drop").then((m) => m.QrPasteDrop), { ssr: false });
 
 type Phase = "starting" | "ready" | "reading" | "success" | "hold";
 
@@ -55,6 +53,7 @@ export function CtfScanner() {
   const [holdLeft, setHoldLeft] = useState(0);
   const [cameraError, setCameraError] = useState<IScannerError | null>(null);
   const [facing, setFacing] = useState<"user" | "environment">("user");
+  const pasteEnabled = useQrPasteEnabled();
 
   const busy = useRef(false);
   const failures = useRef(0);
@@ -260,7 +259,7 @@ export function CtfScanner() {
           ) : null}
         </div>
 
-        {DevQrDrop ? <DevQrDrop onRaw={submitRaw} onUnreadable={onUnreadable} disabled={false} /> : null}
+        {pasteEnabled ? <QrPasteDrop title="Masuk tanpa kamera" onRaw={submitRaw} onUnreadable={onUnreadable} disabled={false} /> : null}
       </div>
     </main>
   );

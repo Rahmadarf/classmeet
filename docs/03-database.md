@@ -469,6 +469,18 @@ Yang **dihapus**: `initial_cash` (modal selalu 0), `max_qty_per_trade` dan `asse
 - `news_next_allowed_at`: waktu paling awal berita berikutnya boleh terbit = saat harga berubah + `news_gap_minutes` (default 0). Kosong (`null`) berarti boleh kapan saja (awal game).
 - `paused_at`: dipakai untuk menggeser waktu efek dan jeda saat game dilanjutkan dari status `paused`.
 
+### 3.10a `app_settings` (satu baris, 27 Nov)
+
+Saklar umum aplikasi yang diubah admin di `/admin/settings`. Terpisah dari `game_settings` (yang punya trigger kunci berita dan ikut reset game). RLS aktif dan semua hak tabel dicabut dari `anon`/`authenticated`: akses hanya lewat fungsi `security definer`.
+
+| Kolom | Keterangan |
+|-------|------------|
+| `id` | `boolean` primary key, selalu `true` (satu baris) |
+| `qr_paste_enabled` | `boolean`, bawaan `false`. Bila `true`, layar masuk tim (`/kiosk`, `/ctf`) menampilkan kotak tempel/seret gambar QR sebagai ganti kamera |
+| `updated_at`, `updated_by` | Waktu dan admin yang terakhir mengubah |
+
+Skrip: `scripts/sql/app-settings.sql`, uji `scripts/sql/test-app-settings.sql`.
+
 ### 3.11 `audit_log`
 
 ```sql

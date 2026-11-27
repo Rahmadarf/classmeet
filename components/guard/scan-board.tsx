@@ -50,10 +50,11 @@ const Scanner = dynamic(
   { ssr: false },
 );
 
-// SEMENTARA (dev saja): menguji tanpa kamera lewat seret/tempel gambar QR. Lihat dev-qr-drop.tsx untuk cara menghapus.
+// SEMENTARA (dev saja): menguji tanpa kamera lewat seret/tempel gambar QR (komponen yang sama dengan layar masuk tim,
+// tetapi di sini TIDAK mengikuti saklar admin: hanya mode pengembangan).
 const DevQrDrop =
   process.env.NODE_ENV !== "production"
-    ? dynamic(() => import("@/components/kiosk/dev-qr-drop").then((m) => m.DevQrDrop), { ssr: false })
+    ? dynamic(() => import("@/components/auth/qr-paste-drop").then((m) => m.QrPasteDrop), { ssr: false })
     : null;
 
 const BANNER_PIC_FINISHED = "Game sudah selesai. Hadiah tidak bisa dikirim lagi.";

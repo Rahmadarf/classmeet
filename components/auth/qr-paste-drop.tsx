@@ -1,14 +1,10 @@
 "use client";
 
 /**
- * SEMENTARA, HANYA MODE DEV. Untuk menguji login tim di laptop tanpa kamera: seret (atau pilih/tempel)
- * gambar QR kartu ke /kiosk. Gambar dibaca di peramban (zxing), isinya diteruskan ke jalur login yang
- * sama dengan pemindaian kamera. Tidak ada yang dikirim ke server selain login biasa.
- *
- * Dirender hanya bila `process.env.NODE_ENV !== "production"` (lihat kiosk-scanner.tsx), jadi tidak ikut
- * build produksi. CARA MENGHAPUS: hapus berkas ini, hapus `DevQrDrop` + `submitRaw`/`onUnreadable` pemakainya
- * di components/kiosk/kiosk-scanner.tsx (cari "DevQrDrop"), dan hapus bagian "QR seret (sementara)" di
- * docs/13-log-implementasi.md.
+ * Masuk tim tanpa kamera: seret, pilih, atau tempel (⌘V) gambar QR kartu di /kiosk dan /ctf. Gambar dibaca di peramban
+ * (zxing) dan isinya diteruskan ke jalur login yang sama dengan pemindaian kamera; tidak ada yang dikirim ke server selain
+ * login biasa. Tampil hanya bila saklar admin menyala (/admin/settings) atau di mode pengembangan (lihat
+ * `lib/auth/use-qr-paste.ts`), jadi kartu yang belum dicetak tidak menghalangi tim uji.
  */
 import { ImageUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,14 +20,16 @@ async function readQr(file: Blob): Promise<string | null> {
   return results.find((r) => r.isValid)?.text ?? null;
 }
 
-export function DevQrDrop({
+export function QrPasteDrop({
   onRaw,
   onUnreadable,
   disabled,
+  title = "Tanpa kamera",
 }: {
   onRaw: (raw: string) => void;
   onUnreadable: () => void;
   disabled: boolean;
+  title?: string;
 }) {
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -79,7 +77,7 @@ export function DevQrDrop({
 
   return (
     <div
-      data-testid="dev-qr-drop"
+      data-testid="qr-paste-drop"
       className={cn(
         "rounded-panel flex items-center gap-4 border-2 border-dashed px-4 py-3 transition-colors",
         over ? "border-brand-text bg-tint" : "border-line-strong bg-card",
@@ -87,9 +85,9 @@ export function DevQrDrop({
     >
       <ImageUp className="text-brand-text size-7 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-ink text-base font-semibold">Mode uji (hanya dev): tanpa kamera</p>
+        <p className="text-ink text-base font-semibold">{title}</p>
         <p className="text-ink-muted text-sm">
-          Seret gambar QR kartu ke mana saja di halaman ini, atau tempel (⌘V).
+          Tempel (⌘V) atau seret gambar QR kartu ke mana saja di halaman ini.
         </p>
       </div>
       <button

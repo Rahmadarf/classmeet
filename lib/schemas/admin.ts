@@ -164,3 +164,6 @@ export const analysisSettingsSchema = z.object({
   price: z.number().int().min(0).max(100_000_000),
   enabled: z.boolean(),
 });
+
+/** Saklar masuk tanpa kamera (`admin_set_qr_paste`): kotak tempel/seret gambar QR di layar masuk tim (/kiosk dan /ctf). */
+export const qrPasteSchema = z.object({ enabled: z.boolean() });

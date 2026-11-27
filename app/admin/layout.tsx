@@ -8,7 +8,9 @@ import {
   ListChecks,
   MapPin,
   Newspaper,
+  Settings,
   SlidersHorizontal,
+  UserRound,
   Users,
 } from "lucide-react";
 import { connection } from "next/server";
@@ -28,9 +30,11 @@ const NAV = [
   { href: "/admin/transactions", label: "Transaksi", icon: <ArrowLeftRight /> },
   { href: "/admin/news", label: "Berita", icon: <Newspaper /> },
   { href: "/admin/teams", label: "Tim", icon: <Users /> },
+  { href: "/admin/participants", label: "Peserta", icon: <UserRound /> },
   { href: "/admin/posts", label: "Pos", icon: <MapPin /> },
   { href: "/admin/submissions", label: "Kiriman", icon: <Inbox /> },
   { href: "/admin/ctf", label: "CTF", icon: <Flag /> },
+  { href: "/admin/settings", label: "Pengaturan", icon: <Settings /> },
   { href: "/admin/audit", label: "Audit", icon: <ListChecks /> },
   { href: "/admin/export", label: "Ekspor", icon: <Download /> },
 ];

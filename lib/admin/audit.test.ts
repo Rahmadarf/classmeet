@@ -160,6 +160,15 @@ describe("aksi dari fungsi admin baru (scripts/sql/admin-functions-missing.sql)"
     ]);
   });
 
+  it("saklar tempel QR: kategori perangkat dan ringkasan", () => {
+    expect(categoryOf("set_qr_paste")).toBe("perangkat");
+    const [a, b] = buildAuditRows([row("set_qr_paste", { enabled: true }, "ad"), row("set_qr_paste", { enabled: false }, "ad")], lookup);
+    expect([a.summary, b.summary]).toEqual([
+      "Masuk tanpa kamera (tempel QR) dinyalakan",
+      "Masuk tanpa kamera (tempel QR) dimatikan",
+    ]);
+  });
+
   it("pengaturan toko: kategori aset dan ringkasan", () => {
     expect(categoryOf("set_trade_settings")).toBe("aset");
     const [r] = buildAuditRows(

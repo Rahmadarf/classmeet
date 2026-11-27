@@ -28,6 +28,8 @@ Urutan blok `sql` pada dokumen ini adalah urutan eksekusi migrasi, setelah semua
 | `get_analysis_offer()` | team | SQL + uji | Tawaran Analisa Pasar: harga, bisa beli, alasan, sudah dimiliki (tanpa waktu efek) |
 | `buy_analysis(request_id)` | team | SQL + uji | Beli laporan analisa 4 paragraf untuk berita yang sedang tayang; sekali per berita per tim; idempoten ([18](18-analisa-pasar.md)) |
 | `get_my_analyses(limit?)` | team | SQL + uji | Laporan yang sudah dibeli tim |
+| `get_qr_paste_enabled()` | anon, team, admin | SQL + uji | Saklar masuk tanpa kamera (tempel QR); hanya mengembalikan satu boolean, dibaca layar masuk tim `/kiosk` dan `/ctf` |
+| `admin_get_app_settings()`, `admin_set_qr_paste(enabled)` | admin | SQL + uji | Baca dan ubah saklar tempel QR; boleh di status game apa pun; audit `set_qr_paste`; galat `forbidden`, `invalid_input` |
 | `admin_set_analysis_settings(price, enabled)` | admin | SQL + uji | Harga dan saklar analisa; boleh kapan saja (tidak terkunci) |
 | `admin_analysis_log(limit?)`, `admin_analysis_summary()` | admin | SQL + uji | Log pembelian dan ringkasan pendapatan, TANPA isi laporan |
 | `get_market_summary()` | team, admin, display | SQL + uji | Acuan, harga tayang, harga jual, stok, tekanan, statistik transaksi per aset |

@@ -1109,6 +1109,11 @@ export type Database = {
         Args: { p_member_id: number }
         Returns: undefined
       }
+      admin_get_app_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: { qr_paste_enabled: boolean }[]
+      }
+      admin_set_qr_paste: { Args: { p_enabled: boolean }; Returns: boolean }
       admin_import_team_members: {
         Args: { p_rows: Json }
         Returns: Json
@@ -1375,6 +1380,7 @@ export type Database = {
         Returns: undefined
       }
       game_is_locked: { Args: Record<PropertyKey, never>; Returns: boolean }
+      get_qr_paste_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
       get_analysis_offer: {
         Args: Record<PropertyKey, never>
         Returns: {

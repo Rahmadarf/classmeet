@@ -96,7 +96,7 @@ export function categoryOf(action: string): AuditCategory {
     return "aset";
   if (action === "submission_sent" || action === "submission_toggled") return "kiriman";
   if (action.startsWith("ctf_")) return "ctf";
-  if (action.startsWith("kiosk_")) return "perangkat";
+  if (action.startsWith("kiosk_") || action === "set_qr_paste") return "perangkat";
   return "lainnya";
 }
 
@@ -189,6 +189,8 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       return `Pengaturan toko diubah: selisih jual ${pctText(num(p.sell_spread_bps))} %, tekanan ${pctText(num(p.pressure_bps_per_unit))} % per unit, batas pegang ${num(p.hold_cap_pct)} %`;
     case "set_analysis_settings":
       return `Analisa Pasar ${p.enabled === true ? "aktif" : "dimatikan"}, harga ${formatRupiah(num(p.price))}`;
+    case "set_qr_paste":
+      return p.enabled === true ? "Masuk tanpa kamera (tempel QR) dinyalakan" : "Masuk tanpa kamera (tempel QR) dimatikan";
     case "set_news_settings":
       return "Pengaturan berita diubah";
     case "reset_game":
