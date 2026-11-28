@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  allTeamsCsv,
   detectDelimiter,
   hasErrors,
   MEMBERS_TEMPLATE_SHEET_URL,
@@ -219,6 +220,47 @@ describe("keluaran CSV", () => {
     expect(r.issues).toEqual([]);
     expect(r.teams.map((t) => t.name)).toEqual(["Tim Elang", "Tim Naga"]);
     expect(templateCsv().startsWith("﻿")).toBe(true);
+  });
+});
+
+describe("allTeamsCsv (ekspor semua tim)", () => {
+  const teams = [
+    { id: "a", name: "Tim 1" },
+    { id: "b", name: "Tim 2" },
+    { id: "c", name: "Tim 3" },
+  ];
+  const members = [
+    { teamId: "a", name: "Santoso, Budi", className: 'XI "IPA" 1', captain: true },
+    { teamId: "a", name: "Siti", className: null, captain: false },
+    { teamId: "b", name: "Rina", className: "X IPA 1", captain: false },
+  ];
+
+  it("memakai bentuk templat: judul kolom sekali di atas, lalu blok per tim", () => {
+    const csv = allTeamsCsv(teams, members);
+    expect(csv.startsWith("\uFEFFnama,kelas,peran\nTim 1\n")).toBe(true);
+    expect(csv.endsWith("\n")).toBe(true);
+    expect(csv).toContain('"Santoso, Budi","XI ""IPA"" 1",Ketua\nSiti,,Anggota\n\nTim 2\n');
+  });
+
+  it("bisa diimpor kembali tanpa galat dan tanpa kehilangan isi", () => {
+    const r = parseMembers(allTeamsCsv(teams, members));
+    expect(r.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(r.teams.map((t) => t.name)).toEqual(["Tim 1", "Tim 2", "Tim 3"]);
+    expect(toImportRows(r)).toEqual([
+      { team: "Tim 1", name: "Santoso, Budi", class: 'XI "IPA" 1', captain: true },
+      { team: "Tim 1", name: "Siti", class: null, captain: false },
+      { team: "Tim 2", name: "Rina", class: "X IPA 1", captain: false },
+    ]);
+  });
+
+  it("tim tanpa anggota tetap ditulis dan hanya menghasilkan peringatan", () => {
+    const r = parseMembers(allTeamsCsv(teams, members));
+    expect(r.teams[2].members).toEqual([]);
+    expect(r.issues.some((i) => i.level === "warning" && i.message.includes("Tim 3"))).toBe(true);
+  });
+
+  it("tanpa tim: hanya judul kolom", () => {
+    expect(allTeamsCsv([], [])).toBe("\uFEFFnama,kelas,peran\n");
   });
 });
 

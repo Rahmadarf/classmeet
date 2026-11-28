@@ -1337,3 +1337,11 @@ Masalah: tim penguji kesulitan masuk karena kartu QR belum dicetak. Masuk tanpa 
 - **Audit:** `set_qr_paste` masuk kategori Perangkat: "Masuk tanpa kamera (tempel QR) dinyalakan/dimatikan".
 - **Keamanan:** tidak ada celah baru (lihat `docs/06-security.md` §5): gambar QR berisi kredensial yang sama dengan kartu; yang berubah hanya kebutuhan kamera. Bawaan mati.
 - **Uji:** Vitest (392 lulus), `tsc`, ESLint bersih; SQL uji lulus. Diuji pada build produksi lokal (`next build` di salinan sementara, `next start`): saklar mati, tamu di `/kiosk` dan `/ctf` tidak melihat kotak; admin menyalakan, kotak tampil di keduanya; gambar QR tim yang ditempel (ClipboardEvent) masuk ke `/ctf`; admin mematikan, audit mencatat dua perubahan; saklar dikembalikan ke mati.
+
+## Ekspor tim dan anggota dari /admin/teams (28 Nov)
+
+Permintaan: tombol di halaman Tim untuk mengekspor data tim yang ada di database sekarang menjadi CSV sesuai templat.
+- **Format:** sama dengan templat Google Sheets (tab Anggota): satu baris judul `nama,kelas,peran` di atas, lalu blok per tim (nama tim di satu baris, anggota `nama,kelas,peran`, satu baris kosong antar tim). Fungsi murni `allTeamsCsv` di `lib/admin/members.ts` (BOM UTF-8 untuk Excel; sel berkoma/berkutip diberi kutip). Tim tanpa anggota tetap ditulis (nama tim saja), jadi daftar tim lengkap; saat diimpor ulang hanya menghasilkan peringatan. Hasilnya bisa diimpor kembali lewat Impor anggota tanpa galat.
+- **Tombol:** ikon Unduh di kepala kartu Tim, di sebelah Impor anggota (`components/admin/teams-board.tsx`). Saat diklik membaca semua tim dan anggota lewat `fetchParticipantsPage` (RLS: hanya admin), lalu mengunduh `tim-anggota-YYYY-MM-DD.csv` di peramban; toast menyebut jumlah tim dan anggota. Urutan tim menurut nama (angka dihitung sebagai angka), ketua di atas tiap tim. Tidak ada tulisan ke database dan tidak ada catatan audit (sama dengan unduh CSV per tim).
+- **Isi pribadi:** berkas memuat nama anggota dan kelas; hanya admin yang bisa mengunduhnya.
+- **Uji:** 4 tes baru di `lib/admin/members.test.ts` (bentuk templat, bolak-balik lewat `parseMembers`, tim tanpa anggota, tanpa tim); `tsc` dan ESLint bersih. Diuji di peramban dengan data nyata: 10 tim, 107 anggota, 10 blok dengan 9 pemisah.

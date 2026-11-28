@@ -323,6 +323,28 @@ export function teamBlockCsv(
 }
 
 /**
+ * Ekspor seluruh tim dan anggotanya ke format templat (tab Anggota di Google Sheets): satu baris judul kolom di atas, lalu
+ * BLOK per tim (nama tim di satu baris, anggota di bawahnya sebagai `nama, kelas, peran`, satu baris kosong antar tim).
+ * Urutan tim dan anggota mengikuti masukan. Tim tanpa anggota tetap ditulis (nama tim saja) agar daftar tim lengkap; saat
+ * diimpor ulang ia hanya menghasilkan peringatan "tidak punya anggota", bukan galat. BOM supaya Excel membaca UTF-8.
+ * Hasilnya bisa diimpor kembali oleh `parseMembers` tanpa kehilangan isi.
+ */
+export function allTeamsCsv(
+  teams: { id: string; name: string }[],
+  members: { teamId: string; name: string; className: string | null; captain: boolean }[],
+): string {
+  const byTeam = new Map<string, typeof members>();
+  for (const m of members) byTeam.set(m.teamId, [...(byTeam.get(m.teamId) ?? []), m]);
+  const blocks = teams.map((t) => {
+    const lines = [csvCell(t.name)];
+    for (const m of byTeam.get(t.id) ?? [])
+      lines.push([csvCell(m.name), csvCell(m.className ?? ""), m.captain ? "Ketua" : "Anggota"].join(","));
+    return lines.join("\n");
+  });
+  return "\uFEFF" + ["nama,kelas,peran", ...(blocks.length ? [blocks.join("\n\n")] : [])].join("\n") + "\n";
+}
+
+/**
  * Templat utama untuk admin: spreadsheet Google (tab Anggota dengan dropdown peran dan penanda warna baris nama tim, Panduan,
  * Contoh, Referensi). Alamat `/copy` membuat Google menawarkan salinan ke Drive pengguna, jadi templat asli tidak ikut terubah.
  * Spreadsheet harus dibagikan "siapa saja yang memiliki link" (Pelihat) agar admin lain bisa membukanya. Judul kolom di

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileUp, HandCoins, Pencil, Plus, QrCode, Trash2, Users } from "lucide-react";
+import { Download, FileUp, HandCoins, Pencil, Plus, QrCode, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { deleteTeam } from "@/app/admin/teams/actions";
 import { CorrectionDialog } from "@/components/admin/correction-dialog";
@@ -14,8 +14,10 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable } from "@/components/ui/data-table";
-import { fetchTeamsPage, type TeamRow } from "@/lib/admin/data";
+import { fetchParticipantsPage, fetchTeamsPage, type TeamRow } from "@/lib/admin/data";
 import { canDeleteInState, deleteBlockedReason } from "@/lib/admin/delete-guard";
+import { downloadText } from "@/lib/admin/download";
+import { allTeamsCsv } from "@/lib/admin/members";
 import { fetchAdminGame, type AdminGame } from "@/lib/admin/state";
 import type { ActionResult } from "@/lib/schemas/common";
 import { formatRupiah } from "@/lib/money";
@@ -71,6 +73,7 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
   const [creating, setCreating] = useState(false);
   const [membersTeam, setMembersTeam] = useState<TeamRow | null>(null);
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [editTeam, setEditTeam] = useState<TeamRow | null>(null);
 
   const runDelete = async () => {
@@ -93,6 +96,26 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
     void Promise.all([refresh(), refreshGame()]);
   };
 
+  /** Unduh semua tim dan anggotanya yang ada di database sekarang, dalam format templat impor anggota. */
+  const exportTeams = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const page = await fetchParticipantsPage(supabase);
+      if (!page) {
+        toast.error("Data tim belum bisa dimuat. Coba lagi.");
+        return;
+      }
+      const day = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD, zona waktu perangkat
+      downloadText(`tim-anggota-${day}.csv`, allTeamsCsv(page.teams, page.rows));
+      toast.success(`${page.teams.length} tim dan ${page.rows.length} anggota diunduh.`);
+    } catch {
+      toast.error("Koneksi bermasalah. Coba lagi.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const teams = rows.map((r) => ({ id: r.teamId, name: r.name, cash: r.freeCash }));
 
   return (
@@ -111,6 +134,15 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
             {rows.length} tim
           </h2>
           <div className="flex gap-2">
+            <IconButton
+              variant="secondary"
+              icon={Download}
+              size="icon"
+              label="Ekspor tim dan anggota"
+              tooltip="Ekspor tim dan anggota ke CSV (format templat impor)"
+              loading={exporting}
+              onClick={() => void exportTeams()}
+            />
             <IconButton
               variant="secondary"
               icon={FileUp}
@@ -198,7 +230,7 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
           Total = saldo + nilai aset menurut harga tayang saat ini. Koreksi saldo mengubah saldo bebas, wajib
           beralasan, dan tercatat di audit. Ubah mengganti nama tim (boleh kapan saja, termasuk saat game
           berjalan). Anggota mengelola daftar peserta tim; Impor anggota mengisi banyak tim sekaligus dari CSV
-          (mengganti anggota tim yang ada di berkas). Lihat QR menampilkan kartu tim untuk diunduh ulang;
+          (mengganti anggota tim yang ada di berkas); Ekspor mengunduh semua tim dan anggota saat ini dalam format yang sama, jadi bisa diimpor kembali. Lihat QR menampilkan kartu tim untuk diunduh ulang;
           setiap pembukaan tercatat di audit. Hapus menghilangkan tim beserta akun login dan kartu QR-nya;
           hanya bisa saat status game Setup dan untuk tim tanpa saldo atau riwayat (Reset game
           mengosongkannya).
