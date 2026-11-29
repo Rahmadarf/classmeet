@@ -1,12 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { FileUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { restartNews, setNewsReady, skipNews } from "@/app/admin/news/actions";
+import { deleteAllNews, deleteNews, restartNews, setNewsReady, skipNews } from "@/app/admin/news/actions";
 import { DraftEffectsToggle, NewsEffects } from "@/components/admin/news-effects";
 import { NewsHistory } from "@/components/admin/news-history";
 import { NewsEventDialog } from "@/components/admin/news-event-dialog";
+import { NewsImportDialog } from "@/components/admin/news-import-dialog";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -24,7 +27,7 @@ const POLL_MS = 15_000;
  *    berita terkunci" berisi jumlah dari `get_news_pool_status()`. Tidak ada isi, urutan, hitung mundur, atau tombol
  *    untuk memilih/meluncurkan/mempercepat (RLS menyembunyikan `news` dan `news_effects` dari admin).
  *  - SEBELUM dibuka (persiapan): daftar berita dengan jumlah aset terkena dan tombol Tandai siap / Keluarkan
- *    (`admin_set_news_ready`). Penulisan dan penandaan massal lewat `scripts/import-news.ts` (belum ada).
+ *    (`admin_set_news_ready`). Impor massal dari spreadsheet lewat tombol "Impor berita" (`admin_import_news`, 29 Nov).
  */
 export function NewsBoard({ initial }: { initial: NewsPage }) {
   const supabase = useMemo(() => createClient(), []);
@@ -59,6 +62,47 @@ export function NewsBoard({ initial }: { initial: NewsPage }) {
 
   const pool = page.pool;
   const [restartOpen, setRestartOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+  const [deleteAllText, setDeleteAllText] = useState("");
+  const [deleteAllBusy, setDeleteAllBusy] = useState(false);
+  const [deleteAllError, setDeleteAllError] = useState<string | null>(null);
+
+  const runDelete = async () => {
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    const res = await deleteNews({ newsId: deleting.id }).catch(() => ({
+      ok: false as const,
+      message: "Koneksi bermasalah. Coba lagi.",
+    }));
+    setDeleteBusy(false);
+    if (res.ok) {
+      toast.success("Berita dihapus.");
+      setDeleting(null);
+    } else setDeleteError(res.message);
+    void refresh();
+  };
+
+  const runDeleteAll = async () => {
+    if (deleteAllBusy) return;
+    setDeleteAllBusy(true);
+    setDeleteAllError(null);
+    const res = await deleteAllNews().catch(() => ({
+      ok: false as const,
+      message: "Koneksi bermasalah. Coba lagi.",
+    }));
+    setDeleteAllBusy(false);
+    if (res.ok) {
+      toast.success(`${res.data} berita dihapus.`);
+      setDeleteAllOpen(false);
+      setDeleteAllText("");
+    } else setDeleteAllError(res.message);
+    void refresh();
+  };
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState<string | null>(null);
 
@@ -194,11 +238,31 @@ export function NewsBoard({ initial }: { initial: NewsPage }) {
           >
             Persiapan kumpulan berita
           </h2>
-          {pool ? (
-            <p className="tnum text-ink text-lg font-semibold">
-              Draf {pool.draft} · siap {pool.ready} · boleh terbit {pool.eligible}
-            </p>
-          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {pool ? (
+              <p className="tnum text-ink text-lg font-semibold">
+                Draf {pool.draft} · siap {pool.ready} · boleh terbit {pool.eligible}
+              </p>
+            ) : (
+              <span />
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={() => setImportOpen(true)}>
+                <FileUp className="size-5" aria-hidden /> Impor berita
+              </Button>
+              <Button
+                variant="danger"
+                disabled={page.drafts.length === 0}
+                onClick={() => {
+                  setDeleteAllError(null);
+                  setDeleteAllText("");
+                  setDeleteAllOpen(true);
+                }}
+              >
+                <Trash2 className="size-5" aria-hidden /> Hapus semua berita
+              </Button>
+            </div>
+          </div>
           {page.coverage ? (
             <details className="border-line rounded-panel border px-4 py-3" open={missing.length > 0}>
               <summary className="text-ink cursor-pointer text-base font-semibold">
@@ -249,8 +313,7 @@ export function NewsBoard({ initial }: { initial: NewsPage }) {
           ) : null}
           {page.drafts.length === 0 ? (
             <p className="text-ink-muted text-base">
-              Belum ada berita. Bangkitkan kumpulan dengan <code>npm run generate-news</code>, lalu masukkan
-              dengan <code>npm run seed</code>.
+              Belum ada berita. Impor dari spreadsheet dengan tombol Impor berita di atas.
             </p>
           ) : (
             <ul>
@@ -293,12 +356,91 @@ export function NewsBoard({ initial }: { initial: NewsPage }) {
                   >
                     {n.status === "ready" ? "Keluarkan" : "Tandai siap"}
                   </Button>
+                  <IconButton
+                    variant="danger"
+                    icon={Trash2}
+                    label={`Hapus berita ${n.title}`}
+                    tooltip="Hapus berita"
+                    disabled={busyId !== null || (n.status !== "draft" && n.status !== "ready")}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleting({ id: n.id, title: n.title });
+                    }}
+                  />
                 </li>
               ))}
             </ul>
           )}
         </Card>
       )}
+      {page.locked ? null : (
+        <NewsImportDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          onDone={() => {
+            toast.success("Kumpulan berita diperbarui.");
+            void refresh();
+          }}
+          assets={page.assets}
+          existingTitles={page.drafts.map((n) => n.title)}
+          bankruptSymbols={page.drafts.flatMap((n) => (n.bankruptcy ? [n.bankruptcy.symbol] : []))}
+        />
+      )}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(o) => {
+          if (!o) {
+            setDeleting(null);
+            setDeleteError(null);
+          }
+        }}
+        title="Hapus berita ini?"
+        description={
+          <>
+            <strong className="text-ink">{deleting?.title}</strong> dihapus beserta efek, event, dan laporan
+            analisanya. Ini tidak bisa dibatalkan.
+          </>
+        }
+        confirmLabel="Hapus berita"
+        tone="danger"
+        loading={deleteBusy}
+        error={deleteError}
+        onConfirm={() => void runDelete()}
+      />
+      <ConfirmDialog
+        open={deleteAllOpen}
+        onOpenChange={(o) => {
+          setDeleteAllOpen(o);
+          if (!o) {
+            setDeleteAllError(null);
+            setDeleteAllText("");
+          }
+        }}
+        title="Hapus semua berita?"
+        description={
+          <>
+            Semua <strong className="text-ink">{page.drafts.length}</strong> berita draf dan siap dihapus
+            beserta efek, event, dan laporan analisanya. Berita yang sedang tayang atau sudah berlaku tidak
+            tersentuh. Ini tidak bisa dibatalkan; isi kumpulan lagi lewat Impor berita.
+          </>
+        }
+        confirmLabel="Hapus semua"
+        tone="danger"
+        loading={deleteAllBusy}
+        error={deleteAllError}
+        confirmDisabled={deleteAllText.trim().toUpperCase() !== "HAPUS"}
+        onConfirm={() => void runDeleteAll()}
+      >
+        <label className="text-ink-muted mt-4 flex flex-col gap-2 text-base font-medium">
+          Ketik HAPUS untuk melanjutkan
+          <input
+            value={deleteAllText}
+            onChange={(e) => setDeleteAllText(e.target.value)}
+            autoComplete="off"
+            className="rounded-control border-line bg-field text-ink focus:border-brand-text min-h-12 w-full border px-4 text-lg"
+          />
+        </label>
+      </ConfirmDialog>
       <ConfirmDialog
         open={skipOpen}
         onOpenChange={(o) => {

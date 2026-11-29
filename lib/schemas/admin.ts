@@ -167,3 +167,38 @@ export const analysisSettingsSchema = z.object({
 
 /** Saklar masuk tanpa kamera (`admin_set_qr_paste`): kotak tempel/seret gambar QR di layar masuk tim (/kiosk dan /ctf) dan layar pindai penjaga/PIC. */
 export const qrPasteSchema = z.object({ enabled: z.boolean() });
+
+/**
+ * Impor berita (`admin_import_news`): satu batch hasil pengurai (`lib/news/import.ts`), maksimal 100 berita. Hanya pagar bentuk;
+ * database memvalidasi ulang (jumlah aset, batas persen, aset aktif, event). Persen dalam basis poin; `amount` event: dividen = bps
+ * harga, suspensi = menit, bangkrut = bps likuidasi.
+ */
+export const importNewsSchema = z.object({
+  replace: z.boolean(),
+  ready: z.boolean(),
+  items: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(200),
+        body: z.string().trim().min(1).max(6000),
+        effects: z
+          .array(
+            z.object({
+              symbol: z.string().regex(/^[A-Z]{2,8}$/),
+              pct_bps: z.number().int().min(-100000).max(100000),
+            }),
+          )
+          .min(1)
+          .max(40),
+        event: z
+          .object({
+            kind: z.enum(["dividend", "suspend", "bankrupt"]),
+            symbol: z.string().regex(/^[A-Z]{2,8}$/),
+            amount: z.number().int().min(0).max(100000),
+          })
+          .nullable(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});

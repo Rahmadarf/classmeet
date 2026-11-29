@@ -153,7 +153,16 @@ export async function fetchParticipantsPage(supabase: Db): Promise<ParticipantsP
       const name = teamName.get(m.team_id);
       return name === undefined
         ? []
-        : [{ id: m.id, name: m.name, className: m.class_name, captain: m.is_captain, teamId: m.team_id, teamName: name }];
+        : [
+            {
+              id: m.id,
+              name: m.name,
+              className: m.class_name,
+              captain: m.is_captain,
+              teamId: m.team_id,
+              teamName: name,
+            },
+          ];
     })
     .sort(
       (a, b) =>
@@ -250,7 +259,8 @@ export async function fetchPostsPage(supabase: Db): Promise<AdminPost[] | null> 
       guard: p.guard_id ? (guards[p.guard_id] ?? "—") : "—",
       total: totals.get(p.id) ?? 0,
       open: p.is_open,
-      kind: p.kind === "lomba" ? ("lomba" as const) : p.kind === "judi" ? ("judi" as const) : ("rally" as const),
+      kind:
+        p.kind === "lomba" ? ("lomba" as const) : p.kind === "judi" ? ("judi" as const) : ("rally" as const),
     }))
     .sort((a, b) =>
       a.number && b.number
@@ -467,6 +477,22 @@ export async function fetchNewsPage(supabase: Db, locked: boolean): Promise<News
     }));
   }
   return { locked, current: news[0] ?? null, pool, kinds, currentEffects, applied, coverage, drafts, assets };
+}
+
+/** Aturan isi berita yang dipakai pratinjau impor (sama dengan `check_news_effects`): jumlah aset per berita dan batas efek. */
+export type NewsRules = { minAssets: number; maxAssets: number; maxEffectBps: number };
+
+export async function fetchNewsRules(supabase: Db): Promise<NewsRules | null> {
+  const { data, error } = await supabase
+    .from("game_settings")
+    .select("min_news_assets,max_news_assets,max_effect_bps")
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    minAssets: data.min_news_assets,
+    maxAssets: data.max_news_assets,
+    maxEffectBps: data.max_effect_bps,
+  };
 }
 
 // ---------- Toko (model trading, docs/17) ----------

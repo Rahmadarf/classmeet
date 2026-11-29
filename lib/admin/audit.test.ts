@@ -162,7 +162,10 @@ describe("aksi dari fungsi admin baru (scripts/sql/admin-functions-missing.sql)"
 
   it("saklar tempel QR: kategori perangkat dan ringkasan", () => {
     expect(categoryOf("set_qr_paste")).toBe("perangkat");
-    const [a, b] = buildAuditRows([row("set_qr_paste", { enabled: true }, "ad"), row("set_qr_paste", { enabled: false }, "ad")], lookup);
+    const [a, b] = buildAuditRows(
+      [row("set_qr_paste", { enabled: true }, "ad"), row("set_qr_paste", { enabled: false }, "ad")],
+      lookup,
+    );
     expect([a.summary, b.summary]).toEqual([
       "Masuk tanpa kamera (tempel QR) dinyalakan",
       "Masuk tanpa kamera (tempel QR) dimatikan",
@@ -324,7 +327,8 @@ describe("ringkasan kiriman lomba", () => {
 });
 
 describe("ringkasan CTF", () => {
-  const one = (action: string, payload: Record<string, unknown>) => buildAuditRows([row(action, payload, "ad")], lookup)[0];
+  const one = (action: string, payload: Record<string, unknown>) =>
+    buildAuditRows([row(action, payload, "ad")], lookup)[0];
   it("semua aksi ctf_ masuk kategori ctf", () => {
     expect(categoryOf("ctf_state_changed")).toBe("ctf");
     expect(categoryOf("ctf_score_adjusted")).toBe("ctf");
@@ -334,12 +338,17 @@ describe("ringkasan CTF", () => {
     expect(one("ctf_state_changed", { action: "pause" }).summary).toBe("Kompetisi CTF dijeda");
   });
   it("koreksi skor memuat selisih, sebelum/sesudah, alasan", () => {
-    expect(one("ctf_score_adjusted", { team_id: "t1", delta: -50, before: 390, after: 340, reason: "aturan hint" }).summary).toBe(
-      "Tim Elang −50 poin CTF (390 → 340) · alasan: aturan hint",
-    );
+    expect(
+      one("ctf_score_adjusted", { team_id: "t1", delta: -50, before: 390, after: 340, reason: "aturan hint" })
+        .summary,
+    ).toBe("Tim Elang −50 poin CTF (390 → 340) · alasan: aturan hint");
   });
   it("perubahan challenge menyebut bagian yang berubah dan alasan, tanpa nilai flag", () => {
-    const s = one("ctf_challenge_saved", { title: "Pola", changed: ["points", "flags"], reason: "bobot" }).summary;
+    const s = one("ctf_challenge_saved", {
+      title: "Pola",
+      changed: ["points", "flags"],
+      reason: "bobot",
+    }).summary;
     expect(s).toBe("Challenge CTF diubah: Pola (points, flags) · alasan: bobot");
   });
   it("impor CSV menyebut jumlah dibuat, dilewati, dan diterbitkan", () => {
@@ -350,5 +359,36 @@ describe("ringkasan CTF", () => {
       "Impor challenge CTF dari CSV: 3 dibuat, 0 dilewati, 3 diterbitkan",
     );
     expect(categoryOf("ctf_challenges_imported")).toBe("ctf");
+  });
+});
+
+describe("hapus berita", () => {
+  it("kategori berita; ringkasan memuat judul atau jumlah", () => {
+    expect(categoryOf("delete_news")).toBe("berita");
+    expect(categoryOf("delete_all_news")).toBe("berita");
+    const [a, b] = buildAuditRows(
+      [
+        row("delete_news", { news_id: "n1", title: "Harga batu bara melemah" }, "ad"),
+        row("delete_all_news", { removed: 650 }, "ad"),
+      ],
+      lookup,
+    );
+    expect(a.summary).toBe("Berita dihapus: Harga batu bara melemah");
+    expect(b.summary).toBe("Semua berita draf dan siap dihapus: 650 berita");
+  });
+});
+
+describe("impor berita", () => {
+  it("kategori berita; ringkasan memuat jumlah saja", () => {
+    expect(categoryOf("import_news")).toBe("berita");
+    const [a, b] = buildAuditRows(
+      [
+        row("import_news", { added: 24, skipped: 1, removed: 0, ready: true, replace: false }, "ad"),
+        row("import_news", { added: 650, skipped: 0, removed: 650, ready: false, replace: true }, "ad"),
+      ],
+      lookup,
+    );
+    expect(a.summary).toBe("Berita diimpor: 24 ditambah, 1 dilewati (ditandai siap)");
+    expect(b.summary).toBe("Berita diimpor: 650 ditambah, 0 dilewati, 650 lama diganti");
   });
 });
