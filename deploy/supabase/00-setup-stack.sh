@@ -49,6 +49,6 @@ cat <<MSG
 
 Selesai. Tumpukan ada di: $STACK
   - Rahasia ada di $STACK/.env (tidak di-commit; jangan dibagikan, jangan dicetak ke log).
-  - Studio (dasbor) memakai DASHBOARD_USERNAME/DASHBOARD_PASSWORD dari berkas itu.
+  - Studio (dasbor) TIDAK jalan secara bawaan; nyalakan dengan ./10-up.sh studio (memakai DASHBOARD_USERNAME/DASHBOARD_PASSWORD dari berkas itu).
 Berikutnya: ./10-up.sh
 MSG

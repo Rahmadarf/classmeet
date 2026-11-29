@@ -1,6 +1,17 @@
 import { detectDelimiter, tokenize } from "@/lib/admin/members";
 import type { SaveChallengeInput } from "@/lib/schemas/ctf";
 import {
+  cleanPath,
+  DEFAULT_ALLOWED,
+  DEFAULT_HOST,
+  DEFAULT_START_DIR,
+  DEFAULT_USER,
+  parseTerminalSpec,
+  TERMINAL_COMMAND_NAMES,
+  TERMINAL_LIMITS,
+  type AdminTerminal,
+} from "./terminal";
+import {
   CATEGORY_KEYS,
   DEFAULT_POINTS,
   DIFFICULTY_KEYS,
@@ -38,7 +49,8 @@ export type ImportParse = {
   /** Jumlah baris data (tidak kosong) yang dibaca, termasuk yang bergalat. */
   dataRows: number;
 };
-export type ParsedChallenge = { line: number; input: SaveChallengeInput };
+/** `requiresTitles` = isi kolom `prasyarat` (judul challenge lain, dipisah `|`); diselesaikan database sesudah semua baris dibuat. */
+export type ParsedChallenge = { line: number; input: SaveChallengeInput; requiresTitles: string[] };
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 /** Judul kolom tanpa spasi, garis bawah, atau tanda hubung: "Keterangan_Gambar" = "keterangan gambar" = "keterangangambar". */
@@ -59,7 +71,12 @@ type Field =
   | "unlock"
   | "position"
   | "image"
-  | "imageLabel";
+  | "imageLabel"
+  | "requires"
+  | "files"
+  | "allowedCmds"
+  | "intro"
+  | "startDir";
 
 const FIELD_ALIASES: Record<Field, string[]> = {
   title: ["judul", "title", "namasoal", "namachallenge", "challenge"],
@@ -76,6 +93,12 @@ const FIELD_ALIASES: Record<Field, string[]> = {
   position: ["urutan", "position", "nomor", "no"],
   image: ["gambar", "image", "lampiran"],
   imageLabel: ["keterangangambar", "ketgambar", "imagelabel", "keteranganlampiran"],
+  requires: ["prasyarat", "requires", "syarat", "prerequisite", "prerequisites", "dibukaoleh"],
+  // soal terminal
+  files: ["berkas", "files", "filesystem", "fs"],
+  allowedCmds: ["perintah", "commands", "perintahboleh"],
+  intro: ["intro", "pengantar", "banner"],
+  startDir: ["mulai", "startdir", "folderawal"],
 };
 
 const OPTION_LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
@@ -174,6 +197,10 @@ const KIND_ALIASES: Record<string, CtfKind> = {
   cipher: "cipher",
   sandi: "cipher",
   decoder: "cipher",
+  terminal: "terminal",
+  konsol: "terminal",
+  shell: "terminal",
+  "ketik perintah": "terminal",
 };
 
 function parseUnlock(raw: string): "open" | "phase" | null {
@@ -207,7 +234,7 @@ function parseInt0(raw: string): number | null {
 }
 
 // ---------- pengurai ----------
-export function parseChallenges(input: string, phases: CtfPhaseInfo[]): ImportParse {
+export function parseChallenges(input: string, phases: CtfPhaseInfo[], existingTitles: string[] = []): ImportParse {
   const text = input.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
   const delimiter = detectDelimiter(text);
   const all = tokenize(text, delimiter).filter((r) => r.cells.some((c) => c.trim() !== ""));
@@ -278,11 +305,11 @@ export function parseChallenges(input: string, phases: CtfPhaseInfo[]): ImportPa
     const title = f("title").replace(/\s+/g, " ");
     if (title === "") err("Judul kosong.");
     else if (title.length > 120) err("Judul terlalu panjang (maksimal 120 huruf).");
-    const titleKey = title.toLowerCase();
+    const seenKey = title.toLowerCase();
     if (title !== "") {
-      const first = seenTitles.get(titleKey);
+      const first = seenTitles.get(seenKey);
       if (first !== undefined) err(`Judul "${title}" sudah dipakai di baris ${first}.`);
-      else seenTitles.set(titleKey, row.line);
+      else seenTitles.set(seenKey, row.line);
     }
 
     const category = CATEGORY_ALIASES[norm(f("category"))];
@@ -380,6 +407,48 @@ export function parseChallenges(input: string, phases: CtfPhaseInfo[]): ImportPa
     if (unlock === null) err(`Kolom buka "${f("unlock")}" tidak dikenal. Isi "langsung" atau "fase", atau kosongkan.`);
     if (unlock === "phase" && phaseId === null && phaseRaw === "") err('Buka "fase" butuh kolom fase terisi.');
 
+    // soal terminal: berkas (format ===), perintah yang diizinkan, intro, folder awal
+    let terminal: AdminTerminal | undefined;
+    if (kind === "terminal") {
+      const filesRaw = f("files");
+      if (filesRaw === "") err("Soal terminal butuh kolom berkas (=== /home/ctf/file lalu isinya).");
+      const spec = parseTerminalSpec(filesRaw);
+      for (const i of spec.issues) err(`Kolom berkas: ${i.message}${i.line > 1 ? ` (baris ${i.line} di dalam sel)` : ""}`);
+      let allowed = DEFAULT_ALLOWED;
+      const cmdRaw = f("allowedCmds");
+      if (cmdRaw !== "") {
+        const names = [...new Set(cmdRaw.split(/[|,;]/).map((s) => s.trim().toLowerCase()).filter(Boolean))];
+        const unknown = names.filter((n) => !(TERMINAL_COMMAND_NAMES as string[]).includes(n));
+        if (unknown.length > 0) err(`Perintah "${unknown.join(", ")}" tidak dikenal. Pilihan: ${TERMINAL_COMMAND_NAMES.join(", ")}.`);
+        else allowed = names.sort();
+      }
+      const startRaw = f("startDir") || DEFAULT_START_DIR;
+      const startDir = cleanPath(startRaw);
+      if (startDir === null) err(`Folder awal "${startRaw}" tidak sah (path absolut, mis. /home/ctf).`);
+      const intro = f("intro");
+      if (intro.length > TERMINAL_LIMITS.intro) err(`Intro terlalu panjang (maksimal ${TERMINAL_LIMITS.intro} huruf).`);
+      terminal = {
+        intro,
+        startDir: startDir ?? DEFAULT_START_DIR,
+        user: DEFAULT_USER,
+        host: DEFAULT_HOST,
+        allowed,
+        files: spec.files,
+        scripts: spec.scripts,
+      };
+    } else if (f("files") !== "" || f("allowedCmds") !== "" || f("intro") !== "" || f("startDir") !== "") {
+      warn("Kolom berkas/perintah/intro/mulai diabaikan karena tipe bukan terminal.");
+    }
+
+    // prasyarat: judul challenge lain dipisah `|` (maks 5, tanpa diri sendiri); keberadaan dan siklus diperiksa setelah loop
+    const requiresTitles: string[] = [];
+    for (const part of f("requires").split("|")) {
+      const t = part.replace(/\s+/g, " ").trim();
+      if (t !== "" && !requiresTitles.some((x) => titleKey(x) === titleKey(t))) requiresTitles.push(t);
+    }
+    if (requiresTitles.length > 5) err("Prasyarat maksimal 5 challenge.");
+    if (title !== "" && requiresTitles.some((t) => titleKey(t) === titleKey(title))) err("Challenge tidak boleh menjadi prasyarat bagi dirinya sendiri.");
+
     let position = autoPosition;
     if (f("position") !== "") {
       const n = parseInt0(f("position"));
@@ -412,12 +481,73 @@ export function parseChallenges(input: string, phases: CtfPhaseInfo[]): ImportPa
         unlockMode: unlock ?? "open",
         flags,
         hints,
+        ...(terminal ? { terminal } : {}),
       },
+      requiresTitles,
     });
   }
 
+  checkPrerequisites(rows, seenTitles, existingTitles, issues);
+
   issues.sort((a, b) => a.line - b.line);
   return { rows, issues, delimiter, dataRows: dataRows.length };
+}
+
+/**
+ * Periksa kolom `prasyarat` seluruh berkas: judul harus ada (di berkas ini atau sudah ada di sistem) dan prasyarat antar baris di
+ * berkas tidak boleh berputar. Siklus yang melibatkan challenge yang sudah ada di sistem diperiksa database.
+ */
+function checkPrerequisites(
+  rows: ParsedChallenge[],
+  seenTitles: Map<string, number>,
+  existingTitles: string[],
+  issues: ImportIssue[],
+) {
+  const existing = new Set(existingTitles.map(titleKey));
+  const inFile = new Map<string, ParsedChallenge>();
+  for (const r of rows) inFile.set(titleKey(r.input.title), r);
+
+  for (const r of rows) {
+    for (const t of r.requiresTitles) {
+      const k = titleKey(t);
+      if (!seenTitles.has(k) && !existing.has(k)) {
+        issues.push({
+          line: r.line,
+          level: "error",
+          message: `Prasyarat "${t}" tidak ditemukan: tidak ada di berkas ini maupun di daftar challenge.`,
+        });
+      }
+    }
+  }
+
+  // siklus antar baris berkas (DFS tiga warna); satu galat per siklus pada baris tempat siklus terdeteksi
+  const state = new Map<string, 0 | 1 | 2>();
+  const reported = new Set<string>();
+  const visit = (key: string, path: string[]) => {
+    const row = inFile.get(key);
+    if (!row) return;
+    state.set(key, 1);
+    for (const t of row.requiresTitles) {
+      const next = titleKey(t);
+      if (!inFile.has(next)) continue;
+      if (state.get(next) === 1) {
+        const cycle = [...path.slice(path.indexOf(next)), next];
+        const sig = [...cycle].sort().join("|");
+        if (!reported.has(sig)) {
+          reported.add(sig);
+          issues.push({
+            line: row.line,
+            level: "error",
+            message: `Prasyarat berputar: ${cycle.map((c) => inFile.get(c)?.input.title ?? c).join(" → ")}.`,
+          });
+        }
+      } else if (state.get(next) === undefined) {
+        visit(next, [...path, next]);
+      }
+    }
+    state.set(key, 2);
+  };
+  for (const key of inFile.keys()) if (state.get(key) === undefined) visit(key, [key]);
 }
 
 export const importHasErrors = (r: ImportParse) => r.issues.some((i) => i.level === "error");
@@ -467,6 +597,11 @@ export const TEMPLATE_HEADER = [
   "urutan",
   "gambar",
   "keterangan_gambar",
+  "prasyarat",
+  "berkas",
+  "perintah",
+  "intro",
+  "mulai",
 ] as const;
 
 /** Satu baris contoh: kunci = nama kolom. Kolom yang tidak disebut dikosongkan. */
@@ -538,6 +673,31 @@ export function templateCsv(): string {
         fase: "Final Challenge",
         buka: "fase",
         urutan: "1",
+        prasyarat: "Pola Angka|Sandi Geser|Siapa Pelakunya",
+      }),
+      templateRow({
+        judul: "Jejak di Server",
+        kategori: "Observation & Detective",
+        kesulitan: "Easy",
+        tipe: "terminal",
+        deskripsi: "Kamu masuk ke server sekolah. Temukan flag yang disembunyikan admin.",
+        instruksi: "Tulis flag yang kamu temukan: FLAG{...}",
+        flag: "FLAG{TERMINAL_OK}",
+        hint1: "Ada folder yang namanya diawali titik.",
+        biaya1: "10",
+        fase: "Warm-up",
+        urutan: "2",
+        berkas: [
+          "=== /home/ctf/catatan.txt",
+          "Petunjuk: admin menyembunyikan sesuatu.",
+          "=== /home/ctf/.rahasia/pesan.b64",
+          "RkxBR3tURVJNSU5BTF9PS30=",
+          "=== $ nmap target :: Pindai port target",
+          "22/tcp open ssh",
+        ].join("\n"),
+        perintah: "ls|cat|cd|pwd|base64",
+        intro: "Selamat datang di server sekolah. Ketik help untuk bantuan.",
+        mulai: "/home/ctf",
       }),
     ].join("\n") +
     "\n"

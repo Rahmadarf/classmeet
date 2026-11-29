@@ -17,7 +17,17 @@ export type Lookup = {
 };
 
 export type AuditCategory =
-  "hadiah" | "koreksi" | "status" | "pos" | "berita" | "aset" | "kiriman" | "ctf" | "perangkat" | "lainnya";
+  | "hadiah"
+  | "koreksi"
+  | "status"
+  | "pos"
+  | "berita"
+  | "aset"
+  | "kiriman"
+  | "ctf"
+  | "judi"
+  | "perangkat"
+  | "lainnya";
 
 export const FILTERS: { key: "semua" | AuditCategory; label: string }[] = [
   { key: "semua", label: "Semua" },
@@ -29,6 +39,7 @@ export const FILTERS: { key: "semua" | AuditCategory; label: string }[] = [
   { key: "aset", label: "Aset" },
   { key: "kiriman", label: "Kiriman" },
   { key: "ctf", label: "CTF" },
+  { key: "judi", label: "Pos Judi" },
   { key: "perangkat", label: "Perangkat" },
 ];
 
@@ -96,6 +107,7 @@ export function categoryOf(action: string): AuditCategory {
     return "aset";
   if (action === "submission_sent" || action === "submission_toggled") return "kiriman";
   if (action.startsWith("ctf_")) return "ctf";
+  if (action.startsWith("gamble_")) return "judi";
   if (action.startsWith("kiosk_") || action === "set_qr_paste") return "perangkat";
   return "lainnya";
 }
@@ -190,7 +202,9 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
     case "set_analysis_settings":
       return `Analisa Pasar ${p.enabled === true ? "aktif" : "dimatikan"}, harga ${formatRupiah(num(p.price))}`;
     case "set_qr_paste":
-      return p.enabled === true ? "Masuk tanpa kamera (tempel QR) dinyalakan" : "Masuk tanpa kamera (tempel QR) dimatikan";
+      return p.enabled === true
+        ? "Masuk tanpa kamera (tempel QR) dinyalakan"
+        : "Masuk tanpa kamera (tempel QR) dimatikan";
     case "set_news_settings":
       return "Pengaturan berita diubah";
     case "reset_game":
@@ -238,7 +252,12 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
     case "submission_toggled":
       return `Pengumpulan ${contestLabel(p.contest)} ${p.is_open === true ? "dibuka" : "ditutup"}`;
     case "ctf_state_changed": {
-      const verb: Record<string, string> = { start: "dimulai", pause: "dijeda", resume: "dilanjutkan", end: "diakhiri" };
+      const verb: Record<string, string> = {
+        start: "dimulai",
+        pause: "dijeda",
+        resume: "dilanjutkan",
+        end: "diakhiri",
+      };
       return `Kompetisi CTF ${verb[str(p.action)] ?? str(p.action)}`;
     }
     case "ctf_phases_saved":
@@ -259,6 +278,14 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       return `Pengumuman CTF: ${str(p.body)}`;
     case "ctf_reset":
       return "Data CTF direset (latihan)";
+    case "gamble_config_saved":
+      return `Aturan pos judi: target ${num(p.target_benar)} benar, naik ${pctText(num(p.step_bps))}% per benar, batas ${pctText(num(p.max_bps))}%, bid ${formatRupiah(num(p.min_bid))}–${formatRupiah(num(p.max_bid))}`;
+    case "gamble_round_started":
+      return `Ronde judi dimulai di ${post} · ${num(p.teams)} tim`;
+    case "gamble_round_settled":
+      return `Ronde judi selesai di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.total_bid))}, kembali ${formatRupiah(num(p.total_payout))}${str(p.by) === "admin" ? " (diselesaikan admin)" : ""}`;
+    case "gamble_round_voided":
+      return `Ronde judi dibatalkan di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.refunded))} dikembalikan · alasan: ${str(p.reason)}`;
     default:
       return row.action;
   }

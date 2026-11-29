@@ -12,13 +12,20 @@ import { createClient } from "@/lib/supabase/server";
  */
 export async function CtfGate({
   render,
+  bleed = false,
 }: {
   render: (supabase: Awaited<ReturnType<typeof createClient>>, teamName: string) => Promise<React.ReactNode>;
+  /** Isi mengisi seluruh layar di bawah bilah atas (workspace terminal), tanpa lebar maksimum dan padding. */
+  bleed?: boolean;
 }) {
   const supabase = await createClient();
   const who = await getCtfIdentity(supabase);
   if (who.kind === "anonymous") return <CtfScanner />;
   if (who.kind === "other") return <CtfNotTeam homeHref={ROLE_HOME[who.role]} />;
   const content = await render(supabase, who.teamName);
-  return <CtfFrame teamName={who.teamName}>{content}</CtfFrame>;
+  return (
+    <CtfFrame teamName={who.teamName} bleed={bleed}>
+      {content}
+    </CtfFrame>
+  );
 }

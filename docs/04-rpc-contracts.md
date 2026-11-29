@@ -28,7 +28,7 @@ Urutan blok `sql` pada dokumen ini adalah urutan eksekusi migrasi, setelah semua
 | `get_analysis_offer()` | team | SQL + uji | Tawaran Analisa Pasar: harga, bisa beli, alasan, sudah dimiliki (tanpa waktu efek) |
 | `buy_analysis(request_id)` | team | SQL + uji | Beli laporan analisa 4 paragraf untuk berita yang sedang tayang; sekali per berita per tim; idempoten ([18](18-analisa-pasar.md)) |
 | `get_my_analyses(limit?)` | team | SQL + uji | Laporan yang sudah dibeli tim |
-| `get_qr_paste_enabled()` | anon, team, admin | SQL + uji | Saklar masuk tanpa kamera (tempel QR); hanya mengembalikan satu boolean, dibaca layar masuk tim `/kiosk` dan `/ctf` |
+| `get_qr_paste_enabled()` | anon, team, admin | SQL + uji | Saklar masuk tanpa kamera (tempel QR); hanya mengembalikan satu boolean, dibaca layar masuk tim `/kiosk` dan `/ctf` serta layar pindai penjaga/PIC |
 | `admin_get_app_settings()`, `admin_set_qr_paste(enabled)` | admin | SQL + uji | Baca dan ubah saklar tempel QR; boleh di status game apa pun; audit `set_qr_paste`; galat `forbidden`, `invalid_input` |
 | `admin_set_analysis_settings(price, enabled)` | admin | SQL + uji | Harga dan saklar analisa; boleh kapan saja (tidak terkunci) |
 | `admin_analysis_log(limit?)`, `admin_analysis_summary()` | admin | SQL + uji | Log pembelian dan ringkasan pendapatan, TANPA isi laporan |
@@ -44,6 +44,16 @@ Urutan blok `sql` pada dokumen ini adalah urutan eksekusi migrasi, setelah semua
 | `resolve_team_code(code)` | guard, pic, admin | SQL + uji | Kode cadangan → id, nama, dan saldo tim (tidak dipakai UI) |
 | `award_payout(request_id, team_id, amount, note?)` | guard | SQL + uji | Beri hadiah: **saldo tim langsung bertambah**, tanpa persetujuan |
 | `award_pic_payout(request_id, team_id, amount, note?)` | pic | SQL + uji | Hadiah lomba oleh PIC: salinan `award_payout` yang hanya menerima role `pic` (lomba dicari dari `posts.guard_id = auth.uid()` dengan `kind = 'lomba'`); tabel `payouts` yang sama. `scripts/sql/pic-lomba.sql`, uji `test-pic-lomba.sql` |
+| `gamble_get_round()` | guard (pos judi) | SQL + uji | Papan pos judi: pos, aturan terkini, ronde yang belum selesai beserta peserta (proyeksi hasil), 5 ronde terakhir. `scripts/sql/judi.sql`, uji `test-judi.sql`, [`23-pos-judi.md`](23-pos-judi.md) |
+| `gamble_join(request_id, team_id, amount)` | guard (pos judi) | SQL + uji | Ikutkan tim dengan bid: **saldo langsung terpotong**; membuat ronde lobi bila belum ada. Idempoten menurut `request_id`; `bid_out_of_range`, `insufficient_cash`, `team_in_round`, `round_not_lobby` |
+| `gamble_leave(request_id, team_id)` | guard (pos judi) | SQL + uji | Keluarkan tim dari lobi; bid kembali penuh |
+| `gamble_start(round_id)` | guard (pos judi) | SQL + uji | Kunci daftar peserta (lobi → berjalan); idempoten; `round_empty` bila tanpa peserta |
+| `gamble_adjust(request_id, round_id, team_id, delta)` | guard (pos judi) | SQL + uji | Tambah (+1) atau kurangi (−1) jawaban benar; hanya saat berjalan; tidak di bawah 0 (`correct_below_zero`) |
+| `gamble_settle(round_id)` | guard (pos judi) | SQL + uji | Selesaikan ronde: tiap peserta mendapat `floor(bid × pct(benar) / 10000)`; idempoten |
+| `admin_gamble_get()` | admin | SQL + uji | Aturan, pos judi, 50 ronde terakhir dengan peserta, ringkasan |
+| `admin_gamble_save_config(target_benar, step_bps, max_bps, min_bid, max_bid)` | admin | SQL + uji | Simpan aturan (berlaku untuk ronde baru); `config_invalid` bila target × step > 100% dll. |
+| `admin_gamble_void_round(round_id, reason)` | admin | SQL + uji | Batalkan ronde belum selesai; semua bid kembali penuh; alasan wajib |
+| `admin_gamble_settle_round(round_id)` | admin | SQL + uji | Selesaikan paksa ronde berjalan (boleh di status game apa pun) |
 | `get_post_payouts(limit?)` | guard, pic | SQL + uji | Riwayat hadiah yang diberikan pos atau lomba sendiri |
 | `guard_set_post_open(open)` | guard | SQL + uji | Penjaga membuka/menutup posnya sendiri (tombol Tersedia / Tidak tersedia) |
 | `get_post_list()` | semua peran login | SQL + uji | Daftar pos dan lomba (nama, lokasi, tersedia atau tidak, `kind`) tanpa rentang hadiah; layar publik hanya menampilkan `kind = 'rally'` |
@@ -972,6 +982,16 @@ Pemeriksaan peran di dalam setiap fungsi tetap wajib; hak `execute` hanya lapisa
 | `hold_cap_exceeded` | Melebihi batas pegang per aset per tim | "Melebihi batas kepemilikan per aset untuk satu tim." |
 | `asset_suspended` | Aset sedang disuspensi | "Aset ini sedang disuspensi sementara. Beli dan jual belum bisa dilakukan." |
 | `request_id_conflict` | `request_id` dipakai untuk aksi berbeda | "Permintaan bentrok, muat ulang halaman." |
+| `not_judi_post` | Pos penjaga bukan berjenis judi | "Pos ini bukan pos judi." |
+| `round_not_found` | Ronde tidak ada atau bukan milik pos ini | "Ronde tidak ditemukan. Muat ulang halaman." |
+| `round_not_lobby` | Ronde sudah dimulai atau selesai | "Ronde sudah dimulai atau selesai, jadi daftar peserta tidak bisa diubah." |
+| `round_not_running` | Ronde belum berjalan atau sudah selesai | "Ronde belum berjalan atau sudah selesai." |
+| `round_empty` | Mulai tanpa peserta | "Belum ada tim yang ikut. Tambahkan minimal satu tim." |
+| `team_in_round` | Tim sudah punya bid aktif | "Tim ini sudah ikut ronde taruhan yang belum selesai." |
+| `bid_out_of_range` | Bid di luar batas ronde | "Bid di luar batas minimal/maksimal pos ini." |
+| `entry_not_found` | Tim tidak ikut ronde itu | "Tim ini tidak ikut ronde tersebut." |
+| `correct_below_zero` | Jumlah benar akan di bawah 0 | "Jumlah benar tidak bisa kurang dari 0." |
+| `config_invalid` | Aturan pos judi tidak sah | "Aturan tidak valid: ..." |
 | `post_closed` | Pos ditutup | "Pos sedang ditutup." |
 | `invalid_amount` | Nominal bukan bilangan bulat positif | "Nominal tidak valid." |
 | `team_not_found` | Tim/QR/kode tidak dikenal | "Tim tidak ditemukan." |
@@ -994,6 +1014,8 @@ Pemeriksaan peran di dalam setiap fungsi tetap wajib; hak `execute` hanya lapisa
 | `challenge_not_found` / `challenge_locked` | Challenge tidak ada atau belum terbit / fasenya belum tiba | "Challenge tidak ditemukan." / "Challenge ini belum dibuka." |
 | `hint_not_found` / `hint_order` | Level hint tidak ada / level sebelumnya belum dibuka | "Hint tidak ditemukan." / "Buka hint sebelumnya lebih dulu." |
 | `already_solved` | Tim sudah menyelesaikan challenge (buka hint sesudah solve) | "Challenge ini sudah kalian selesaikan." |
+| `challenge_in_use` | Hapus challenge yang sudah dikerjakan tim (solve, percobaan, hint dibuka, perintah terminal) | "Challenge ini sudah dikerjakan tim ... Arsipkan saja." |
+| `requires_cycle` | Prasyarat challenge saling bergantung (CTF v2, soal berantai) | "Prasyarat saling bergantung (berputar). Pilih prasyarat yang tidak bergantung pada challenge ini." |
 | `reason_required` / `challenge_has_solves` / `hint_in_use` / `no_flag` | Builder: alasan wajib / flag dikunci karena ada solve / hint sudah dibuka tim / terbit tanpa flag | lihat `lib/errors.ts` |
 
 Kode yang **dihapus**: `qty_exceeds_limit`, `visit_limit_reached`, `news_already_published`. Batas per transaksi dan batas kepemilikan (`hold_limit_exceeded`) juga dihapus; pembatasnya hanya stok dan saldo.

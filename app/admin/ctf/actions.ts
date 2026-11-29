@@ -1,6 +1,7 @@
 "use server";
 
-import { challengePayload } from "@/lib/ctf/payload";
+import { challengePayload, importPayload } from "@/lib/ctf/payload";
+import { parseCommandLine } from "@/lib/ctf/terminal";
 import { mapRpcError } from "@/lib/errors";
 import {
   adjustScoreSchema,
@@ -8,9 +9,12 @@ import {
   challengeIdSchema,
   challengeStatusSchema,
   ctfActionSchema,
+  freezeSchema,
   importChallengesSchema,
   phasesSchema,
+  runTerminalSchema,
   saveChallengeSchema,
+  scoringSchema,
   testFlagSchema,
 } from "@/lib/schemas/ctf";
 import type { ActionResult } from "@/lib/schemas/common";
@@ -49,6 +53,29 @@ export async function savePhases(input: unknown): Promise<ActionResult> {
   }));
   const { error } = await supabase.rpc("admin_ctf_save_phases", { p_phases: phases as Json });
   return error ? failed("admin_ctf_save_phases", error) : { ok: true, data: undefined };
+}
+
+/** Parameter skor dinamis (turun per solve, lantai, bonus First Blood). Hanya sebelum kompetisi mulai; database menolak sesudahnya. */
+export async function saveScoring(input: unknown): Promise<ActionResult> {
+  const parsed = scoringSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_ctf_save_scoring", {
+    p: { decay_pct: parsed.data.decayPct, floor_pct: parsed.data.floorPct, first_blood_pct: parsed.data.firstBloodPct } as Json,
+  });
+  return error ? failed("admin_ctf_save_scoring", error) : { ok: true, data: undefined };
+}
+
+/**
+ * Bekukan atau buka beku papan skor publik (tim dan layar display). Admin tetap melihat data langsung; dibuka lagi saat
+ * pengumuman pemenang.
+ */
+export async function setScoreboardFreeze(input: unknown): Promise<ActionResult> {
+  const parsed = freezeSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_ctf_set_freeze", { p_frozen: parsed.data.frozen });
+  return error ? failed("admin_ctf_set_freeze", error) : { ok: true, data: undefined };
 }
 
 export async function postAnnouncement(input: unknown): Promise<ActionResult> {
@@ -103,6 +130,26 @@ export async function setChallengeStatus(input: unknown): Promise<ActionResult> 
   return error ? failed("admin_ctf_set_status", error) : { ok: true, data: undefined };
 }
 
+/**
+ * Hapus permanen satu challenge (`admin_ctf_delete_challenge`). Database menolak (`challenge_in_use`) bila tim sudah mengerjakannya;
+ * soal seperti itu harus diarsipkan. Mengembalikan judul dan daftar soal yang kehilangan prasyarat.
+ */
+export async function deleteChallenge(input: unknown): Promise<ActionResult<{ title: string; dependents: string[] }>> {
+  const parsed = challengeIdSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_ctf_delete_challenge", { p_id: parsed.data.id });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) return failed("admin_ctf_delete_challenge", error);
+  const r = data as Record<string, unknown>;
+  return {
+    ok: true,
+    data: {
+      title: typeof r.title === "string" ? r.title : "",
+      dependents: Array.isArray(r.dependents) ? r.dependents.filter((x): x is string => typeof x === "string") : [],
+    },
+  };
+}
+
 export async function duplicateChallenge(input: unknown): Promise<ActionResult<string>> {
   const parsed = challengeIdSchema.safeParse(input);
   if (!parsed.success) return INVALID;
@@ -132,10 +179,35 @@ export async function importChallenges(input: unknown): Promise<ActionResult<Imp
   if (!parsed.success) return INVALID;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_ctf_import_challenges", {
-    p_rows: parsed.data.rows.map(challengePayload) as Json,
+    p_rows: parsed.data.rows.map(importPayload) as Json,
     p_publish: parsed.data.publish,
   });
   if (error || !data || typeof data !== "object" || Array.isArray(data)) return failed("admin_ctf_import_challenges", error);
   const r = data as Record<string, unknown>;
   return { ok: true, data: { created: Number(r.created) || 0, skipped: Number(r.skipped) || 0, published: Number(r.published) || 0 } };
+}
+
+/**
+ * Kotak coba terminal di builder admin (`admin_ctf_terminal_exec`): penerjemah yang sama dengan tim, tanpa gerbang jam/status
+ * dan tanpa catatan. Hanya untuk challenge yang sudah tersimpan.
+ */
+export async function runAdminTerminal(input: unknown): Promise<ActionResult<{ output: string; cwd: string; truncated: boolean }>> {
+  const parsed = runTerminalSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const cmd = parseCommandLine(parsed.data.line);
+  if (!cmd.ok) return { ok: true, data: { output: cmd.error, cwd: parsed.data.cwd, truncated: false } };
+  if (cmd.pipeline.length === 0) return { ok: true, data: { output: "", cwd: parsed.data.cwd, truncated: false } };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_ctf_terminal_exec", {
+    p_challenge: parsed.data.challengeId,
+    p_cwd: parsed.data.cwd,
+    p_pipeline: cmd.pipeline as unknown as Json,
+    p_raw: cmd.raw,
+  });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) return failed("admin_ctf_terminal_exec", error);
+  const r = data as Record<string, unknown>;
+  return {
+    ok: true,
+    data: { output: typeof r.output === "string" ? r.output : "", cwd: typeof r.cwd === "string" ? r.cwd : parsed.data.cwd, truncated: r.truncated === true },
+  };
 }

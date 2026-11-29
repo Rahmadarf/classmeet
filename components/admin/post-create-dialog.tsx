@@ -23,7 +23,7 @@ export function PostCreateDialog({
   onDone: () => void;
 }) {
   const uid = useId();
-  const [kind, setKind] = useState<"rally" | "lomba">("rally");
+  const [kind, setKind] = useState<"rally" | "lomba" | "judi">("rally");
   const [gameName, setGameName] = useState("");
   const [location, setLocation] = useState("");
   const [password, setPassword] = useState("");
@@ -71,7 +71,11 @@ export function PostCreateDialog({
         {created ? (
           <div className="flex flex-col gap-4">
             <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">
-              {created.kind === "lomba" ? "Lomba dibuat" : "Pos dibuat"}
+              {created.kind === "lomba"
+                ? "Lomba dibuat"
+                : created.kind === "judi"
+                  ? "Pos judi dibuat"
+                  : "Pos dibuat"}
             </DialogTitle>
             <DialogDescription className="text-ink-muted text-base">
               {created.kind === "lomba" ? (
@@ -103,14 +107,16 @@ export function PostCreateDialog({
             <DialogDescription className="text-ink-muted text-base">
               {isLomba
                 ? "Nomor lomba dan akun PIC (picN) dibuat otomatis. Lomba tidak punya status buka/tutup."
-                : "Nomor pos dan akun penjaga (guardN) dibuat otomatis."}
+                : kind === "judi"
+                  ? "Pos taruhan: penjaga mengatur bid dan jawaban benar tim di halaman Taruhan. Nomor pos dan akun penjaga (guardN) dibuat otomatis."
+                  : "Nomor pos dan akun penjaga (guardN) dibuat otomatis."}
             </DialogDescription>
             <div
               role="radiogroup"
               aria-label="Jenis"
-              className="bg-tint grid grid-cols-2 gap-1 rounded-full p-1"
+              className="bg-tint grid grid-cols-3 gap-1 rounded-full p-1"
             >
-              {(["rally", "lomba"] as const).map((k) => (
+              {(["rally", "judi", "lomba"] as const).map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -124,7 +130,7 @@ export function PostCreateDialog({
                       : "text-ink-muted min-h-11 rounded-full text-base font-medium"
                   }
                 >
-                  {k === "rally" ? "Pos rally" : "Lomba"}
+                  {k === "rally" ? "Pos rally" : k === "judi" ? "Pos judi" : "Lomba"}
                 </button>
               ))}
             </div>

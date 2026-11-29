@@ -118,8 +118,8 @@ export const deleteMemberSchema = z.object({ memberId: z.number().int().positive
 
 /** Pos/lomba baru + akunnya: nama game, lokasi, dan kata sandi awal (username dibuat otomatis, mis. guard7 atau pic2). */
 export const createPostSchema = z.object({
-  /** `rally` = pos dengan akun guard; `lomba` = lomba dengan akun PIC (tanpa saklar buka/tutup). */
-  kind: z.enum(["rally", "lomba"]).default("rally"),
+  /** `rally` dan `judi` = pos dengan akun guard (judi: taruhan, scripts/sql/judi.sql); `lomba` = lomba dengan akun PIC (tanpa saklar buka/tutup). */
+  kind: z.enum(["rally", "lomba", "judi"]).default("rally"),
   gameName: z.string().trim().min(2).max(60),
   location: z.string().trim().min(2).max(80),
   password: z.string().min(8).max(72),
@@ -165,5 +165,5 @@ export const analysisSettingsSchema = z.object({
   enabled: z.boolean(),
 });
 
-/** Saklar masuk tanpa kamera (`admin_set_qr_paste`): kotak tempel/seret gambar QR di layar masuk tim (/kiosk dan /ctf). */
+/** Saklar masuk tanpa kamera (`admin_set_qr_paste`): kotak tempel/seret gambar QR di layar masuk tim (/kiosk dan /ctf) dan layar pindai penjaga/PIC. */
 export const qrPasteSchema = z.object({ enabled: z.boolean() });

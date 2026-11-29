@@ -133,7 +133,12 @@ function Form({
           <label htmlFor={`${uid}-tim`} className="text-ink-muted text-base font-medium">
             Tim
           </label>
-          <select id={`${uid}-tim`} value={teamId} onChange={(e) => setTeamId(e.target.value)} className={field}>
+          <select
+            id={`${uid}-tim`}
+            value={teamId}
+            onChange={(e) => setTeamId(e.target.value)}
+            className={field}
+          >
             {teamId === "" ? <option value="">Pilih tim</option> : null}
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -142,7 +147,12 @@ function Form({
             ))}
           </select>
           <label className="text-ink flex min-h-11 items-center gap-3 text-base font-medium">
-            <input type="checkbox" checked={captain} onChange={(e) => setCaptain(e.target.checked)} className="size-5" />
+            <input
+              type="checkbox"
+              checked={captain}
+              onChange={(e) => setCaptain(e.target.checked)}
+              className="size-5"
+            />
             Ketua tim
           </label>
 

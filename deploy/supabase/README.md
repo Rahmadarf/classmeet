@@ -1,12 +1,13 @@
 # Supabase self-hosted (Docker) untuk Classmeet Market
 
 Memindahkan database dari Supabase cloud ke tumpukan Supabase di Docker (PostgreSQL 17, Auth/GoTrue, PostgREST,
-Realtime, gerbang API Envoy, Studio). Aplikasi tidak berubah selain dua variabel lingkungan
+Realtime, gerbang API Envoy). Studio opsional, tidak jalan secara bawaan. Aplikasi tidak berubah selain dua variabel lingkungan
 (`NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 
 Isi proyek cloud saat ini: 18 tabel, 56 fungsi, 2 job cron (`news-cycle`, `market-cycle`, tiap 10 detik), 5 tabel Realtime
 (`posts`, `assets`, `payouts`, `news_feed`, `game_settings`), tanpa Storage dan tanpa Edge Function. Karena itu hanya
-tujuh layanan yang dijalankan: `db meta studio api-gw auth rest realtime`.
+lima layanan inti yang dijalankan: `db api-gw auth rest realtime` (ditambah `cloudflared`/`app` sesuai mode). `meta` (postgres-meta)
+dan `studio` hanya dinyalakan bila perlu (lihat bagian Studio); skema diubah lewat SQL/`psql`.
 
 > **Status (18 Nov):** tumpukan sudah dijalankan dan direstore dari cloud (`--with-data`) di laptop pengembang; inventaris,
 > hak akses, dan jumlah baris cocok dengan cloud, login semua peran dan batas RPC lewat gerbang lokal lolos, cron berjalan.
@@ -104,14 +105,29 @@ Salin dua baris itu ke `.env.local` aplikasi (gantikan nilai cloud). Variabel `N
 jalankan ulang `npm run build` (atau restart `npm run dev`). `DISPLAY_USERNAME`/`DISPLAY_PASSWORD` tetap seperti semula.
 **Jangan** menaruh `SERVICE_ROLE_KEY` di `.env.local`.
 
-### Studio (dasbor Supabase) dan kata sandinya
+### Studio (dasbor Supabase): opsional, mati secara bawaan
 
-Studio ada di `http://localhost:8000` di laptop (tidak didaftarkan ke tunnel, jadi tidak terbuka dari internet) dan meminta
-nama pengguna + kata sandi (HTTP Basic). Lihat nilainya sendiri (jangan ditempel ke chat):
+`./10-up.sh`, `--tunnel`, `--server`, `npm run dev`, dan `npm run stack:up` TIDAK menyalakan `studio` maupun `meta`. Cara kerjanya
+(`docker-compose.slim.yml`, disalin ke `stack/` oleh `10-up.sh` sehingga tahan `00-setup-stack.sh` ulang): keduanya diberi profil
+`studio`, dan `api-gw` (Envoy) tidak lagi menunggu `studio` (menunggu `db` sehat). Route `/` dan `/pg/` di Envoy menjawab 503 selama
+Studio mati; auth, rest, dan realtime tidak terpengaruh.
+
+Nyalakan sewaktu-waktu (tumpukan harus sudah jalan):
+
+```bash
+./deploy/supabase/10-up.sh studio        # Studio + meta, di http://localhost:8000 (HTTP Basic)
+./deploy/supabase/10-up.sh studio-down   # matikan keduanya; layanan inti tidak tersentuh
+```
+
+Nilai kata sandi (jangan ditempel ke chat):
 
 ```bash
 grep -E '^(DASHBOARD_USERNAME|DASHBOARD_PASSWORD)=' deploy/supabase/stack/.env
 ```
+
+**Hati-hati di mode tunnel:** route `/` gerbang API menuju Studio, dan `api.<domain>` menunjuk ke gerbang itu, jadi selama Studio
+menyala ia terjangkau dari internet (hanya dijaga kata sandi dasbor). Matikan dengan `studio-down` setelah selesai. Menjalankan
+`10-up.sh` (mode apa pun) lagi akan mematikan Studio/meta yang masih menyala; `10-up.sh down` mematikan semuanya.
 
 ## Cloudflare Tunnel (mode B: ada internet, tanpa memasang sertifikat)
 
@@ -156,7 +172,7 @@ publik, dan nama cookie sesi dihitung dari alamat publik (`lib/supabase/cookie-n
 `npm run dev`/`npm start` setelah mengubahnya.
 
 Keamanan: API Supabase kini terbuka ke internet; yang menjaganya RLS dan kunci. `SERVICE_ROLE_KEY` tidak pernah masuk
-`.env.local` klien (hanya server). Studio tidak ikut terbuka. Pertimbangkan Cloudflare Access bila ingin membatasi
+`.env.local` klien (hanya server). Studio mati secara bawaan (lihat bagian Studio; jangan dibiarkan menyala di mode tunnel). Pertimbangkan Cloudflare Access bila ingin membatasi
 `app.<domain>`.
 
 ## Server sekolah (mode D: semuanya sebagai kontainer, aplikasi di port 8111)
@@ -215,7 +231,7 @@ Cloud tidak disentuh oleh skrip ini. Kembalikan `NEXT_PUBLIC_SUPABASE_URL` dan `
   sambungan KELUAR, tidak ada port masuk yang perlu dibuka; `5432` tidak dipublikasikan), dan penyimpanan `stack/.env`.
 - **pg_safeupdate:** di cloud, `UPDATE` tanpa `WHERE` ditolak. Di Docker pengaturan ini bisa berbeda; semua kode proyek
   sudah memakai `WHERE`, jadi tidak berpengaruh.
-- **Studio** (dasbor) ada di `http://localhost:8000` dengan kata sandi `DASHBOARD_PASSWORD`; jangan didaftarkan ke tunnel.
+- **Studio** (dasbor) mati secara bawaan; nyalakan dengan `./10-up.sh studio` (kata sandi `DASHBOARD_PASSWORD`), matikan dengan `studio-down`.
 - **Tidak ada email:** pembuatan akun hanya lewat seed (service role); tidak ada surel konfirmasi atau reset kata sandi.
 
 ## Yang belum teruji

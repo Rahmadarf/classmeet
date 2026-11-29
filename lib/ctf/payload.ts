@@ -21,6 +21,25 @@ export function challengePayload(v: SaveChallengeInput) {
     unlock_mode: v.unlockMode,
     flags: v.flags,
     hints: v.hints,
+    ...(v.requires ? { requires: v.requires } : {}),
+    ...(v.kind === "terminal" && v.terminal
+      ? {
+          terminal: {
+            intro: v.terminal.intro,
+            start_dir: v.terminal.startDir,
+            user: v.terminal.user,
+            host: v.terminal.host,
+            allowed: v.terminal.allowed,
+            files: v.terminal.files.map((f) => ({ path: f.path, is_dir: f.isDir, content: f.content })),
+            scripts: v.terminal.scripts,
+          },
+        }
+      : {}),
     ...(v.reason ? { reason: v.reason } : {}),
   };
+}
+
+/** Baris impor CSV: payload builder + judul prasyarat (diselesaikan `admin_ctf_import_challenges` pada tahap kedua). */
+export function importPayload(v: SaveChallengeInput & { requiresTitles?: string[] }) {
+  return { ...challengePayload(v), requires_titles: v.requiresTitles ?? [] };
 }

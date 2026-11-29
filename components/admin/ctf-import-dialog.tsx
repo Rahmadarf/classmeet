@@ -91,7 +91,10 @@ export function CtfImportDialog({
     setBusy(true);
     setError(null);
     try {
-      const res = await importChallenges({ rows: fresh.map((p) => p.input), publish });
+      const res = await importChallenges({
+        rows: fresh.map((p) => ({ ...p.input, requiresTitles: p.requiresTitles })),
+        publish,
+      });
       if (res.ok) setSummary(res.data);
       else setError(res.message);
     } catch {
@@ -106,7 +109,9 @@ export function CtfImportDialog({
       <DialogContent className="w-[min(820px,94vw)]">
         {summary ? (
           <div className="flex flex-col gap-4">
-            <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">Challenge diimpor</DialogTitle>
+            <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">
+              Challenge diimpor
+            </DialogTitle>
             <DialogDescription className="text-ink-muted text-base">
               <strong className="text-ink">{summary.created}</strong> challenge dibuat
               {summary.published > 0 ? (
@@ -127,7 +132,9 @@ export function CtfImportDialog({
           </div>
         ) : parsed ? (
           <div className="flex flex-col gap-4">
-            <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">Pratinjau impor</DialogTitle>
+            <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">
+              Pratinjau impor
+            </DialogTitle>
             <DialogDescription className="text-ink-muted text-base">
               Belum ada yang disimpan. Periksa hasil di bawah, lalu impor.
             </DialogDescription>
@@ -135,21 +142,42 @@ export function CtfImportDialog({
             <p className="text-ink text-base font-semibold">
               {fresh.length} challenge baru
               {skipped > 0 ? `, ${skipped} dilewati (judul sudah ada)` : ""}
-              {parsed.dataRows > parsed.rows.length ? `, ${parsed.dataRows - parsed.rows.length} baris bergalat` : ""}.
+              {parsed.dataRows > parsed.rows.length
+                ? `, ${parsed.dataRows - parsed.rows.length} baris bergalat`
+                : ""}
+              .
             </p>
 
             {plan.length > 0 ? (
-              <ul aria-label="Challenge di berkas" className="flex max-h-[32dvh] flex-col gap-2 overflow-y-auto">
+              <ul
+                aria-label="Challenge di berkas"
+                className="flex max-h-[32dvh] flex-col gap-2 overflow-y-auto"
+              >
                 {plan.map((p) => (
-                  <li key={p.line} className="rounded-row border-line bg-field flex flex-wrap items-center justify-between gap-2 border px-4 py-3">
+                  <li
+                    key={p.line}
+                    className="rounded-row border-line bg-field flex flex-wrap items-center justify-between gap-2 border px-4 py-3"
+                  >
                     <div className="min-w-0">
                       <p className="text-ink text-base font-semibold">{p.input.title}</p>
                       <p className="text-ink-muted text-sm">
-                        {CATEGORY_LABEL[p.input.category]} · {DIFFICULTY_LABEL[p.input.difficulty]} · {p.input.points} poin ·{" "}
-                        {KIND_LABEL[p.input.kind]}
+                        {CATEGORY_LABEL[p.input.category]} · {DIFFICULTY_LABEL[p.input.difficulty]} ·{" "}
+                        {p.input.points} poin · {KIND_LABEL[p.input.kind]}
                         {p.input.hints.length > 0 ? ` · ${p.input.hints.length} hint` : ""}
-                        {p.input.phaseId ? ` · ${phases.find((x) => x.id === p.input.phaseId)?.name ?? "fase"}` : ""}
+                        {p.input.phaseId
+                          ? ` · ${phases.find((x) => x.id === p.input.phaseId)?.name ?? "fase"}`
+                          : ""}
                       </p>
+                      {p.input.terminal ? (
+                        <p className="text-ink-muted text-sm">
+                          Terminal: {p.input.terminal.files.filter((f) => !f.isDir).length} file,{" "}
+                          {p.input.terminal.scripts.length} perintah skrip, perintah:{" "}
+                          {p.input.terminal.allowed.join(", ")}
+                        </p>
+                      ) : null}
+                      {p.requiresTitles.length > 0 ? (
+                        <p className="text-ink-muted text-sm">Butuh dulu: {p.requiresTitles.join(", ")}</p>
+                      ) : null}
                     </div>
                     {p.exists ? <Chip tone="accent">Sudah ada, dilewati</Chip> : <Chip tone="ok">Baru</Chip>}
                   </li>
@@ -158,9 +186,18 @@ export function CtfImportDialog({
             ) : null}
 
             {parsed.issues.length > 0 ? (
-              <ul aria-label="Catatan pada berkas" className="border-line rounded-row flex max-h-[22dvh] flex-col gap-1 overflow-y-auto border px-4 py-3">
+              <ul
+                aria-label="Catatan pada berkas"
+                className="border-line rounded-row flex max-h-[22dvh] flex-col gap-1 overflow-y-auto border px-4 py-3"
+              >
                 {parsed.issues.map((i, k) => (
-                  <li key={k} className={cn("text-sm", i.level === "error" ? "text-bad-text font-semibold" : "text-ink-muted")}>
+                  <li
+                    key={k}
+                    className={cn(
+                      "text-sm",
+                      i.level === "error" ? "text-bad-text font-semibold" : "text-ink-muted",
+                    )}
+                  >
                     {i.level === "error" ? "Galat" : "Peringatan"}, baris {i.line}: {i.message}
                   </li>
                 ))}
@@ -169,14 +206,23 @@ export function CtfImportDialog({
 
             {importHasErrors(parsed) ? (
               <p role="alert" className="text-bad-text text-sm font-semibold">
-                Perbaiki baris bergalat di berkas, lalu pilih berkas lagi. Tidak ada yang diimpor selama masih ada galat.
+                Perbaiki baris bergalat di berkas, lalu pilih berkas lagi. Tidak ada yang diimpor selama masih
+                ada galat.
               </p>
             ) : null}
 
             {!blocked ? (
               <label className="text-ink flex items-start gap-3 text-base font-medium">
-                <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} className="mt-1 size-5" />
-                <span>Terbitkan langsung (tampil ke peserta sesuai fase). Bila tidak dicentang, challenge berstatus Draft.</span>
+                <input
+                  type="checkbox"
+                  checked={publish}
+                  onChange={(e) => setPublish(e.target.checked)}
+                  className="mt-1 size-5"
+                />
+                <span>
+                  Terbitkan langsung (tampil ke peserta sesuai fase). Bila tidak dicentang, challenge
+                  berstatus Draft.
+                </span>
               </label>
             ) : null}
 
@@ -207,21 +253,27 @@ export function CtfImportDialog({
             className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (text.trim() !== "") setParsed(parseChallenges(text, phases));
+              if (text.trim() !== "") setParsed(parseChallenges(text, phases, existingTitles));
             }}
           >
-            <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">Impor challenge dari CSV</DialogTitle>
+            <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">
+              Impor challenge dari CSV
+            </DialogTitle>
             <DialogDescription className="text-ink-muted text-base">
-              Satu baris satu challenge, baris pertama judul kolom. Buka templat Google Sheets lalu buat salinannya, isi soal, dan unduh sebagai CSV: File, Download, Comma Separated Values (.csv).
+              Satu baris satu challenge, baris pertama judul kolom. Buka templat Google Sheets lalu buat
+              salinannya, isi soal, dan unduh sebagai CSV: File, Download, Comma Separated Values (.csv).
               Judul yang sudah ada dilewati, tidak ditimpa.
             </DialogDescription>
 
             <div className="bg-field rounded-control text-ink-muted px-4 py-3 text-sm">
               <p className="text-ink font-semibold">Kolom</p>
               <p>
-                <strong>Wajib:</strong> judul, kategori, kesulitan, dan flag (soal isian) atau A, B, C, D + kunci (pilihan ganda).{" "}
-                <strong>Opsional:</strong> poin, tipe, deskripsi, instruksi, hint1-3 dan biaya1-3, fase, buka, urutan, gambar,
-                keterangan_gambar. Beberapa flag yang sama-sama benar dipisah tanda |. Nama fase harus sama dengan di Ringkasan
+                <strong>Wajib:</strong> judul, kategori, kesulitan, dan flag (soal isian) atau A, B, C, D +
+                kunci (pilihan ganda). <strong>Opsional:</strong> poin, tipe, deskripsi, instruksi, hint1-3
+                dan biaya1-3, fase, buka, urutan, gambar, keterangan_gambar, prasyarat (judul challenge lain
+                yang harus selesai dulu, dipisah |). Soal terminal (tipe terminal) memakai berkas (===
+                /path/file lalu isinya), perintah (ls|cat|grep), intro, dan mulai (folder awal). Beberapa flag
+                yang sama-sama benar dipisah tanda |. Nama fase harus sama dengan di Ringkasan
                 {phases.length > 0 ? ` (${phases.map((p) => p.name).join(", ")})` : ""}.
               </p>
             </div>
@@ -266,7 +318,7 @@ export function CtfImportDialog({
                 setText(e.target.value);
                 setFileName(null);
               }}
-              className="rounded-control border-line bg-field text-ink w-full border px-3 py-2 font-mono text-sm focus:border-brand-text"
+              className="rounded-control border-line bg-field text-ink focus:border-brand-text w-full border px-3 py-2 font-mono text-sm"
               placeholder="judul,kategori,kesulitan,..."
             />
 

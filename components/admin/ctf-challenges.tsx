@@ -1,14 +1,15 @@
 "use client";
 
-import { Copy, FileUp, Pencil, Plus } from "lucide-react";
+import { Copy, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { duplicateChallenge, setChallengeStatus } from "@/app/admin/ctf/actions";
+import { deleteChallenge, duplicateChallenge, setChallengeStatus } from "@/app/admin/ctf/actions";
 import { CtfImportDialog } from "@/components/admin/ctf-import-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable } from "@/components/ui/data-table";
 import { fetchAdminCtfChallenges, type AdminCtfChallengesPage } from "@/lib/ctf/data";
 import { CATEGORY_LABEL, DIFFICULTY_LABEL, STATUS_LABEL, type CtfStatus } from "@/lib/ctf/view";
@@ -37,6 +38,34 @@ export function CtfChallenges({ initial }: { initial: AdminCtfChallengesPage }) 
   });
   const [busy, setBusy] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; title: string } | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  // Soal yang memakai soal ini sebagai prasyarat (kehilangan prasyarat itu bila dihapus).
+  const dependents = removeTarget
+    ? data.rows.filter((r) => r.requires.includes(removeTarget.id)).map((r) => r.title)
+    : [];
+
+  async function confirmRemove() {
+    if (!removeTarget) return;
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      const res = await deleteChallenge({ id: removeTarget.id });
+      if (!res.ok) {
+        setRemoveError(res.message);
+        return;
+      }
+      toast.success(`Challenge "${res.data.title}" dihapus.`);
+      setRemoveTarget(null);
+      await refresh();
+    } catch {
+      setRemoveError("Koneksi bermasalah. Coba lagi.");
+    } finally {
+      setRemoveBusy(false);
+    }
+  }
 
   async function act(id: string, task: () => Promise<{ ok: boolean; message?: string }>, done: string) {
     if (busy) return;
@@ -99,10 +128,16 @@ export function CtfChallenges({ initial }: { initial: AdminCtfChallengesPage }) 
                 <p className="text-ink-muted text-sm">
                   {DIFFICULTY_LABEL[c.difficulty]}
                   {c.unlockMode === "phase" ? " · buka saat fase tiba" : ""}
+                  {c.requires.length > 0 ? ` · butuh ${c.requires.length} prasyarat` : ""}
                 </p>
               </td>
               <td className="text-ink-muted">{CATEGORY_LABEL[c.category]}</td>
-              <td className="tnum text-right font-semibold">{c.points}</td>
+              <td className="tnum text-right font-semibold">
+                {c.points}
+                {c.pointsNow !== c.points ? (
+                  <span className="text-ink-muted block text-xs font-normal">kini {c.pointsNow}</span>
+                ) : null}
+              </td>
               <td className="text-ink-muted">{c.phaseName ?? "-"}</td>
               <td>
                 <Chip tone={TONE[c.status]}>{STATUS_LABEL[c.status]}</Chip>
@@ -166,12 +201,41 @@ export function CtfChallenges({ initial }: { initial: AdminCtfChallengesPage }) 
                     <Copy className="size-4" aria-hidden />
                     Duplikat
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-bad-text"
+                    disabled={busy !== null || c.solves > 0 || c.attempts > 0}
+                    title={c.solves > 0 || c.attempts > 0 ? "Sudah dikerjakan tim: arsipkan saja" : undefined}
+                    onClick={() => {
+                      setRemoveError(null);
+                      setRemoveTarget({ id: c.id, title: c.title });
+                    }}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                    Hapus
+                  </Button>
                 </div>
               </td>
             </tr>
           ))}
         </DataTable>
       )}
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onOpenChange={(o) => !o && setRemoveTarget(null)}
+        title={removeTarget ? `Hapus "${removeTarget.title}"?` : "Hapus challenge?"}
+        description={
+          "Challenge, flag, hint, dan isi terminalnya dihapus permanen dan tidak bisa dibatalkan." +
+          (dependents.length > 0 ? ` Soal berikut kehilangan prasyarat ini: ${dependents.join(", ")}.` : "") +
+          " Soal yang sudah dikerjakan tim tidak bisa dihapus; arsipkan saja."
+        }
+        confirmLabel="Hapus"
+        tone="danger"
+        loading={removeBusy}
+        error={removeError}
+        onConfirm={() => void confirmRemove()}
+      />
       <CtfImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}

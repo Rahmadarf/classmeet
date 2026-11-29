@@ -1652,9 +1652,29 @@ export type Database = {
         Args: { p_asset_id: string; p_minutes: number; p_news_id: string }
         Returns: undefined
       }
+      admin_gamble_get: { Args: never; Returns: Json }
+      admin_gamble_save_config: {
+        Args: { p_max_bid: number; p_max_bps: number; p_min_bid: number; p_step_bps: number; p_target_benar: number }
+        Returns: Json
+      }
+      admin_gamble_settle_round: { Args: { p_round_id: string }; Returns: Json }
+      admin_gamble_void_round: { Args: { p_reason: string; p_round_id: string }; Returns: Json }
+      gamble_adjust: {
+        Args: { p_delta: number; p_request_id: string; p_round_id: string; p_team_id: string }
+        Returns: Json
+      }
+      gamble_get_round: { Args: never; Returns: Json }
+      gamble_join: { Args: { p_amount: number; p_request_id: string; p_team_id: string }; Returns: Json }
+      gamble_leave: { Args: { p_request_id: string; p_team_id: string }; Returns: Json }
+      gamble_settle: { Args: { p_round_id: string }; Returns: Json }
+      gamble_start: { Args: { p_round_id: string }; Returns: Json }
       admin_ctf_adjust_score: {
         Args: { p_delta: number; p_reason: string; p_team: string }
         Returns: number
+      }
+      admin_ctf_delete_challenge: {
+        Args: { p_id: string }
+        Returns: Json
       }
       admin_ctf_duplicate: {
         Args: { p_id: string }
@@ -1692,6 +1712,22 @@ export type Database = {
         Args: { p_phases: Json }
         Returns: Json
       }
+      admin_ctf_terminal_exec: {
+        Args: { p_challenge: string; p_cwd: string; p_pipeline: Json; p_raw?: string }
+        Returns: Json
+      }
+      admin_ctf_terminal_log: {
+        Args: { p_limit?: number }
+        Returns: Json
+      }
+      admin_ctf_save_scoring: {
+        Args: { p: Json }
+        Returns: Json
+      }
+      admin_ctf_set_freeze: {
+        Args: { p_frozen: boolean }
+        Returns: Json
+      }
       admin_ctf_set_state: {
         Args: { p_action: string }
         Returns: Json
@@ -1707,6 +1743,10 @@ export type Database = {
       admin_ctf_test_flag: {
         Args: { p_answer: string; p_id: string }
         Returns: boolean
+      }
+      ctf_activity: {
+        Args: { p_limit?: number }
+        Returns: Json
       }
       ctf_get_challenge: {
         Args: { p_id: string }
@@ -1732,6 +1772,10 @@ export type Database = {
         Args: { p_answer: string; p_challenge: string }
         Returns: Json
       }
+      ctf_terminal_exec: {
+        Args: { p_challenge: string; p_cwd: string; p_pipeline: Json; p_raw?: string }
+        Returns: Json
+      }
       ctf_unlock_hint: {
         Args: { p_challenge: string; p_level: number }
         Returns: Json
@@ -1740,10 +1784,12 @@ export type Database = {
         Args: { p_contest: string; p_description: string; p_title: string; p_url: string }
         Returns: {
           contest: string
+          description: string | null
           first_submitted_at: string
           id: string
           submit_count: number
           team_id: string
+          title: string | null
           updated_at: string
           url: string
         }
@@ -1784,12 +1830,10 @@ export type Database = {
         team_id: string | null
         team_name: string | null
         cash: number | null
-          description: string | null
       }
     }
   }
 }
-          title: string | null
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
 

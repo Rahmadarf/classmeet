@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Masuk tim tanpa kamera: seret, pilih, atau tempel (⌘V) gambar QR kartu di /kiosk dan /ctf. Gambar dibaca di peramban
+ * Masuk tim tanpa kamera: seret, pilih, atau tempel (⌘V) gambar QR kartu di /kiosk, /ctf, dan layar pindai penjaga/PIC. Gambar dibaca di peramban
  * (zxing) dan isinya diteruskan ke jalur login yang sama dengan pemindaian kamera; tidak ada yang dikirim ke server selain
  * login biasa. Tampil hanya bila saklar admin menyala (/admin/settings) atau di mode pengembangan (lihat
  * `lib/auth/use-qr-paste.ts`), jadi kartu yang belum dicetak tidak menghalangi tim uji.

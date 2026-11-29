@@ -12,7 +12,8 @@ import { createClient } from "@/lib/supabase/client";
 
 const POLL_MS = 5_000;
 
-const field = "rounded-control border-line bg-field text-ink min-h-11 border px-3 text-base focus:border-brand-text";
+const field =
+  "rounded-control border-line bg-field text-ink min-h-11 border px-3 text-base focus:border-brand-text";
 
 /** Monitor kompetisi: skor tiap tim dan 300 percobaan terakhir (benar/salah) dengan filter tim dan hasil. */
 export function CtfMonitor({ initial }: { initial: AdminCtfMonitor }) {
@@ -28,7 +29,8 @@ export function CtfMonitor({ initial }: { initial: AdminCtfMonitor }) {
   const [result, setResult] = useState<"all" | "correct" | "wrong">("all");
 
   const rows = data.submissions.filter(
-    (s) => (team === "all" || s.teamId === team) && (result === "all" || (result === "correct") === s.isCorrect),
+    (s) =>
+      (team === "all" || s.teamId === team) && (result === "all" || (result === "correct") === s.isCorrect),
   );
 
   return (
@@ -53,7 +55,9 @@ export function CtfMonitor({ initial }: { initial: AdminCtfMonitor }) {
               <td className="text-lg font-semibold">{r.name}</td>
               <td className="tnum text-right font-bold">{r.score}</td>
               <td className="tnum text-right">{r.solved}</td>
-              <td className="tnum text-ink-muted">{r.lastAt ? `${formatDateWib(r.lastAt)}, ${formatTimeSecondsWib(r.lastAt)}` : "–"}</td>
+              <td className="tnum text-ink-muted">
+                {r.lastAt ? `${formatDateWib(r.lastAt)}, ${formatTimeSecondsWib(r.lastAt)}` : "–"}
+              </td>
             </tr>
           ))}
         </DataTable>
@@ -76,7 +80,12 @@ export function CtfMonitor({ initial }: { initial: AdminCtfMonitor }) {
           <label className="sr-only" htmlFor="ctf-mon-res">
             Hasil
           </label>
-          <select id="ctf-mon-res" className={field} value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
+          <select
+            id="ctf-mon-res"
+            className={field}
+            value={result}
+            onChange={(e) => setResult(e.target.value as typeof result)}
+          >
             <option value="all">Benar dan salah</option>
             <option value="correct">Hanya benar</option>
             <option value="wrong">Hanya salah</option>
@@ -118,6 +127,33 @@ export function CtfMonitor({ initial }: { initial: AdminCtfMonitor }) {
           </DataTable>
         )}
       </Card>
+
+      {data.terminalLog.length > 0 ? (
+        <Card aria-label="Perintah terminal">
+          <CardHeader eyebrow={`${data.terminalLog.length} perintah terakhir`} title="Terminal" />
+          <DataTable
+            caption="Perintah terminal terbaru"
+            head={["Waktu", "Tim", "Challenge", "Perintah", "Hasil"]}
+            widths={[170, 180, 220, 0, 110]}
+            minWidth={900}
+          >
+            {data.terminalLog.map((l) => (
+              <tr key={l.id}>
+                <td className="tnum text-ink-muted">
+                  {formatDateWib(l.createdAt)}, {formatTimeSecondsWib(l.createdAt)}
+                </td>
+                <td className="font-semibold">{l.team}</td>
+                <td>{l.challenge}</td>
+                {/* Teks polos: perintah peserta tidak pernah dirender sebagai HTML. */}
+                <td className="font-mono break-all">{l.line}</td>
+                <td className={l.ok ? "text-ok-text font-semibold" : "text-bad-text font-semibold"}>
+                  {l.ok ? "Dikenali" : "Tak dikenal"}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        </Card>
+      ) : null}
     </div>
   );
 }

@@ -35,7 +35,7 @@ export async function setPostOpen(input: unknown): Promise<ActionResult> {
   return { ok: true, data: undefined };
 }
 
-export type NewPost = { postId: string; name: string; guardUsername: string; kind: "rally" | "lomba" };
+export type NewPost = { postId: string; name: string; guardUsername: string; kind: "rally" | "lomba" | "judi" };
 
 /**
  * Tambah pos (rally) atau lomba beserta akunnya. Pos rally: akun role `guard`, username `guardN`, nama "Pos N · ...".

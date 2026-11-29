@@ -6,7 +6,7 @@ import type { ActionResult } from "@/lib/schemas/common";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Nyalakan atau matikan masuk tanpa kamera (`admin_set_qr_paste`): kotak tempel (⌘V) atau seret gambar QR di /kiosk dan /ctf.
+ * Nyalakan atau matikan masuk tanpa kamera (`admin_set_qr_paste`): kotak tempel (⌘V) atau seret gambar QR di /kiosk, /ctf, dan layar pindai penjaga/PIC.
  * Boleh di status game apa pun; tercatat di audit (`set_qr_paste`). Mengembalikan nilai yang tersimpan.
  */
 export async function setQrPaste(input: unknown): Promise<ActionResult<{ enabled: boolean }>> {

@@ -16,7 +16,7 @@ describe("templat", () => {
   it("terbaca tanpa galat dan tanpa peringatan, dan lolos skema form builder", () => {
     const r = parseChallenges(templateCsv(), phases);
     expect(r.issues).toEqual([]);
-    expect(r.rows).toHaveLength(4);
+    expect(r.rows).toHaveLength(5);
     for (const row of r.rows) expect(saveChallengeSchema.safeParse(row.input).success).toBe(true);
   });
   it("memetakan isi templat dengan benar", () => {
@@ -164,5 +164,80 @@ describe("berkas", () => {
   });
   it("titleKey merapikan spasi dan huruf besar/kecil", () => {
     expect(titleKey("  Pola   ANGKA ")).toBe("pola angka");
+  });
+});
+
+describe("kolom prasyarat (soal berantai)", () => {
+  const H2 = "judul,kategori,kesulitan,flag,prasyarat";
+  it("terbaca sebagai daftar judul dan dipisah |", () => {
+    const csv = `${H2}\nSatu,logic,easy,A,\nDua,logic,easy,B,Satu\nTiga,logic,easy,C,satu | DUA\n`;
+    const r = parseChallenges(csv, phases);
+    expect(r.issues).toEqual([]);
+    expect(r.rows.map((x) => x.requiresTitles)).toEqual([[], ["Satu"], ["satu", "DUA"]]);
+  });
+  it("judul yang sudah ada di sistem diterima sebagai prasyarat", () => {
+    const csv = `${H2}\nBaru,logic,easy,A,Judul Lama\n`;
+    expect(importHasErrors(parseChallenges(csv, phases))).toBe(true);
+    expect(parseChallenges(csv, phases, ["  judul   LAMA "]).issues).toEqual([]);
+  });
+  it("judul tak dikenal ditolak dengan nomor baris", () => {
+    const r = parseChallenges(`${H2}\nSatu,logic,easy,A,\nDua,logic,easy,B,Hilang\n`, phases);
+    expect(r.issues).toEqual([expect.objectContaining({ line: 3, level: "error", message: expect.stringContaining("Hilang") })]);
+  });
+  it("tidak boleh menjadi prasyarat dirinya sendiri, dan maksimal 5", () => {
+    expect(importHasErrors(parseChallenges(`${H2}\nSatu,logic,easy,A,satu\n`, phases))).toBe(true);
+    const many = ["a", "b", "c", "d", "e", "f"];
+    const rows = many.map((t) => `${t},logic,easy,X,`).join("\n");
+    const r = parseChallenges(`${H2}\n${rows}\nZ,logic,easy,X,${many.join("|")}\n`, phases);
+    expect(r.issues.some((i) => i.message.includes("maksimal 5"))).toBe(true);
+  });
+  it("siklus antar baris berkas dilaporkan sekali", () => {
+    const r = parseChallenges(`${H2}\nSatu,logic,easy,A,Tiga\nDua,logic,easy,B,Satu\nTiga,logic,easy,C,Dua\n`, phases);
+    const cycles = r.issues.filter((i) => i.message.startsWith("Prasyarat berputar"));
+    expect(cycles).toHaveLength(1);
+    expect(importHasErrors(r)).toBe(true);
+  });
+  it("tanpa kolom prasyarat: requiresTitles kosong", () => {
+    const r = parseChallenges(`${H}\nSatu,logic,easy,teks,FLAG{A},,,,,\n`, phases);
+    expect(r.rows[0].requiresTitles).toEqual([]);
+  });
+});
+
+describe("soal terminal", () => {
+  const HT = "judul,kategori,kesulitan,tipe,flag,berkas,perintah,intro,mulai";
+  const cell = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const files = "=== /home/ctf/a.txt\nisi a\n=== /home/ctf/.s/b64\nRkxBRw==\n=== $ nmap t :: Pindai\n22 open";
+
+  it("terbaca: berkas, perintah, intro, folder awal", () => {
+    const r = parseChallenges(`${HT}\nJejak,observation,easy,terminal,FLAG{X},${cell(files)},ls|cat|base64,Halo,/home/ctf\n`, phases);
+    expect(r.issues).toEqual([]);
+    const t = r.rows[0].input.terminal!;
+    expect(r.rows[0].input.kind).toBe("terminal");
+    expect(t.allowed).toEqual(["base64", "cat", "ls"]);
+    expect(t.intro).toBe("Halo");
+    expect(t.startDir).toBe("/home/ctf");
+    expect(t.files.map((f) => f.path)).toEqual(["/home/ctf/a.txt", "/home/ctf/.s/b64"]);
+    expect(t.scripts).toEqual([{ line: "nmap t", output: "22 open", cue: "Pindai" }]);
+    expect(saveChallengeSchema.safeParse(r.rows[0].input).success).toBe(true);
+  });
+  it("alias tipe dan bawaan perintah", () => {
+    const r = parseChallenges(`${HT}\nA,logic,easy,konsol,FLAG{X},${cell(files)},,,\n`, phases);
+    expect(r.issues).toEqual([]);
+    expect(r.rows[0].input.terminal!.allowed).toEqual(["cat", "cd", "grep", "head", "ls", "pwd", "tail"]);
+    expect(r.rows[0].input.terminal!.startDir).toBe("/home/ctf");
+  });
+  it("galat: tanpa berkas, perintah tak dikenal, path tak sah, folder awal tak sah", () => {
+    expect(importHasErrors(parseChallenges(`${HT}\nA,logic,easy,terminal,FLAG{X},,ls,,\n`, phases))).toBe(true);
+    const unknown = parseChallenges(`${HT}\nA,logic,easy,terminal,FLAG{X},${cell(files)},ls|rm,,\n`, phases);
+    expect(unknown.issues.some((i) => i.message.includes("rm"))).toBe(true);
+    const bad = parseChallenges(`${HT}\nA,logic,easy,terminal,FLAG{X},${cell("=== ../x\nisi")},ls,,\n`, phases);
+    expect(bad.issues.some((i) => i.message.includes("tidak sah"))).toBe(true);
+    expect(importHasErrors(parseChallenges(`${HT}\nA,logic,easy,terminal,FLAG{X},${cell(files)},ls,,relatif\n`, phases))).toBe(true);
+  });
+  it("kolom terminal pada soal non-terminal hanya diperingatkan", () => {
+    const r = parseChallenges(`${HT}\nA,logic,easy,teks,FLAG{X},${cell(files)},ls,,\n`, phases);
+    expect(importHasErrors(r)).toBe(false);
+    expect(r.issues.some((i) => i.level === "warning")).toBe(true);
+    expect(r.rows[0].input.terminal).toBeUndefined();
   });
 });

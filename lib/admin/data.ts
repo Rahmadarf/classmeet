@@ -228,8 +228,8 @@ export type AdminPost = {
   guard: string;
   total: number;
   open: boolean;
-  /** `rally` = pos dengan penjaga; `lomba` = lomba dengan PIC (tanpa saklar buka/tutup). */
-  kind: "rally" | "lomba";
+  /** `rally` dan `judi` = pos dengan penjaga (judi: taruhan); `lomba` = lomba dengan PIC (tanpa saklar buka/tutup). */
+  kind: "rally" | "lomba" | "judi";
 };
 
 export async function fetchPostsPage(supabase: Db): Promise<AdminPost[] | null> {
@@ -250,7 +250,7 @@ export async function fetchPostsPage(supabase: Db): Promise<AdminPost[] | null> 
       guard: p.guard_id ? (guards[p.guard_id] ?? "—") : "—",
       total: totals.get(p.id) ?? 0,
       open: p.is_open,
-      kind: p.kind === "lomba" ? ("lomba" as const) : ("rally" as const),
+      kind: p.kind === "lomba" ? ("lomba" as const) : p.kind === "judi" ? ("judi" as const) : ("rally" as const),
     }))
     .sort((a, b) =>
       a.number && b.number

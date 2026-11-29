@@ -302,8 +302,8 @@ export function StateBoard({ initial }: { initial: { game: AdminGame; pool: News
           </h2>
           <p className="text-ink-muted text-base">
             Mulai ulang dari nol: semua saldo jadi Rp 0, transaksi, kepemilikan, hadiah pos, riwayat harga,
-            dan grafik IHAI dihapus; harga dan stok aset kembali ke awal; berita kembali ke kumpulan. Tim, pos,
-            aset, dan isi berita tetap. Status kembali ke setup.
+            dan grafik IHAI dihapus; harga dan stok aset kembali ke awal; berita kembali ke kumpulan. Tim,
+            pos, aset, dan isi berita tetap. Status kembali ke setup.
           </p>
           <Button
             variant="danger"

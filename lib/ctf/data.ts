@@ -1,23 +1,29 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
-import type {
-  AdminChallengeDetail,
-  AdminChallengeRow,
-  AdminResults,
-  AdminSubmissionRow,
-  Announcement,
-  Attachment,
-  ChallengeDetail,
-  ChallengeItem,
-  ChallengeState,
-  CtfCategory,
-  CtfClock,
-  CtfDifficulty,
-  CtfKind,
-  CtfState,
-  CtfStatus,
-  HintView,
-  LeaderRow,
+import { DEFAULT_HOST, DEFAULT_START_DIR, DEFAULT_USER, type AdminTerminal, type TerminalConfig } from "./terminal";
+import {
+  DEFAULT_SCORING,
+  type ActivityItem,
+  type AdminChallengeDetail,
+  type AdminChallengeRow,
+  type AdminResults,
+  type AdminSubmissionRow,
+  type AdminTerminalLogRow,
+  type Announcement,
+  type Attachment,
+  type ChallengeDetail,
+  type ChallengeItem,
+  type ChallengeState,
+  type CtfCategory,
+  type CtfClock,
+  type CtfDifficulty,
+  type CtfKind,
+  type CtfState,
+  type CtfStatus,
+  type HintView,
+  type LeaderRow,
+  type LockReason,
+  type Prerequisite,
 } from "./view";
 
 type Db = SupabaseClient<Database>;
@@ -35,11 +41,17 @@ const strOrNull = (v: unknown): string | null => (typeof v === "string" ? v : nu
 const int = (v: unknown): number => (typeof v === "number" ? v : Number(v) || 0);
 const intOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : int(v));
 const bool = (v: unknown): boolean => v === true;
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+const mapPrereqs = (v: unknown): Prerequisite[] =>
+  arr(v).map((r) => ({ id: str(r.id), title: str(r.title), solved: bool(r.solved) }));
+const mapLockReason = (v: unknown): LockReason | null => (v === "phase" || v === "chain" || v === "both" ? v : null);
 
 export function mapClock(j: Json): CtfClock {
   const o = obj(j);
   const phase = o.phase ? obj(o.phase) : null;
   const me = o.me ? obj(o.me) : null;
+  const scoring = o.scoring ? obj(o.scoring) : null;
   return {
     state: str(o.state) as CtfState,
     rawState: str(o.raw_state) as CtfState,
@@ -58,6 +70,15 @@ export function mapClock(j: Json): CtfClock {
       startsSec: int(p.starts_sec),
     })),
     me: me ? { rank: int(me.rank), score: int(me.score), solved: int(me.solved) } : null,
+    frozen: bool(o.frozen),
+    frozenAt: strOrNull(o.frozen_at),
+    scoring: scoring
+      ? {
+          decayPct: int(scoring.decay_pct),
+          floorPct: int(scoring.floor_pct),
+          firstBloodPct: int(scoring.first_blood_pct),
+        }
+      : DEFAULT_SCORING,
   };
 }
 
@@ -72,8 +93,12 @@ export function mapChallengeItem(o: Obj): ChallengeItem {
     phaseId: intOrNull(o.phase_id),
     phaseName: strOrNull(o.phase_name),
     status: str(o.status) as ChallengeState,
+    lockReason: mapLockReason(o.lock_reason),
     solvedAt: strOrNull(o.solved_at),
     pointsAwarded: intOrNull(o.points_awarded),
+    solveCount: int(o.solve_count),
+    pointsNow: o.points_now === undefined ? int(o.points) : int(o.points_now),
+    requires: mapPrereqs(o.requires),
     hintsTotal: int(o.hints_total),
     hintsUnlocked: int(o.hints_unlocked),
   };
@@ -84,6 +109,33 @@ const mapOptions = (config: unknown): string[] => {
   const o = obj(config).options;
   return Array.isArray(o) ? o.map(String) : [];
 };
+
+export function mapTerminalConfig(config: unknown): TerminalConfig | null {
+  const t = obj(obj(config).terminal);
+  if (Object.keys(t).length === 0) return null;
+  return {
+    intro: str(t.intro),
+    startDir: str(t.start_dir) || DEFAULT_START_DIR,
+    user: str(t.user) || DEFAULT_USER,
+    host: str(t.host) || DEFAULT_HOST,
+    allowed: strList(t.allowed),
+    cue: arr(t.cue).map((c) => ({ cmd: str(c.cmd), desc: str(c.desc) })),
+  };
+}
+
+export function mapAdminTerminal(v: unknown): AdminTerminal | null {
+  const t = obj(v);
+  if (Object.keys(t).length === 0) return null;
+  return {
+    intro: str(t.intro),
+    startDir: str(t.start_dir) || DEFAULT_START_DIR,
+    user: str(t.user) || DEFAULT_USER,
+    host: str(t.host) || DEFAULT_HOST,
+    allowed: strList(t.allowed),
+    files: arr(t.files).map((f) => ({ path: str(f.path), isDir: bool(f.is_dir), content: str(f.content) })),
+    scripts: arr(t.scripts).map((s) => ({ line: str(s.line), output: str(s.output), cue: str(s.cue) })),
+  };
+}
 
 export function mapChallengeDetail(j: Json): ChallengeDetail {
   const o = obj(j);
@@ -97,10 +149,17 @@ export function mapChallengeDetail(j: Json): ChallengeDetail {
     instructions: str(o.instructions),
     kind: str(o.kind) as CtfKind,
     options: mapOptions(o.config),
+    terminal: str(o.kind) === "terminal" ? mapTerminalConfig(o.config) : null,
     attachments: mapAttachments(o.attachments),
     solved: bool(o.solved),
     pointsAwarded: intOrNull(o.points_awarded),
     solvedAt: strOrNull(o.solved_at),
+    solveRank: intOrNull(o.solve_rank),
+    bonusPoints: int(o.bonus_points),
+    solveCount: int(o.solve_count),
+    pointsNow: o.points_now === undefined ? int(o.points) : int(o.points_now),
+    requires: mapPrereqs(o.requires),
+    unlocks: arr(o.unlocks).map((u) => ({ id: str(u.id), title: str(u.title) })),
     attempts: int(o.attempts),
     hints: arr(o.hints).map(
       (h): HintView => ({
@@ -130,26 +189,69 @@ export function mapAnnouncements(j: Json): Announcement[] {
   return arr(j).map((a) => ({ id: int(a.id), body: str(a.body), createdAt: str(a.created_at) }));
 }
 
+export function mapActivity(j: Json): ActivityItem[] {
+  return arr(j).map((a) => ({
+    key: str(a.key),
+    teamId: str(a.team_id),
+    team: str(a.team),
+    challengeId: str(a.challenge_id),
+    challenge: str(a.challenge),
+    pointsAwarded: int(a.points_awarded),
+    bonusPoints: int(a.bonus_points),
+    solveRank: intOrNull(a.solve_rank),
+    firstBlood: bool(a.first_blood),
+    solvedAt: str(a.solved_at),
+  }));
+}
+
 /** Data dashboard tim: jam, daftar challenge, peringkat, pengumuman. */
 export type CtfHomeData = {
   clock: CtfClock;
   challenges: ChallengeItem[];
   leaderboard: LeaderRow[];
   announcements: Announcement[];
+  /** Solve terbaru semua tim (feed). */
+  activity: ActivityItem[];
 };
 
 export async function fetchCtfHome(supabase: Db): Promise<CtfHomeData | null> {
-  const [clock, list, board, ann] = await Promise.all([
+  const [clock, list, board, ann, act] = await Promise.all([
     supabase.rpc("ctf_get_state"),
     supabase.rpc("ctf_list_challenges"),
     supabase.rpc("ctf_leaderboard"),
     supabase.rpc("ctf_list_announcements", { p_limit: 10 }),
+    supabase.rpc("ctf_activity", { p_limit: 12 }),
   ]);
-  if (clock.error || list.error || board.error || ann.error) return null;
+  if (clock.error || list.error || board.error || ann.error || act.error) return null;
   return {
     clock: mapClock(clock.data),
     challenges: arr(list.data).map(mapChallengeItem),
     leaderboard: mapLeaderboard(board.data),
+    announcements: mapAnnouncements(ann.data),
+    activity: mapActivity(act.data),
+  };
+}
+
+/** Layar publik `/display/ctf` (peran display): jam, papan skor penuh, feed, dan pengumuman terbaru. */
+export type CtfDisplayData = {
+  clock: CtfClock;
+  leaderboard: LeaderRow[];
+  activity: ActivityItem[];
+  announcements: Announcement[];
+};
+
+export async function fetchCtfDisplay(supabase: Db): Promise<CtfDisplayData | null> {
+  const [clock, board, act, ann] = await Promise.all([
+    supabase.rpc("ctf_get_state"),
+    supabase.rpc("ctf_leaderboard"),
+    supabase.rpc("ctf_activity", { p_limit: 12 }),
+    supabase.rpc("ctf_list_announcements", { p_limit: 3 }),
+  ]);
+  if (clock.error || board.error || act.error || ann.error) return null;
+  return {
+    clock: mapClock(clock.data),
+    leaderboard: mapLeaderboard(board.data),
+    activity: mapActivity(act.data),
     announcements: mapAnnouncements(ann.data),
   };
 }
@@ -176,16 +278,27 @@ export async function fetchCtfLeaderboard(supabase: Db): Promise<CtfLeaderboardP
 
 // ----------------------------------------------------------- admin
 
-export type AdminCtfOverview = { clock: CtfClock; leaderboard: LeaderRow[]; announcements: Announcement[] };
+export type AdminCtfOverview = {
+  clock: CtfClock;
+  leaderboard: LeaderRow[];
+  announcements: Announcement[];
+  activity: ActivityItem[];
+};
 
 export async function fetchAdminCtfOverview(supabase: Db): Promise<AdminCtfOverview | null> {
-  const [clock, board, ann] = await Promise.all([
+  const [clock, board, ann, act] = await Promise.all([
     supabase.rpc("ctf_get_state"),
     supabase.rpc("ctf_leaderboard"),
     supabase.rpc("ctf_list_announcements", { p_limit: 20 }),
+    supabase.rpc("ctf_activity", { p_limit: 15 }),
   ]);
-  if (clock.error || board.error || ann.error) return null;
-  return { clock: mapClock(clock.data), leaderboard: mapLeaderboard(board.data), announcements: mapAnnouncements(ann.data) };
+  if (clock.error || board.error || ann.error || act.error) return null;
+  return {
+    clock: mapClock(clock.data),
+    leaderboard: mapLeaderboard(board.data),
+    announcements: mapAnnouncements(ann.data),
+    activity: mapActivity(act.data),
+  };
 }
 
 export type AdminCtfChallengesPage = { clock: CtfClock; rows: AdminChallengeRow[] };
@@ -207,6 +320,8 @@ export async function fetchAdminCtfChallenges(supabase: Db): Promise<AdminCtfCha
         unlockMode: str(c.unlock_mode) === "phase" ? "phase" : "open",
         phaseId: intOrNull(c.phase_id),
         phaseName: strOrNull(c.phase_name),
+        pointsNow: c.points_now === undefined ? int(c.points) : int(c.points_now),
+        requires: strList(c.requires),
         flags: int(c.flags),
         hints: int(c.hints),
         solves: int(c.solves),
@@ -237,16 +352,37 @@ export async function fetchAdminCtfChallenge(supabase: Db, id: string): Promise<
     status: str(o.status) as CtfStatus,
     flags: Array.isArray(o.flags) ? o.flags.map(String) : [],
     hints: arr(o.hints).map((h) => ({ level: int(h.level), body: str(h.body), cost: int(h.cost), unlocks: int(h.unlocks) })),
+    requires: strList(o.requires),
+    terminal: str(o.kind) === "terminal" ? mapAdminTerminal(o.terminal) : null,
     solves: int(o.solves),
+    pointsNow: o.points_now === undefined ? int(o.points) : int(o.points_now),
   };
 }
 
-export type AdminCtfMonitor = { leaderboard: LeaderRow[]; submissions: AdminSubmissionRow[] };
+export type AdminCtfMonitor = { leaderboard: LeaderRow[]; submissions: AdminSubmissionRow[]; terminalLog: AdminTerminalLogRow[] };
+
+export function mapTerminalLog(j: Json): AdminTerminalLogRow[] {
+  return arr(j).map((l) => ({
+    id: int(l.id),
+    teamId: str(l.team_id),
+    team: str(l.team),
+    challengeId: str(l.challenge_id),
+    challenge: str(l.challenge),
+    line: str(l.line),
+    ok: bool(l.ok),
+    createdAt: str(l.created_at),
+  }));
+}
 
 export async function fetchAdminCtfMonitor(supabase: Db): Promise<AdminCtfMonitor | null> {
-  const [board, subs] = await Promise.all([supabase.rpc("ctf_leaderboard"), supabase.rpc("admin_ctf_submissions", { p_limit: 300 })]);
-  if (board.error || subs.error) return null;
+  const [board, subs, term] = await Promise.all([
+    supabase.rpc("ctf_leaderboard"),
+    supabase.rpc("admin_ctf_submissions", { p_limit: 300 }),
+    supabase.rpc("admin_ctf_terminal_log", { p_limit: 100 }),
+  ]);
+  if (board.error || subs.error || term.error) return null;
   return {
+    terminalLog: mapTerminalLog(term.data),
     leaderboard: mapLeaderboard(board.data),
     submissions: arr(subs.data).map((s) => ({
       id: int(s.id),
@@ -285,6 +421,9 @@ export async function fetchAdminCtfResults(supabase: Db): Promise<AdminCtfResult
         challenge: str(s.challenge),
         pointsAwarded: int(s.points_awarded),
         hintPenalty: int(s.hint_penalty),
+        solveRank: intOrNull(s.solve_rank),
+        bonusPoints: int(s.bonus_points),
+        baseAwarded: intOrNull(s.base_awarded),
         solvedAt: str(s.solved_at),
       })),
       adjustments: arr(o.adjustments).map((a) => ({

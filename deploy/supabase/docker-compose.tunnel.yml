@@ -7,7 +7,7 @@
 # Tunnel dikelola jarak jauh: daftar hostname dan tujuannya diatur di dasbor Cloudflare (lihat README, bagian Cloudflare Tunnel):
 #   api.<domain>  ->  http://api-gw:8000                (gerbang API Supabase: auth, rest, realtime)
 #   app.<domain>  ->  http://host.docker.internal:3000  (aplikasi Next di mesin host)
-# Studio TIDAK didaftarkan ke tunnel.
+# Studio TIDAK didaftarkan ke tunnel dan mati secara bawaan (lihat docker-compose.slim.yml).
 services:
   cloudflared:
     container_name: supabase-cloudflared

@@ -1,0 +1,57 @@
+"use server";
+
+import { mapConfig, mapRound } from "@/lib/judi/data";
+import type { JudiConfig, JudiRound } from "@/lib/judi/view";
+import { mapRpcError } from "@/lib/errors";
+import type { ActionResult } from "@/lib/schemas/common";
+import { configSchema, roundIdSchema, voidRoundSchema } from "@/lib/schemas/judi";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Aksi admin untuk pos judi. Peran admin dicek di proxy dan di tiap fungsi database (`app_role()`); memakai sesi pengguna.
+ * Aturan (validasi konfigurasi, alasan wajib, audit_log) ditegakkan database.
+ */
+const INVALID = { ok: false, message: "Input tidak valid.", code: "invalid_input", retryable: false } as const;
+
+function failed(label: string, error: { message?: string } | null): { ok: false; message: string; code: string | null; retryable: boolean } {
+  const mapped = mapRpcError(error ?? { message: "empty" });
+  if (!mapped.code && !mapped.retryable) console.error(`[${label}] galat tak terduga:`, error?.message);
+  return { ok: false, ...mapped };
+}
+
+/** Simpan aturan pos judi. Ronde yang sudah dibuat tidak berubah (aturan disalin saat ronde dibuat). */
+export async function saveJudiConfig(input: unknown): Promise<ActionResult<JudiConfig>> {
+  const parsed = configSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_gamble_save_config", {
+    p_target_benar: v.targetBenar,
+    p_step_bps: v.stepBps,
+    p_max_bps: v.maxBps,
+    p_min_bid: v.minBid,
+    p_max_bid: v.maxBid,
+  });
+  return error ? failed("admin_gamble_save_config", error) : { ok: true, data: mapConfig(data) };
+}
+
+/** Batalkan ronde (lobi atau berjalan): semua bid dikembalikan penuh. Alasan wajib. */
+export async function voidJudiRound(input: unknown): Promise<ActionResult<JudiRound | null>> {
+  const parsed = voidRoundSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_gamble_void_round", {
+    p_round_id: parsed.data.roundId,
+    p_reason: parsed.data.reason,
+  });
+  return error ? failed("admin_gamble_void_round", error) : { ok: true, data: mapRound(data) };
+}
+
+/** Selesaikan paksa ronde yang berjalan (mis. penjaga lupa menekan Selesai). */
+export async function settleJudiRound(input: unknown): Promise<ActionResult<JudiRound | null>> {
+  const parsed = roundIdSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_gamble_settle_round", { p_round_id: parsed.data.roundId });
+  return error ? failed("admin_gamble_settle_round", error) : { ok: true, data: mapRound(data) };
+}

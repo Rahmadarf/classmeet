@@ -9,7 +9,10 @@ DUMP="$HERE/dump"
 STACK_PIN="f1e7e6e339173fbf41aaad1e2bbd9e5382924348"
 # Layanan yang dipakai Classmeet. Storage, Edge Functions, imgproxy, dan pooler tidak dipakai (tidak ada
 # bucket, fungsi edge, maupun koneksi Postgres langsung dari aplikasi); tanpa mereka tumpukan jauh lebih ringan.
-SERVICES=(db meta studio api-gw auth rest realtime)
+SERVICES=(db api-gw auth rest realtime)
+# Opsional, TIDAK jalan secara bawaan (profil "studio" di docker-compose.slim.yml): dasbor Studio dan postgres-meta.
+# Skema diubah lewat SQL/psql, jadi tidak diperlukan. Nyalakan sewaktu-waktu dengan ./10-up.sh studio.
+OPTIONAL_SERVICES=(meta studio)
 DB_CONTAINER="supabase-db"
 
 die() { echo "Galat: $*" >&2; exit 1; }

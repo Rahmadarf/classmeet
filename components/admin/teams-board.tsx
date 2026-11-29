@@ -230,7 +230,8 @@ export function TeamsBoard({ initial, initialGame }: { initial: TeamRow[]; initi
           Total = saldo + nilai aset menurut harga tayang saat ini. Koreksi saldo mengubah saldo bebas, wajib
           beralasan, dan tercatat di audit. Ubah mengganti nama tim (boleh kapan saja, termasuk saat game
           berjalan). Anggota mengelola daftar peserta tim; Impor anggota mengisi banyak tim sekaligus dari CSV
-          (mengganti anggota tim yang ada di berkas); Ekspor mengunduh semua tim dan anggota saat ini dalam format yang sama, jadi bisa diimpor kembali. Lihat QR menampilkan kartu tim untuk diunduh ulang;
+          (mengganti anggota tim yang ada di berkas); Ekspor mengunduh semua tim dan anggota saat ini dalam
+          format yang sama, jadi bisa diimpor kembali. Lihat QR menampilkan kartu tim untuk diunduh ulang;
           setiap pembukaan tercatat di audit. Hapus menghilangkan tim beserta akun login dan kartu QR-nya;
           hanya bisa saat status game Setup dan untuk tim tanpa saldo atau riwayat (Reset game
           mengosongkannya).

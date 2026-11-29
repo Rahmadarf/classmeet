@@ -1,0 +1,19 @@
+# Tumpukan ringan: hanya db, api-gw, auth, rest, realtime yang jalan secara bawaan. Dipakai BERSAMA docker-compose.yml resmi:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.slim.yml[:docker-compose.tunnel.yml[:docker-compose.app.yml]]
+# (10-up.sh menyalin berkas ini ke stack/ dan menyetel COMPOSE_FILE di setiap mode, jadi stack/ boleh dibuat ulang
+# oleh 00-setup-stack.sh tanpa kehilangan pengaturan ini.)
+#
+# 1) studio dan meta (postgres-meta) diberi profil "studio": tidak ikut `docker compose up` biasa. Nyalakan sewaktu-waktu
+#    dengan `./10-up.sh studio`, matikan dengan `./10-up.sh studio-down`.
+# 2) Berkas resmi membuat api-gw (Envoy) menunggu studio sehat, sehingga menyalakan api-gw ikut menarik studio. Dependensi itu
+#    diganti: api-gw kini menunggu db sehat. Envoy sendiri aman tanpa studio/meta (cluster STRICT_DNS; route "/" dan "/pg/"
+#    hanya menjawab 503), sama seperti storage dan functions yang memang tidak dijalankan.
+services:
+  studio:
+    profiles: ["studio"]
+  meta:
+    profiles: ["studio"]
+  api-gw:
+    depends_on: !override
+      db:
+        condition: service_healthy

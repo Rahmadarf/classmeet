@@ -9,8 +9,8 @@ export function CtfTabs() {
   const pathname = usePathname();
   const onLeaderboard = pathname === "/ctf/leaderboard";
   const tabs = [
-    { href: "/ctf", label: "Challenge", active: !onLeaderboard },
-    { href: "/ctf/leaderboard", label: "Papan skor", active: onLeaderboard },
+    { href: "/ctf", label: "Terminal", active: !onLeaderboard },
+    { href: "/ctf/leaderboard", label: "Scoreboard", active: onLeaderboard },
   ];
   return (
     <nav aria-label="Menu CTF" className="flex gap-1">

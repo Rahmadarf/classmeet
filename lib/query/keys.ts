@@ -17,6 +17,12 @@ export const qk = {
     home: ["ctf", "home"] as const,
     challenge: (id: string) => ["ctf", "challenge", id] as const,
     leaderboard: ["ctf", "leaderboard"] as const,
+    /** Layar publik /display/ctf. */
+    display: ["ctf", "display"] as const,
+  },
+  /** Pos judi: papan penjaga dan papan admin. */
+  judi: {
+    guard: ["judi", "guard"] as const,
   },
   display: {
     leaderboard: ["display", "leaderboard"] as const,

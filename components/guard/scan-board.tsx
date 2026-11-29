@@ -14,6 +14,7 @@ import { fetchMyPost, splitPostName, type MyPost } from "@/lib/guard/data";
 import { usePayoutQueue, type QueueVariant } from "@/lib/guard/use-payout-queue";
 import type { GameState } from "@/lib/market/data";
 import { isNetworkError } from "@/lib/errors";
+import { useQrPasteEnabled } from "@/lib/auth/use-qr-paste";
 import { parseTeamQr } from "@/lib/qr";
 import { qk } from "@/lib/query/keys";
 import { must, pollOptions, seed } from "@/lib/query/options";
@@ -50,12 +51,8 @@ const Scanner = dynamic(
   { ssr: false },
 );
 
-// SEMENTARA (dev saja): menguji tanpa kamera lewat seret/tempel gambar QR (komponen yang sama dengan layar masuk tim,
-// tetapi di sini TIDAK mengikuti saklar admin: hanya mode pengembangan).
-const DevQrDrop =
-  process.env.NODE_ENV !== "production"
-    ? dynamic(() => import("@/components/auth/qr-paste-drop").then((m) => m.QrPasteDrop), { ssr: false })
-    : null;
+// Pindai tanpa kamera (tempel/seret gambar QR): hanya tampil bila saklar admin menyala (atau mode dev). Komponen sama dengan layar masuk tim.
+const QrPasteDrop = dynamic(() => import("@/components/auth/qr-paste-drop").then((m) => m.QrPasteDrop), { ssr: false });
 
 const BANNER_PIC_FINISHED = "Game sudah selesai. Hadiah tidak bisa dikirim lagi.";
 
@@ -97,6 +94,7 @@ export function ScanBoard({
   const [message, setMessage] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<IScannerError | null>(null);
   const queue = usePayoutQueue(variant);
+  const pasteEnabled = useQrPasteEnabled();
 
   const busy = useRef(false);
   const timers = useRef<number[]>([]);
@@ -173,7 +171,7 @@ export function ScanBoard({
     [submitRaw],
   );
 
-  // SEMENTARA: gambar yang diseret tidak berisi QR yang terbaca.
+  // Gambar yang ditempel/diseret tidak berisi QR yang terbaca.
   const onUnreadable = useCallback(() => {
     if (busy.current) return;
     busy.current = true;
@@ -310,7 +308,7 @@ export function ScanBoard({
         onCloseNotice={queue.closeNotice}
       />
 
-      {DevQrDrop ? <DevQrDrop onRaw={submitRaw} onUnreadable={onUnreadable} disabled={false} /> : null}
+      {pasteEnabled ? <QrPasteDrop title="Pindai tanpa kamera" onRaw={submitRaw} onUnreadable={onUnreadable} disabled={false} /> : null}
 
       <PayoutSheet
         team={team}

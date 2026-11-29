@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * Apakah layar masuk tim (/kiosk, /ctf) boleh menampilkan kotak tempel/seret gambar QR sebagai ganti kamera.
+ * Apakah layar masuk tim (/kiosk, /ctf) dan layar pindai penjaga/PIC (/guard/scan, /guard/judi, /pic) boleh menampilkan kotak tempel/seret gambar QR sebagai ganti kamera.
  * Mode pengembangan: selalu ya. Produksi: mengikuti saklar admin (`get_qr_paste_enabled`, RPC publik yang hanya
  * mengembalikan satu boolean), dibaca sekali saat halaman dibuka. Gagal atau jaringan putus berarti TIDAK (aman).
  */

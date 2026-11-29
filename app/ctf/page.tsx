@@ -1,28 +1,39 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CtfGate } from "@/components/ctf/ctf-gate";
-import { CtfHome } from "@/components/ctf/ctf-home";
-import { CtfPageSkeleton } from "@/components/ctf/ctf-skeleton";
+import { CtfWorkspace } from "@/components/ctf/ctf-workspace";
+import { CtfWorkspaceSkeleton } from "@/components/ctf/ctf-skeleton";
 import { ErrorState } from "@/components/states";
 import { fetchCtfHome } from "@/lib/ctf/data";
 
-/** Masuk CTF: tanpa sesi tim tampil pemindai QR; dengan sesi tim tampil dashboard. */
-export default function CtfPage() {
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/** Masuk CTF: tanpa sesi tim tampil pemindai QR; dengan sesi tim tampil workspace terminal. `?open=<id>` membuka satu soal. */
+export default function CtfPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   // Membaca sesi memakai cookies() → di dalam <Suspense> (cacheComponents).
   return (
-    <Suspense fallback={<CtfPageSkeleton />}>
-      <CtfContent />
+    <Suspense fallback={<CtfWorkspaceSkeleton />}>
+      <CtfContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CtfContent() {
+async function CtfContent({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   await connection();
+  const open = (await searchParams).open;
+  const openId = typeof open === "string" && UUID.test(open) ? open : null;
   return (
     <CtfGate
-      render={async (supabase) => {
+      bleed
+      render={async (supabase, teamName) => {
         const initial = await fetchCtfHome(supabase);
-        return initial ? <CtfHome initial={initial} /> : <ErrorState message="Halaman CTF belum bisa dimuat. Muat ulang halaman ini." />;
+        return initial ? (
+          <CtfWorkspace initial={initial} teamName={teamName} openId={openId} />
+        ) : (
+          <div className="p-6">
+            <ErrorState message="Halaman CTF belum bisa dimuat. Muat ulang halaman ini." />
+          </div>
+        );
       }}
     />
   );

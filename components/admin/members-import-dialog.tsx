@@ -149,8 +149,8 @@ export function MembersImportDialog({
               {summary.created > 0 ? (
                 <>
                   {" "}
-                  (<strong className="text-ink">{summary.created}</strong> tim baru dibuat otomatis; ambil QR-nya di daftar
-                  Tim)
+                  (<strong className="text-ink">{summary.created}</strong> tim baru dibuat otomatis; ambil
+                  QR-nya di daftar Tim)
                 </>
               ) : null}
               {summary.removed > 0 ? (
@@ -222,19 +222,19 @@ export function MembersImportDialog({
 
             {badNames.length > 0 ? (
               <p role="alert" className="text-bad-text text-sm font-semibold">
-                Nama tim baru harus 2–40 huruf: {badNames.map((u) => u.team.name).join(", ")}. Perbaiki namanya di
-                berkas.
+                Nama tim baru harus 2–40 huruf: {badNames.map((u) => u.team.name).join(", ")}. Perbaiki
+                namanya di berkas.
               </p>
             ) : null}
             {tooMany ? (
               <p role="alert" className="text-bad-text text-sm font-semibold">
-                Terlalu banyak tim baru ({fresh.length}); maksimal {MAX_NEW_TEAMS} per impor. Periksa apakah nama tim di
-                berkas salah ketik.
+                Terlalu banyak tim baru ({fresh.length}); maksimal {MAX_NEW_TEAMS} per impor. Periksa apakah
+                nama tim di berkas salah ketik.
               </p>
             ) : fresh.length > 0 && badNames.length === 0 ? (
               <p className="text-ink-muted text-sm">
-                Tim baru dibuat dengan saldo 0 beserta akun dan QR-nya. Periksa ejaan nama tim di atas: salah ketik akan
-                membuat tim baru, bukan mengisi tim yang sudah ada.
+                Tim baru dibuat dengan saldo 0 beserta akun dan QR-nya. Periksa ejaan nama tim di atas: salah
+                ketik akan membuat tim baru, bukan mengisi tim yang sudah ada.
               </p>
             ) : null}
 
@@ -317,7 +317,9 @@ export function MembersImportDialog({
             </DialogTitle>
             <DialogDescription className="text-ink-muted text-base">
               Tulis nama tim di satu baris, lalu anggotanya di bawahnya (nama, kelas, peran). Pisahkan tim
-              dengan satu baris kosong. Impor mengganti seluruh anggota tim yang ada di berkas; nama tim yang belum ada dibuat otomatis. Paling mudah: buka templat Google Sheets, salin, isi, lalu unduh sebagai CSV.
+              dengan satu baris kosong. Impor mengganti seluruh anggota tim yang ada di berkas; nama tim yang
+              belum ada dibuat otomatis. Paling mudah: buka templat Google Sheets, salin, isi, lalu unduh
+              sebagai CSV.
             </DialogDescription>
 
             <div className="flex flex-wrap items-center gap-3">

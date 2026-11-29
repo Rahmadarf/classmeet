@@ -35,7 +35,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       <PageHeader eyebrow="CTF" title={isNew ? "Challenge baru" : "Ubah challenge"} subtitle="Soal, flag, hint, dan lampiran dalam satu form." />
       <AdminCtfTabs />
       {ok && list ? (
-        <CtfBuilder initial={detail} phases={list.clock.phases} started={list.clock.rawState !== "setup"} />
+        <CtfBuilder
+          initial={detail}
+          phases={list.clock.phases}
+          started={list.clock.rawState !== "setup"}
+          scoring={list.clock.scoring}
+          others={list.rows.filter((r) => r.id !== detail?.id).map((r) => ({ id: r.id, title: r.title, status: r.status }))}
+        />
       ) : (
         <p role="alert" className="text-bad-text text-lg font-medium">
           Challenge belum bisa dimuat atau tidak ditemukan.

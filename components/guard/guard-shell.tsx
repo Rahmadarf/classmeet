@@ -17,6 +17,7 @@ export function GuardShell({
   postLabel,
   subtitle = "Penjaga",
   scanHref = "/guard/scan",
+  scanLabel = "Pindai",
   children,
 }: {
   name: string;
@@ -26,6 +27,8 @@ export function GuardShell({
   subtitle?: string;
   /** Tujuan menu "Pindai" (halaman pindai peran ini). */
   scanHref?: string;
+  /** Teks menu utama; pos judi memakai "Taruhan". */
+  scanLabel?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -58,7 +61,7 @@ export function GuardShell({
               className="rounded-row bg-nav-active text-brand-text flex min-h-12 items-center gap-3 px-4 text-lg font-semibold"
             >
               <ScanLine className="size-5" aria-hidden />
-              Pindai
+              {scanLabel}
             </Link>
           </nav>
           <AccountCard name={name} roleLabel={postLabel}>

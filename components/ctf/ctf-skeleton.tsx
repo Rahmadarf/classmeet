@@ -12,3 +12,16 @@ export function CtfPageSkeleton() {
     </div>
   );
 }
+
+/** Kerangka workspace /ctf (terminal full layar dan sidebar) saat sesi dibaca. */
+export function CtfWorkspaceSkeleton() {
+  return (
+    <div role="status" aria-label="Memuat CTF" className="flex h-dvh flex-col lg:flex-row">
+      <div className="bg-field flex-1" />
+      <div className="border-line bg-sidebar hidden w-72 shrink-0 border-l p-3 lg:block">
+        <Skeleton className="h-32 w-full" />
+      </div>
+      <span className="sr-only">Memuat…</span>
+    </div>
+  );
+}

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 const POLL_MS = 10_000;
 
 /**
- * Pengaturan: saklar "Masuk tanpa kamera (tempel QR)". Menyala = layar masuk tim di /kiosk dan /ctf menampilkan kotak
+ * Pengaturan: saklar "Masuk tanpa kamera (tempel QR)". Menyala = layar masuk tim di /kiosk dan /ctf serta layar pindai penjaga/PIC menampilkan kotak
  * untuk menempel (⌘V) atau menyeret gambar QR kartu, supaya tim uji bisa masuk sebelum kartu dicetak. Bawaan mati.
  * Boleh diubah di status game apa pun; tercatat di audit. Berlaku saat halaman masuk dibuka atau dimuat ulang.
  */

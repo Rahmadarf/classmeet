@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TERMINAL_COMMAND_NAMES, TERMINAL_LIMITS } from "@/lib/ctf/terminal";
 import { CATEGORY_KEYS, DIFFICULTY_KEYS, isAllowedAttachmentUrl, KIND_KEYS } from "@/lib/ctf/view";
 
 /**
@@ -56,6 +57,38 @@ export const challengeIdSchema = z.object({ id: z.uuid() });
 
 export const testFlagSchema = z.object({ id: z.uuid(), answer: z.string().trim().min(1).max(200) });
 
+/**
+ * Definisi soal terminal. Aturan akhir (path sah, folder induk, batas isi, daftar perintah) ditegakkan database
+ * (`ctf_terminal_normalize`); batas di sini memberi pesan lebih cepat.
+ */
+export const terminalSchema = z.object({
+  intro: z.string().max(TERMINAL_LIMITS.intro),
+  startDir: z.string().trim().max(200),
+  user: z.string().regex(/^[a-z][a-z0-9_-]{0,19}$/, { message: "Nama pengguna terminal: huruf kecil, angka, _ atau -." }),
+  host: z.string().regex(/^[a-z][a-z0-9_-]{0,19}$/, { message: "Nama mesin terminal: huruf kecil, angka, _ atau -." }),
+  allowed: z.array(z.enum(TERMINAL_COMMAND_NAMES)).max(20),
+  files: z
+    .array(z.object({ path: z.string().max(200), isDir: z.boolean(), content: z.string().max(TERMINAL_LIMITS.fileChars) }))
+    .max(100),
+  scripts: z
+    .array(
+      z.object({
+        line: z.string().trim().min(1).max(TERMINAL_LIMITS.line),
+        output: z.string().max(TERMINAL_LIMITS.scriptOutput),
+        cue: z.string().trim().max(TERMINAL_LIMITS.cue),
+      }),
+    )
+    .max(TERMINAL_LIMITS.scripts),
+});
+export type TerminalInput = z.infer<typeof terminalSchema>;
+
+/** Jalankan satu baris di terminal soal: baris diurai di server (`parseCommandLine`), database yang menerjemahkan. */
+export const runTerminalSchema = z.object({
+  challengeId: z.uuid(),
+  cwd: z.string().max(200),
+  line: z.string().max(TERMINAL_LIMITS.line),
+});
+
 /** Form builder challenge. `flags` dan `hints` ikut dikirim agar tersimpan dalam satu transaksi. */
 export const saveChallengeSchema = z
   .object({
@@ -80,6 +113,10 @@ export const saveChallengeSchema = z
     position: z.number().int().min(0).max(1000),
     unlockMode: z.enum(["open", "phase"]),
     flags: z.array(z.string().trim().min(1).max(200)).max(20),
+    /** Prasyarat (id challenge lain). Tidak dikirim = tidak diubah; `[]` = hapus semua. Siklus ditolak database. */
+    requires: z.array(z.uuid()).max(5).optional(),
+    /** Hanya untuk tipe terminal. Tidak dikirim = tidak diubah (hanya sah untuk challenge yang sudah ada). */
+    terminal: terminalSchema.optional(),
     hints: z
       .array(
         z.object({
@@ -98,11 +135,33 @@ export const saveChallengeSchema = z
   .refine((v) => new Set(v.hints.map((h) => h.level)).size === v.hints.length, {
     message: "Level hint tidak boleh kembar.",
     path: ["hints"],
+  })
+  .refine((v) => v.kind !== "terminal" || v.id !== undefined || v.terminal !== undefined, {
+    message: "Soal terminal butuh definisi terminal (file dan perintah).",
+    path: ["terminal"],
   });
 export type SaveChallengeInput = z.infer<typeof saveChallengeSchema>;
 
+/**
+ * Satu baris impor CSV: aturan form builder yang sama, ditambah `requiresTitles` (kolom `prasyarat`, judul challenge lain yang
+ * diselesaikan database setelah semua baris dibuat).
+ */
+export const importRowSchema = saveChallengeSchema.and(
+  z.object({ requiresTitles: z.array(z.string().trim().min(1).max(120)).max(5).default([]) }),
+);
+export type ImportRowInput = z.input<typeof importRowSchema>;
+
 /** Impor CSV: baris sudah diurai di peramban (`lib/ctf/import.ts`); tiap baris melewati aturan form builder yang sama. */
 export const importChallengesSchema = z.object({
-  rows: z.array(saveChallengeSchema).min(1).max(100),
+  rows: z.array(importRowSchema).min(1).max(100),
   publish: z.boolean(),
 });
+
+/** Parameter skor dinamis (persen). Hanya bisa diubah sebelum kompetisi mulai. */
+export const scoringSchema = z.object({
+  decayPct: z.number().int().min(0).max(100),
+  floorPct: z.number().int().min(0).max(100),
+  firstBloodPct: z.number().int().min(0).max(100),
+});
+
+export const freezeSchema = z.object({ frozen: z.boolean() });

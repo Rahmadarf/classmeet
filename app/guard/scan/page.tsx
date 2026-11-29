@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ScanBoard } from "@/components/guard/scan-board";
 import { Skeleton } from "@/components/states";
@@ -26,6 +27,9 @@ async function Content() {
     guardId ? fetchMyPost(supabase, guardId) : Promise.resolve(null),
     fetchGame(supabase),
   ]);
+
+  // Pos judi tidak memberi hadiah lewat pindai: halaman taruhannya sendiri.
+  if (post?.kind === "judi") redirect("/guard/judi");
 
   if (!guardId || !post || !game) {
     return (

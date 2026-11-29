@@ -25,7 +25,8 @@ import { createClient } from "@/lib/supabase/client";
 
 const POLL_MS = 10_000;
 
-const field = "rounded-control border-line bg-field text-ink min-h-11 border px-3 text-base focus:border-brand-text";
+const field =
+  "rounded-control border-line bg-field text-ink min-h-11 border px-3 text-base focus:border-brand-text";
 
 /**
  * Peserta: semua anggota semua tim dalam satu daftar. Cari (nama, kelas, tim), saring menurut peran dan tim (di klien), ubah
@@ -128,7 +129,10 @@ export function ParticipantsBoard({ initial }: { initial: ParticipantsPage }) {
             disabled={page.teams.length === 0}
             onClick={() => {
               setError(null);
-              setTarget({ mode: "add", teamId: filter.teamId !== "all" ? filter.teamId : (page.teams[0]?.id ?? "") });
+              setTarget({
+                mode: "add",
+                teamId: filter.teamId !== "all" ? filter.teamId : (page.teams[0]?.id ?? ""),
+              });
             }}
           />
         </div>
@@ -186,7 +190,9 @@ export function ParticipantsBoard({ initial }: { initial: ParticipantsPage }) {
           </Button>
         </div>
         <p role="status" className="text-ink-muted text-sm">
-          {isFiltered(filter) ? `${shown.length} dari ${page.rows.length} peserta` : `${page.rows.length} peserta`}
+          {isFiltered(filter)
+            ? `${shown.length} dari ${page.rows.length} peserta`
+            : `${page.rows.length} peserta`}
         </p>
 
         {error ? (
@@ -270,8 +276,9 @@ export function ParticipantsBoard({ initial }: { initial: ParticipantsPage }) {
           </DataTable>
         )}
         <p className="text-ink-muted text-sm">
-          Klik lencana peran untuk mengganti Ketua dan Anggota. Ubah mengedit nama, kelas, dan memindahkan peserta ke tim
-          lain. Satu tim boleh punya lebih dari satu ketua. Impor banyak peserta sekaligus lewat Impor anggota di halaman Tim.
+          Klik lencana peran untuk mengganti Ketua dan Anggota. Ubah mengedit nama, kelas, dan memindahkan
+          peserta ke tim lain. Satu tim boleh punya lebih dari satu ketua. Impor banyak peserta sekaligus
+          lewat Impor anggota di halaman Tim.
         </p>
       </Card>
 

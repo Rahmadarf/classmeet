@@ -367,6 +367,10 @@ Acara berlangsung 3 hari dengan trading setiap hari, tetapi **rally (pos game) h
 - PIC memakai **PIN sendiri** (`PIC_PIN`, bawaan 54321), berbeda dari PIN penjaga (`GUARD_PIN`).
 - Pembagian hari (rally hanya hari ke-2; lomba hari 1 dan 3) adalah **aturan lapangan**: sistem tidak menolak hadiah berdasarkan hari. Pengawasannya lewat papan Hadiah admin dan koreksi `admin_adjust_cash`, sama seperti penjaga.
 
+### 6.6 Pos judi (taruhan saldo)
+
+Satu atau lebih pos berjenis **judi**: tim menaruh **bid** dari saldonya, penjaga mencatat jawaban benar, dan di akhir ronde tim mendapat kembali sebagian bid. Persentase kembali naik per jawaban benar, **100% tepat di target benar** (diatur admin), dan di atas target lebih dari 100%. Jawaban benar pertama tidak langsung menggandakan bid; di bawah target tim masih mendapat sebagian bid kembali. Jumlah tim per ronde tidak tetap: penjaga menekan **Mulai** saat semua tim sudah masuk, lalu **Selesai** saat soal habis. Ronde yang menggantung saat game ditutup diselesaikan atau dibatalkan admin. Rumus, alur, dan database: [23-pos-judi.md](23-pos-judi.md).
+
 ## 7. Penilaian dan penentuan juara
 
 1. Peringkat berdasarkan **net worth** pada saat status `finished`. Net worth = saldo + Σ jumlah unit × **harga tayang** saat itu. Beranda tim menampilkan tiga angka: **total**, **saldo saat ini**, dan **nilai seluruh aset menurut harga tayang**. **Konsekuensi:** naik-turun harga langsung memengaruhi peringkat tanpa perlu menjual. **Risiko kolusi:** dua tim yang rela membayar selisih jual 2 % dan terus membeli-menjual masih bisa mendorong harga tayang naik (tekanan stok) sampai +15 % dari harga acuan; batas pegang 30 % stok awal, selisih jual, dan pemulihan tekanan dalam 10 menit membatasinya, dan semua transaksi terlihat di halaman admin Transaksi.

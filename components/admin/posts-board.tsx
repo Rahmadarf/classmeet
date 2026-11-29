@@ -58,7 +58,7 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AdminPost | null>(null);
-  const [filter, setFilter] = useState<"all" | "rally" | "lomba">("all");
+  const [filter, setFilter] = useState<"all" | "rally" | "judi" | "lomba">("all");
 
   useRealtime("admin-posts", [
     { event: "*", table: "posts", onEvent: () => void refresh() },
@@ -101,8 +101,8 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
     }
   };
 
-  // Ringkasan Tersedia/Tidak tersedia hanya untuk pos rally; lomba tidak punya status buka/tutup.
-  const rally = posts.filter((p) => p.kind === "rally");
+  // Ringkasan Tersedia/Tidak tersedia untuk pos rally dan judi (keduanya dijaga guard); lomba tidak punya status buka/tutup.
+  const rally = posts.filter((p) => p.kind !== "lomba");
   const open = rally.filter((p) => p.open).length;
   const shown = filter === "all" ? posts : posts.filter((p) => p.kind === filter);
 
@@ -137,6 +137,7 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
             [
               ["all", "Semua"],
               ["rally", "Pos rally"],
+              ["judi", "Pos judi"],
               ["lomba", "Lomba"],
             ] as const
           ).map(([k, label]) => (
@@ -170,9 +171,9 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
               </td>
               <td className="text-ink text-base font-semibold">
                 {p.title}
-                {p.kind === "lomba" ? (
+                {p.kind === "lomba" || p.kind === "judi" ? (
                   <span className="text-brand-text ml-2 text-xs font-semibold tracking-[0.1em] uppercase">
-                    Lomba
+                    {p.kind === "lomba" ? "Lomba" : "Judi"}
                   </span>
                 ) : null}
               </td>
