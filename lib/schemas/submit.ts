@@ -1,14 +1,33 @@
 import { z } from "zod";
-import { INVALID_LINK_MESSAGE, CONTEST_KEYS, isAiStudioLink, normalizeLink } from "@/lib/submit/view";
+import {
+  CONTEST_KEYS,
+  INVALID_DESCRIPTION_MESSAGE,
+  INVALID_LINK_MESSAGE,
+  INVALID_TITLE_MESSAGE,
+  isAiStudioLink,
+  isValidDescription,
+  isValidTitle,
+  normalizeLink,
+  tidyDescription,
+  tidyTitle,
+} from "@/lib/submit/view";
 
 export const contestSchema = z.enum(CONTEST_KEYS);
 
-/** Masukan `team_submit`. Aturan akhir (lomba buka, role tim, bentuk link) ditegakkan database. */
-export const submitLinkSchema = z.object({
+/** Masukan `team_submit`. Aturan akhir (lomba buka, role tim, bentuk link, panjang judul/deskripsi) ditegakkan database. */
+export const submitSchema = z.object({
   contest: contestSchema,
+  title: z.string().transform(tidyTitle).refine(isValidTitle, { message: INVALID_TITLE_MESSAGE }),
+  description: z
+    .string()
+    .transform(tidyDescription)
+    .refine(isValidDescription, { message: INVALID_DESCRIPTION_MESSAGE }),
   url: z.string().transform(normalizeLink).refine(isAiStudioLink, { message: INVALID_LINK_MESSAGE }),
 });
-export type SubmitLinkInput = z.infer<typeof submitLinkSchema>;
+export type SubmitInput = z.infer<typeof submitSchema>;
+
+/** Masukan `admin_set_submissions_open`: satu tombol untuk semua lomba. */
+export const setSubmissionsOpenSchema = z.object({ open: z.boolean() });
 
 /** Masukan `admin_set_submission_open`. */
 export const setSubmissionOpenSchema = z.object({ contest: contestSchema, open: z.boolean() });

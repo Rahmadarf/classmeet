@@ -27,6 +27,9 @@ export const PUBLIC_PATHS = [
   // CTF: halaman sendiri (bukan bagian /team). Tanpa sesi tim yang menampilkan pemindai QR; sesi dan peran diperiksa
   // di halamannya (lib/ctf/session.ts) dan oleh RPC database.
   "/ctf",
+  // Submit lomba: halaman sendiri (bukan bagian /team). Tanpa sesi tim (atau tanpa izin dari scan QR) yang tampil adalah
+  // pemindai QR; sesi, peran, dan izin diperiksa di halamannya (components/submit/submit-gate.tsx) dan oleh RPC database.
+  "/submit",
   "/api/health",
   // Galeri komponen hanya ada saat pengembangan (app/dev/page.tsx memanggil notFound() di produksi).
   ...(process.env.NODE_ENV !== "production" ? ["/dev"] : []),

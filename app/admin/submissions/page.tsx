@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Kiriman" };
 
 const SUBTITLE =
-  "Link Google AI Studio dari lomba Scratch dan Website. Buka atau tutup pengumpulan per lomba.";
+  "Judul, deskripsi, dan link Google AI Studio dari lomba Scratch dan Website. Satu tombol membuka atau menutup pengumpulan kedua lomba; menekan judul membuka detail lomba itu, tombol mata membuka kiriman terbaru di kedua lomba.";
 
 export default function SubmissionsPage() {
   return (

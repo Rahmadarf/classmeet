@@ -864,28 +864,34 @@ export type Database = {
       submissions: {
         Row: {
           contest: string
+          description: string | null
           first_submitted_at: string
           id: string
           submit_count: number
           team_id: string
+          title: string | null
           updated_at: string
           url: string
         }
         Insert: {
           contest: string
+          description?: string | null
           first_submitted_at?: string
           id?: string
           submit_count?: number
           team_id: string
+          title?: string | null
           updated_at?: string
           url: string
         }
         Update: {
           contest?: string
+          description?: string | null
           first_submitted_at?: string
           id?: string
           submit_count?: number
           team_id?: string
+          title?: string | null
           updated_at?: string
           url?: string
         }
@@ -1217,6 +1223,7 @@ export type Database = {
         Args: { p_contest: string; p_open: boolean }
         Returns: boolean
       }
+      admin_set_submissions_open: { Args: { p_open: boolean }; Returns: boolean }
       admin_set_trade_settings: {
         Args: {
           p_hold_cap_pct: number
@@ -1730,7 +1737,7 @@ export type Database = {
         Returns: Json
       }
       team_submit: {
-        Args: { p_contest: string; p_url: string }
+        Args: { p_contest: string; p_description: string; p_title: string; p_url: string }
         Returns: {
           contest: string
           first_submitted_at: string
@@ -1777,10 +1784,12 @@ export type Database = {
         team_id: string | null
         team_name: string | null
         cash: number | null
+          description: string | null
       }
     }
   }
 }
+          title: string | null
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
 

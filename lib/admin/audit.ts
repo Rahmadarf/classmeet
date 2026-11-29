@@ -231,7 +231,9 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
     }
     case "submission_sent": {
       const n = num(p.submit_count);
-      return `${lookup.actors[row.actorId ?? ""] ?? "Tim"} mengirim link ${contestLabel(p.contest)}${n > 1 ? ` (ke-${n})` : ""}`;
+      const title = str(p.title);
+      const what = title ? `"${title}" untuk ${contestLabel(p.contest)}` : `link ${contestLabel(p.contest)}`;
+      return `${lookup.actors[row.actorId ?? ""] ?? "Tim"} mengirim ${what}${n > 1 ? ` (ke-${n})` : ""}`;
     }
     case "submission_toggled":
       return `Pengumpulan ${contestLabel(p.contest)} ${p.is_open === true ? "dibuka" : "ditutup"}`;

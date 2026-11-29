@@ -597,7 +597,9 @@ export async function fetchSubmissionsPage(supabase: Db): Promise<SubmissionsPag
   const [teams, gates, subs] = await Promise.all([
     supabase.from("teams").select("id,name"),
     supabase.from("submission_contests").select("contest,is_open"),
-    supabase.from("submissions").select("team_id,contest,url,submit_count,first_submitted_at,updated_at"),
+    supabase
+      .from("submissions")
+      .select("team_id,contest,url,title,description,submit_count,first_submitted_at,updated_at"),
   ]);
   if (teams.error || !teams.data || gates.error || !gates.data || subs.error || !subs.data) return null;
   return buildSubmissionsPage(teams.data, gates.data, subs.data);

@@ -1,21 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { setSubmissionOpenSchema, submitLinkSchema } from "./submit";
+import { setSubmissionOpenSchema, submitSchema } from "./submit";
 
-describe("submitLinkSchema", () => {
+describe("submitSchema", () => {
   it("menerima link AI Studio dan memangkas spasi", () => {
-    const r = submitLinkSchema.parse({
+    const r = submitSchema.parse({
       contest: "scratch",
+      title: "  Game   Kucing \n Seru ",
+      description: "  Satu game seru.\r\nDengan dua baris.  ",
       url: "  https://aistudio.google.com/apps/abc \n",
     });
-    expect(r).toEqual({ contest: "scratch", url: "https://aistudio.google.com/apps/abc" });
+    expect(r).toEqual({
+      contest: "scratch",
+      title: "Game Kucing Seru",
+      description: "Satu game seru.\nDengan dua baris.",
+      url: "https://aistudio.google.com/apps/abc",
+    });
   });
   it("menolak host lain, lomba tak dikenal, dan bukan teks", () => {
-    expect(submitLinkSchema.safeParse({ contest: "scratch", url: "https://example.com/x" }).success).toBe(
+    const ok = { title: "Judul", description: "Deskripsi yang cukup panjang." };
+    expect(submitSchema.safeParse({ contest: "scratch", ...ok, url: "https://example.com/x" }).success).toBe(
       false,
     );
-    expect(submitLinkSchema.safeParse({ contest: "lain", url: "https://ai.studio/x" }).success).toBe(false);
-    expect(submitLinkSchema.safeParse({ contest: "website", url: 42 }).success).toBe(false);
-    expect(submitLinkSchema.safeParse(null).success).toBe(false);
+    expect(submitSchema.safeParse({ contest: "lain", ...ok, url: "https://ai.studio/x" }).success).toBe(
+      false,
+    );
+    expect(submitSchema.safeParse({ contest: "website", ...ok, url: 42 }).success).toBe(false);
+    expect(submitSchema.safeParse(null).success).toBe(false);
+  });
+});
+
+describe("submitSchema: judul dan deskripsi", () => {
+  const base = { contest: "website", url: "https://ai.studio/x" };
+  const path = (input: unknown) => {
+    const r = submitSchema.safeParse(input);
+    return r.success ? null : r.error.issues[0]?.path[0];
+  };
+  it("judul 2-100 huruf, deskripsi 10-1000 huruf", () => {
+    const d = "Deskripsi yang cukup panjang.";
+    expect(path({ ...base, title: "a", description: d })).toBe("title");
+    expect(path({ ...base, title: "a".repeat(101), description: d })).toBe("title");
+    expect(path({ ...base, title: "  ab  ", description: d })).toBeNull();
+    expect(path({ ...base, title: "Judul", description: "pendek" })).toBe("description");
+    expect(path({ ...base, title: "Judul", description: "x".repeat(1001) })).toBe("description");
+    expect(path({ ...base, title: "Judul", description: "x".repeat(1000) })).toBeNull();
+  });
+  it("spasi saja dihitung kosong dan judul/deskripsi wajib ada", () => {
+    expect(path({ ...base, title: "   ", description: "Deskripsi yang cukup panjang." })).toBe("title");
+    expect(path({ ...base, title: "Judul" })).toBe("description");
+    expect(path({ ...base, description: "Deskripsi yang cukup panjang." })).toBe("title");
   });
 });
 

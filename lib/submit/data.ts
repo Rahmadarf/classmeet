@@ -17,7 +17,7 @@ export async function fetchSubmitPage(
     supabase.from("submission_contests").select("is_open").eq("contest", contest).maybeSingle(),
     supabase
       .from("submissions")
-      .select("url,submit_count,first_submitted_at,updated_at")
+      .select("title,description,url,submit_count,first_submitted_at,updated_at")
       .eq("team_id", teamId)
       .eq("contest", contest)
       .maybeSingle(),
@@ -27,6 +27,8 @@ export async function fetchSubmitPage(
     isOpen: gate.data.is_open,
     submission: mine.data
       ? {
+          title: mine.data.title,
+          description: mine.data.description,
           url: mine.data.url,
           submitCount: mine.data.submit_count,
           firstSubmittedAt: mine.data.first_submitted_at,

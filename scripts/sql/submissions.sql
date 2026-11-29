@@ -1,16 +1,18 @@
 -- Pengumpulan lomba hari pertama: Scratch (game dari nol) dan Website. Aman dijalankan ulang.
 --   docker exec -i supabase-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -1 < scripts/sql/submissions.sql
 --
--- Tim menempel SATU link Google AI Studio per lomba. Boleh kirim ulang: kiriman terakhir yang dipakai (baris menimpa, hitungan
+-- Tim mengisi Judul, Deskripsi, dan SATU link Google AI Studio per lomba. Boleh kirim ulang: kiriman terakhir yang dipakai (baris menimpa, hitungan
 -- `submit_count` naik, link lama dan baru tercatat di audit_log). Admin membuka/menutup tiap lomba lewat `admin_set_submission_open`
 -- (awalnya tertutup). Aturan hari (hanya hari 1) adalah aturan lapangan dan TIDAK ditegakkan sistem, sama seperti pic-lomba.sql.
 --
 -- Isi skrip:
 --   1. submission_contests: saklar buka/tutup per lomba (terbaca semua pengguna masuk, tulis hanya lewat RPC admin).
 --   2. submissions: satu baris per (tim, lomba); terbaca tim pemiliknya dan admin.
---   3. team_submit(contest, url): role `team`, lomba harus buka, link harus https ke aistudio.google.com atau ai.studio.
---   4. admin_set_submission_open(contest, open).
--- Galat: forbidden, invalid_input, invalid_link, submission_closed.
+--   3. team_submit(contest, url, title, description): role `team`, lomba harus buka, link harus https ke aistudio.google.com atau
+--      ai.studio, judul 2-100 karakter, deskripsi 10-1000 karakter (27 Nov: judul dan deskripsi ditambahkan; fungsi lama tanpa
+--      keduanya dihapus; kolomnya boleh kosong di tabel supaya kiriman lama yang hanya berisi link tetap terbaca).
+--   4. admin_set_submission_open(contest, open) dan, sejak 29 Nov, admin_set_submissions_open(open) untuk semua lomba sekaligus.
+-- Galat: forbidden, invalid_input, invalid_link, invalid_title, invalid_description, submission_closed.
 -- Catatan: pg_safeupdate aktif, jadi tiap UPDATE/DELETE wajib memakai WHERE.
 select set_config('classmeet.system', 'on', false);
 
@@ -40,6 +42,11 @@ create table if not exists public.submissions (
   updated_at         timestamptz not null default now(),
   unique (team_id, contest)
 );
+-- 27 Nov: judul dan deskripsi proyek. Kosong hanya untuk kiriman lama; kiriman baru lewat team_submit selalu mengisinya.
+alter table public.submissions add column if not exists title text
+  check (title is null or char_length(title) between 2 and 100);
+alter table public.submissions add column if not exists description text
+  check (description is null or char_length(description) between 10 and 1000);
 create index if not exists submissions_contest_idx on public.submissions (contest, updated_at desc);
 
 alter table public.submissions enable row level security;
@@ -51,16 +58,20 @@ grant select on public.submissions to authenticated;
 grant all on public.submissions to service_role;
 
 -- ---------- 3. kirim (tim) ----------
-create or replace function public.team_submit(p_contest text, p_url text)
+drop function if exists public.team_submit(text, text);
+create or replace function public.team_submit(p_contest text, p_url text, p_title text, p_description text)
 returns public.submissions
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_uid  uuid := auth.uid();
-  v_url  text := btrim(coalesce(p_url, ''));
-  v_open boolean;
-  v_old  text;
-  v_row  public.submissions;
+  v_uid   uuid := auth.uid();
+  v_url   text := btrim(coalesce(p_url, ''));
+  v_title text := btrim(regexp_replace(coalesce(p_title, ''), '\s+', ' ', 'g'));
+  v_desc  text := btrim(replace(replace(coalesce(p_description, ''), E'\r\n', E'\n'), E'\r', E'\n'));
+  v_open  boolean;
+  v_old   text;
+  v_oldt  text;
+  v_row   public.submissions;
 begin
   if app_role() is distinct from 'team' then raise exception 'forbidden'; end if;
   if p_contest is null or p_contest not in ('scratch', 'website') then raise exception 'invalid_input'; end if;
@@ -72,18 +83,23 @@ begin
   if char_length(v_url) > 500 or v_url !~* '^https://(aistudio\.google\.com|ai\.studio)(/[^[:space:]]*)?$' then
     raise exception 'invalid_link';
   end if;
+  if char_length(v_title) < 2 or char_length(v_title) > 100 then raise exception 'invalid_title'; end if;
+  if char_length(v_desc) < 10 or char_length(v_desc) > 1000 then raise exception 'invalid_description'; end if;
 
-  select url into v_old from submissions where team_id = v_uid and contest = p_contest;
+  select url, title into v_old, v_oldt from submissions where team_id = v_uid and contest = p_contest;
 
-  insert into submissions (team_id, contest, url)
-  values (v_uid, p_contest, v_url)
+  insert into submissions (team_id, contest, url, title, description)
+  values (v_uid, p_contest, v_url, v_title, v_desc)
   on conflict (team_id, contest) do update
-    set url = excluded.url, submit_count = submissions.submit_count + 1, updated_at = now()
+    set url = excluded.url, title = excluded.title, description = excluded.description,
+        submit_count = submissions.submit_count + 1, updated_at = now()
   returning * into v_row;
 
+  -- Deskripsi sengaja tidak dicatat (panjang); judul dan link lama/baru cukup untuk menelusuri perubahan.
   insert into audit_log (actor_id, action, payload)
   values (v_uid, 'submission_sent',
-          jsonb_build_object('contest', p_contest, 'url', v_url, 'previous_url', v_old, 'submit_count', v_row.submit_count));
+          jsonb_build_object('contest', p_contest, 'url', v_url, 'previous_url', v_old,
+                             'title', v_title, 'previous_title', v_oldt, 'submit_count', v_row.submit_count));
   return v_row;
 end $$;
 
@@ -108,5 +124,28 @@ begin
   return p_open;
 end $$;
 
-revoke all on function public.team_submit(text, text), public.admin_set_submission_open(text, boolean) from public, anon;
-grant execute on function public.team_submit(text, text), public.admin_set_submission_open(text, boolean) to authenticated;
+-- 29 Nov: satu tombol buka/tutup untuk SEMUA lomba. Kedua lomba berubah dalam satu transaksi; audit `submission_toggled` tetap
+-- dicatat per lomba yang benar-benar berubah (lomba yang sudah di keadaan itu dilewati). `admin_set_submission_open` per lomba tetap ada.
+create or replace function public.admin_set_submissions_open(p_open boolean)
+returns boolean
+language plpgsql security definer set search_path = public
+as $$
+declare v_contest text;
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  if p_open is null then raise exception 'invalid_input'; end if;
+
+  for v_contest in
+    select contest from submission_contests where is_open is distinct from p_open order by contest for update
+  loop
+    update submission_contests set is_open = p_open, updated_at = now() where contest = v_contest;
+    insert into audit_log (actor_id, action, payload)
+    values (auth.uid(), 'submission_toggled', jsonb_build_object('contest', v_contest, 'is_open', p_open));
+  end loop;
+  return p_open;
+end $$;
+
+revoke all on function public.team_submit(text, text, text, text), public.admin_set_submission_open(text, boolean),
+  public.admin_set_submissions_open(boolean) from public, anon;
+grant execute on function public.team_submit(text, text, text, text), public.admin_set_submission_open(text, boolean),
+  public.admin_set_submissions_open(boolean) to authenticated;

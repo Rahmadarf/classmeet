@@ -45,6 +45,8 @@ const MESSAGES: Record<string, string> = {
   window_closed: "Waktu membeli analisa untuk berita ini sudah habis.",
   analysis_unavailable: "Laporan analisa untuk berita ini belum tersedia.",
   submission_closed: "Pengumpulan lomba ini sedang ditutup panitia.",
+  invalid_title: "Judul 2–100 huruf.",
+  invalid_description: "Deskripsi 10–1000 huruf.",
   invalid_link:
     "Link harus diawali https:// dan berasal dari Google AI Studio (aistudio.google.com atau ai.studio).",
   // CTF (scripts/sql/ctf.sql). `rate_limited` dipakai bersama di atas.

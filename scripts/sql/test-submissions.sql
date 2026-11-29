@@ -4,7 +4,8 @@
 -- Syarat: submissions.sql sudah dimuat; ada minimal satu admin.
 -- Yang dibuktikan: lomba awalnya tertutup dan menolak kiriman; saklar hanya untuk admin; link tidak sah ditolak; kirim ulang
 -- menimpa dan menaikkan hitungan; audit_log mencatat link lama dan baru; tim hanya membaca kirimannya sendiri (RLS);
--- peran selain tim ditolak; hak eksekusi.
+-- peran selain tim ditolak; hak eksekusi. 27 Nov: judul dan deskripsi (batas panjang, perapian spasi, kiriman lama tanpa judul,
+-- audit memuat judul tetapi tanpa deskripsi).
 begin;
 set client_min_messages = notice;
 
@@ -46,7 +47,7 @@ begin
   perform public.admin_set_submission_open('website', false);
 
   perform pg_temp.as_user(c_a);
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/apps/abc')$q$, 'submission_closed');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/apps/abc', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'submission_closed');
 
   -- ---- saklar: hanya admin ----
   perform pg_temp.expect_err($q$select public.admin_set_submission_open('scratch', true)$q$, 'forbidden');
@@ -60,20 +61,20 @@ begin
 
   -- ---- validasi link ----
   perform pg_temp.as_user(c_a);
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'http://aistudio.google.com/apps/abc')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://evil.com/aistudio.google.com')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com.evil.com/x')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://user@aistudio.google.com/x')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/a b')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', '')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', null)$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('lain', 'https://aistudio.google.com/x')$q$, 'invalid_input');
-  perform pg_temp.expect_err($q$select public.team_submit('website', 'https://aistudio.google.com/x')$q$, 'submission_closed');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'http://aistudio.google.com/apps/abc', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://evil.com/aistudio.google.com', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com.evil.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://user@aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/a b', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', '', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', null, 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('lain', 'https://aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_input');
+  perform pg_temp.expect_err($q$select public.team_submit('website', 'https://aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'submission_closed');
 
   -- ---- kirim, kirim ulang ----
-  v_row := public.team_submit('scratch', '  https://aistudio.google.com/apps/abc  ');
+  v_row := public.team_submit('scratch', '  https://aistudio.google.com/apps/abc  ', 'Judul Uji', 'Deskripsi uji yang cukup panjang');
   perform pg_temp.ok(v_row.url = 'https://aistudio.google.com/apps/abc' and v_row.submit_count = 1, 'kirim pertama (spasi dipangkas)');
-  v_row := public.team_submit('scratch', 'https://ai.studio/apps/xyz');
+  v_row := public.team_submit('scratch', 'https://ai.studio/apps/xyz', 'Judul Uji', 'Deskripsi uji yang cukup panjang');
   perform pg_temp.ok(v_row.url = 'https://ai.studio/apps/xyz' and v_row.submit_count = 2, 'kirim ulang menimpa dan menaikkan hitungan');
   select count(*) into v_n from submissions where team_id = c_a and contest = 'scratch';
   perform pg_temp.ok(v_n = 1, 'tetap satu baris per tim per lomba');
@@ -83,11 +84,11 @@ begin
 
   -- ---- peran lain ditolak ----
   perform pg_temp.as_user(v_admin);
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x')$q$, 'forbidden');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'forbidden');
 
   -- ---- RLS: tim hanya membaca miliknya; admin membaca semua ----
   perform pg_temp.as_user(c_b);
-  v_row := public.team_submit('scratch', 'https://aistudio.google.com/apps/b');
+  v_row := public.team_submit('scratch', 'https://aistudio.google.com/apps/b', 'Judul Uji', 'Deskripsi uji yang cukup panjang');
   perform pg_temp.as_user(c_a);
   set local role authenticated;
   select count(*) into v_n from public.submissions;
@@ -104,13 +105,63 @@ begin
                                     c_a, 'website', 'https://aistudio.google.com/x'), 'permission denied for table submissions');
   reset role;
 
+  -- ---- judul dan deskripsi (27 Nov) ----
+  perform pg_temp.as_user(c_a);
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', null, 'Deskripsi uji yang cukup panjang')$q$, 'invalid_title');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', ' a ', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_title');
+  perform pg_temp.expect_err(format('select public.team_submit(%L, %L, %L, %L)', 'scratch', 'https://aistudio.google.com/x', repeat('a', 101), 'Deskripsi uji yang cukup panjang'), 'invalid_title');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', 'Judul', null)$q$, 'invalid_description');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', 'Judul', 'pendek')$q$, 'invalid_description');
+  perform pg_temp.expect_err(format('select public.team_submit(%L, %L, %L, %L)', 'scratch', 'https://aistudio.google.com/x', 'Judul', repeat('a', 1001)), 'invalid_description');
+  perform pg_temp.ok((select title from submissions where team_id = c_a and contest = 'scratch') = 'Judul Uji', 'kiriman yang ditolak tidak mengubah baris');
+  v_row := public.team_submit('scratch', 'https://aistudio.google.com/apps/abc', E'  Game   Petualang \n Seru ', E'  Baris satu game ini.\r\nBaris dua tetap dipertahankan.  ');
+  perform pg_temp.ok(v_row.title = 'Game Petualang Seru', 'judul dirapikan (spasi ganda dan baris baru jadi satu spasi)');
+  perform pg_temp.ok(v_row.description = E'Baris satu game ini.\nBaris dua tetap dipertahankan.', 'deskripsi dipangkas, baris baru dipertahankan (CRLF jadi LF)');
+  perform pg_temp.ok(v_row.submit_count = 3, 'kirim ulang dengan judul baru menaikkan hitungan');
+  perform pg_temp.ok(exists (select 1 from audit_log where actor_id = c_a and action = 'submission_sent'
+                             and payload->>'title' = 'Game Petualang Seru' and payload->>'previous_title' = 'Judul Uji'
+                             and not (payload ? 'description')), 'audit memuat judul lama dan baru, tanpa deskripsi');
+  -- kiriman lama (sebelum kolom judul ada) tetap terbaca dengan judul dan deskripsi kosong
+  update submissions set title = null, description = null where team_id = c_a and contest = 'scratch';
+  perform pg_temp.ok((select title is null and description is null from submissions where team_id = c_a and contest = 'scratch'), 'baris lama boleh tanpa judul dan deskripsi');
+  perform pg_temp.expect_err($q$update submissions set title = 'x' where true$q$, 'new row for relation "submissions" violates check constraint "submissions_title_check"');
+  v_row := public.team_submit('scratch', 'https://aistudio.google.com/apps/abc', 'Judul Lengkap', 'Deskripsi lengkap yang baru diisi.');
+  perform pg_temp.ok(v_row.title = 'Judul Lengkap', 'kirim ulang melengkapi baris lama');
+
+  -- ---- satu tombol untuk semua lomba (29 Nov) ----
+  perform pg_temp.as_user(c_a);
+  perform pg_temp.expect_err($q$select public.admin_set_submissions_open(true)$q$, 'forbidden');
+  perform pg_temp.as_user(v_admin);
+  perform pg_temp.expect_err($q$select public.admin_set_submissions_open(null)$q$, 'invalid_input');
+  perform public.admin_set_submission_open('scratch', false);
+  perform public.admin_set_submission_open('website', true);                   -- keadaan campuran
+  select count(*) into v_n from audit_log where action = 'submission_toggled' and actor_id = v_admin;
+  perform public.admin_set_submissions_open(true);
+  perform pg_temp.ok((select bool_and(is_open) from submission_contests), 'satu tombol membuka kedua lomba');
+  perform pg_temp.ok((select count(*) from audit_log where action = 'submission_toggled' and actor_id = v_admin) = v_n + 1,
+                     'audit hanya untuk lomba yang berubah (satu dari dua)');
+  perform public.admin_set_submissions_open(true);
+  perform pg_temp.ok((select count(*) from audit_log where action = 'submission_toggled' and actor_id = v_admin) = v_n + 1,
+                     'menekan lagi tanpa perubahan: tanpa audit baru');
+  perform public.admin_set_submissions_open(false);
+  perform pg_temp.ok(not (select bool_or(is_open) from submission_contests), 'satu tombol menutup kedua lomba');
+  perform pg_temp.ok((select count(*) from audit_log where action = 'submission_toggled' and actor_id = v_admin) = v_n + 3,
+                     'penutupan tercatat untuk kedua lomba');
+  perform pg_temp.as_user(c_b);
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'submission_closed');
+  perform pg_temp.as_user(v_admin);
+  perform public.admin_set_submissions_open(true);                              -- kembalikan agar bagian berikutnya berjalan
+
   -- ---- hak eksekusi ----
-  perform pg_temp.ok(has_function_privilege('authenticated', 'public.team_submit(text, text)', 'execute')
-                     and not has_function_privilege('anon', 'public.team_submit(text, text)', 'execute'),
+  perform pg_temp.ok(has_function_privilege('authenticated', 'public.team_submit(text, text, text, text)', 'execute')
+                     and not has_function_privilege('anon', 'public.team_submit(text, text, text, text)', 'execute'),
                      'team_submit: authenticated ya, anon tidak');
   perform pg_temp.ok(has_function_privilege('authenticated', 'public.admin_set_submission_open(text, boolean)', 'execute')
                      and not has_function_privilege('anon', 'public.admin_set_submission_open(text, boolean)', 'execute'),
                      'admin_set_submission_open: authenticated ya, anon tidak');
+  perform pg_temp.ok(has_function_privilege('authenticated', 'public.admin_set_submissions_open(boolean)', 'execute')
+                     and not has_function_privilege('anon', 'public.admin_set_submissions_open(boolean)', 'execute'),
+                     'admin_set_submissions_open: authenticated ya, anon tidak');
 end $t$;
 
 rollback;

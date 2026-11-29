@@ -10,6 +10,17 @@ describe("rute CTF", () => {
     expect(ownerRole("/ctf/leaderboard")).toBeNull();
     expect(signedOutDestination("/ctf")).toBe("/login");
   });
+
+  it("/submit publik dan bukan milik peran mana pun (pemindai QR, seperti /ctf)", () => {
+    expect(isPublicPath("/submit")).toBe(true);
+    expect(isPublicPath("/submit/website")).toBe(true);
+    expect(isPublicPath("/submit/scratch")).toBe(true);
+    expect(isPublicPath("/submitx")).toBe(false);
+    expect(ownerRole("/submit/website")).toBeNull();
+    expect(signedOutDestination("/submit/website")).toBe("/login");
+    // alamat lama di bawah /team tetap milik tim (dialihkan oleh next.config sebelum proxy)
+    expect(ownerRole("/team/submit/website")).toBe("team");
+  });
   it("beranda tim tetap /team", () => {
     expect(ROLE_HOME.team).toBe("/team");
   });
