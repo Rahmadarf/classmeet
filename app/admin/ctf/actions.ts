@@ -15,6 +15,7 @@ import {
   runTerminalSchema,
   saveChallengeSchema,
   scoringSchema,
+  startPhaseSchema,
   testFlagSchema,
 } from "@/lib/schemas/ctf";
 import type { ActionResult } from "@/lib/schemas/common";
@@ -25,9 +26,17 @@ import { createClient } from "@/lib/supabase/server";
  * Aksi admin untuk modul CTF. Peran admin dicek di proxy dan di tiap fungsi database (`app_role()`), bukan di sini; semua aksi
  * memakai sesi pengguna (bukan service role). Aturan jam, fase, alasan wajib, dan audit_log ditegakkan database.
  */
-const INVALID = { ok: false, message: "Input tidak valid.", code: "invalid_input", retryable: false } as const;
+const INVALID = {
+  ok: false,
+  message: "Input tidak valid.",
+  code: "invalid_input",
+  retryable: false,
+} as const;
 
-function failed(label: string, error: { message?: string } | null): { ok: false; message: string; code: string | null; retryable: boolean } {
+function failed(
+  label: string,
+  error: { message?: string } | null,
+): { ok: false; message: string; code: string | null; retryable: boolean } {
   const mapped = mapRpcError(error ?? { message: "empty" });
   if (!mapped.code && !mapped.retryable) console.error(`[${label}] galat tak terduga:`, error?.message);
   return { ok: false, ...mapped };
@@ -39,6 +48,18 @@ export async function setCtfState(input: unknown): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_ctf_set_state", { p_action: parsed.data.action });
   return error ? failed("admin_ctf_set_state", error) : { ok: true, data: undefined };
+}
+
+/**
+ * Mulai sebuah fase sekarang tanpa menunggu waktunya (jam dimajukan ke awal fase itu). Hanya fase di depan fase yang sedang
+ * berjalan; database menolak fase sekarang/yang sudah lewat, sebelum mulai, dan sesudah selesai.
+ */
+export async function startPhaseNow(input: unknown): Promise<ActionResult> {
+  const parsed = startPhaseSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_ctf_start_phase", { p_phase: parsed.data.phaseId });
+  return error ? failed("admin_ctf_start_phase", error) : { ok: true, data: undefined };
 }
 
 export async function savePhases(input: unknown): Promise<ActionResult> {
@@ -61,7 +82,11 @@ export async function saveScoring(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return INVALID;
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_ctf_save_scoring", {
-    p: { decay_pct: parsed.data.decayPct, floor_pct: parsed.data.floorPct, first_blood_pct: parsed.data.firstBloodPct } as Json,
+    p: {
+      decay_pct: parsed.data.decayPct,
+      floor_pct: parsed.data.floorPct,
+      first_blood_pct: parsed.data.firstBloodPct,
+    } as Json,
   });
   return error ? failed("admin_ctf_save_scoring", error) : { ok: true, data: undefined };
 }
@@ -110,7 +135,12 @@ export async function saveChallenge(input: unknown): Promise<ActionResult<string
   const parsed = saveChallengeSchema.safeParse(input);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
-    return { ok: false, message: first?.message ? `Input tidak valid: ${first.message}` : "Input tidak valid.", code: "invalid_input", retryable: false };
+    return {
+      ok: false,
+      message: first?.message ? `Input tidak valid: ${first.message}` : "Input tidak valid.",
+      code: "invalid_input",
+      retryable: false,
+    };
   }
   const payload = challengePayload(parsed.data);
   const supabase = await createClient();
@@ -134,18 +164,23 @@ export async function setChallengeStatus(input: unknown): Promise<ActionResult> 
  * Hapus permanen satu challenge (`admin_ctf_delete_challenge`). Database menolak (`challenge_in_use`) bila tim sudah mengerjakannya;
  * soal seperti itu harus diarsipkan. Mengembalikan judul dan daftar soal yang kehilangan prasyarat.
  */
-export async function deleteChallenge(input: unknown): Promise<ActionResult<{ title: string; dependents: string[] }>> {
+export async function deleteChallenge(
+  input: unknown,
+): Promise<ActionResult<{ title: string; dependents: string[] }>> {
   const parsed = challengeIdSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_ctf_delete_challenge", { p_id: parsed.data.id });
-  if (error || !data || typeof data !== "object" || Array.isArray(data)) return failed("admin_ctf_delete_challenge", error);
+  if (error || !data || typeof data !== "object" || Array.isArray(data))
+    return failed("admin_ctf_delete_challenge", error);
   const r = data as Record<string, unknown>;
   return {
     ok: true,
     data: {
       title: typeof r.title === "string" ? r.title : "",
-      dependents: Array.isArray(r.dependents) ? r.dependents.filter((x): x is string => typeof x === "string") : [],
+      dependents: Array.isArray(r.dependents)
+        ? r.dependents.filter((x): x is string => typeof x === "string")
+        : [],
     },
   };
 }
@@ -163,7 +198,10 @@ export async function testFlag(input: unknown): Promise<ActionResult<boolean>> {
   const parsed = testFlagSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_ctf_test_flag", { p_id: parsed.data.id, p_answer: parsed.data.answer });
+  const { data, error } = await supabase.rpc("admin_ctf_test_flag", {
+    p_id: parsed.data.id,
+    p_answer: parsed.data.answer,
+  });
   return error || typeof data !== "boolean" ? failed("admin_ctf_test_flag", error) : { ok: true, data };
 }
 
@@ -182,21 +220,32 @@ export async function importChallenges(input: unknown): Promise<ActionResult<Imp
     p_rows: parsed.data.rows.map(importPayload) as Json,
     p_publish: parsed.data.publish,
   });
-  if (error || !data || typeof data !== "object" || Array.isArray(data)) return failed("admin_ctf_import_challenges", error);
+  if (error || !data || typeof data !== "object" || Array.isArray(data))
+    return failed("admin_ctf_import_challenges", error);
   const r = data as Record<string, unknown>;
-  return { ok: true, data: { created: Number(r.created) || 0, skipped: Number(r.skipped) || 0, published: Number(r.published) || 0 } };
+  return {
+    ok: true,
+    data: {
+      created: Number(r.created) || 0,
+      skipped: Number(r.skipped) || 0,
+      published: Number(r.published) || 0,
+    },
+  };
 }
 
 /**
  * Kotak coba terminal di builder admin (`admin_ctf_terminal_exec`): penerjemah yang sama dengan tim, tanpa gerbang jam/status
  * dan tanpa catatan. Hanya untuk challenge yang sudah tersimpan.
  */
-export async function runAdminTerminal(input: unknown): Promise<ActionResult<{ output: string; cwd: string; truncated: boolean }>> {
+export async function runAdminTerminal(
+  input: unknown,
+): Promise<ActionResult<{ output: string; cwd: string; truncated: boolean }>> {
   const parsed = runTerminalSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   const cmd = parseCommandLine(parsed.data.line);
   if (!cmd.ok) return { ok: true, data: { output: cmd.error, cwd: parsed.data.cwd, truncated: false } };
-  if (cmd.pipeline.length === 0) return { ok: true, data: { output: "", cwd: parsed.data.cwd, truncated: false } };
+  if (cmd.pipeline.length === 0)
+    return { ok: true, data: { output: "", cwd: parsed.data.cwd, truncated: false } };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_ctf_terminal_exec", {
     p_challenge: parsed.data.challengeId,
@@ -204,10 +253,15 @@ export async function runAdminTerminal(input: unknown): Promise<ActionResult<{ o
     p_pipeline: cmd.pipeline as unknown as Json,
     p_raw: cmd.raw,
   });
-  if (error || !data || typeof data !== "object" || Array.isArray(data)) return failed("admin_ctf_terminal_exec", error);
+  if (error || !data || typeof data !== "object" || Array.isArray(data))
+    return failed("admin_ctf_terminal_exec", error);
   const r = data as Record<string, unknown>;
   return {
     ok: true,
-    data: { output: typeof r.output === "string" ? r.output : "", cwd: typeof r.cwd === "string" ? r.cwd : parsed.data.cwd, truncated: r.truncated === true },
+    data: {
+      output: typeof r.output === "string" ? r.output : "",
+      cwd: typeof r.cwd === "string" ? r.cwd : parsed.data.cwd,
+      truncated: r.truncated === true,
+    },
   };
 }

@@ -4,17 +4,17 @@ import {
   INVALID_DESCRIPTION_MESSAGE,
   INVALID_LINK_MESSAGE,
   INVALID_TITLE_MESSAGE,
-  isAiStudioLink,
   isValidDescription,
+  isValidLinks,
   isValidTitle,
-  normalizeLink,
+  normalizeLinks,
   tidyDescription,
   tidyTitle,
 } from "@/lib/submit/view";
 
 export const contestSchema = z.enum(CONTEST_KEYS);
 
-/** Masukan `team_submit`. Aturan akhir (lomba buka, role tim, bentuk link, panjang judul/deskripsi) ditegakkan database. */
+/** Masukan `team_submit`. Aturan akhir (lomba buka, role tim, link tidak kosong dan maks 2000 karakter, panjang judul/deskripsi) ditegakkan database. */
 export const submitSchema = z.object({
   contest: contestSchema,
   title: z.string().transform(tidyTitle).refine(isValidTitle, { message: INVALID_TITLE_MESSAGE }),
@@ -22,7 +22,7 @@ export const submitSchema = z.object({
     .string()
     .transform(tidyDescription)
     .refine(isValidDescription, { message: INVALID_DESCRIPTION_MESSAGE }),
-  url: z.string().transform(normalizeLink).refine(isAiStudioLink, { message: INVALID_LINK_MESSAGE }),
+  url: z.string().transform(normalizeLinks).refine(isValidLinks, { message: INVALID_LINK_MESSAGE }),
 });
 export type SubmitInput = z.infer<typeof submitSchema>;
 

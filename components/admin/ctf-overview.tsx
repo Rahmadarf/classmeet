@@ -11,6 +11,7 @@ import {
   saveScoring,
   setCtfState,
   setScoreboardFreeze,
+  startPhaseNow,
 } from "@/app/admin/ctf/actions";
 import { CtfTimer } from "@/components/ctf/ctf-timer";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,41 @@ const ACTION_COPY: Record<
 type PhaseDraft = { id?: number; name: string; durationMin: string; hintsFree: boolean };
 
 /**
+ * Sel aksi satu fase saat kompetisi berjalan: fase di depan punya tombol "Mulai sekarang" (jam maju ke awal fase itu);
+ * fase yang sedang berjalan diberi penanda; yang sudah lewat tidak bisa dikembalikan.
+ */
+function PhaseNow({
+  phaseId,
+  clock,
+  onStart,
+}: {
+  phaseId: number | undefined;
+  clock: AdminCtfOverview["clock"];
+  onStart: (v: { id: number; name: string; skipMin: number }) => void;
+}) {
+  const info = phaseId === undefined ? null : clock.phases.find((x) => x.id === phaseId);
+  if (!info) return <span aria-hidden />;
+  if (clock.phase?.id === info.id) return <Chip tone="ok">Berjalan</Chip>;
+  if (info.startsSec <= clock.elapsedSec)
+    return <span className="text-ink-muted text-sm font-medium">Lewat</span>;
+  return (
+    <Button
+      variant="soft"
+      onClick={() =>
+        onStart({
+          id: info.id,
+          name: info.name,
+          skipMin: Math.max(1, Math.round((info.startsSec - clock.elapsedSec) / 60)),
+        })
+      }
+    >
+      <Play className="size-5" aria-hidden />
+      Mulai sekarang
+    </Button>
+  );
+}
+
+/**
  * Ringkasan CTF admin: kontrol kompetisi (mulai/jeda/lanjut/akhiri dengan konfirmasi), pengaturan fase (hanya sebelum mulai),
  * pengumuman, dan skor tim dengan koreksi manual (alasan wajib, tercatat di audit). Reset latihan hanya bila tidak berjalan.
  */
@@ -82,6 +118,7 @@ export function CtfOverview({ initial }: { initial: AdminCtfOverview }) {
   const [confirm, setConfirm] = useState<Action | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [freezeOpen, setFreezeOpen] = useState(false);
+  const [startNow, setStartNow] = useState<{ id: number; name: string; skipMin: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
@@ -133,6 +170,8 @@ export function CtfOverview({ initial }: { initial: AdminCtfOverview }) {
       (p) => p.name.trim() !== "" && Number.isInteger(Number(p.durationMin)) && Number(p.durationMin) >= 1,
     );
   const editable = raw === "setup";
+  // Majukan jam ke awal sebuah fase: hanya saat kompetisi berjalan atau dijeda (dan waktunya belum habis).
+  const running = (raw === "open" || raw === "paused") && clock.state !== "finished";
 
   async function submitPhases() {
     setPhaseBusy(true);
@@ -257,7 +296,14 @@ export function CtfOverview({ initial }: { initial: AdminCtfOverview }) {
         />
         <ul className="flex flex-col gap-3">
           {phases.map((p, i) => (
-            <li key={p.id ?? `new-${i}`} className="grid grid-cols-[1fr_110px_auto_auto] items-center gap-3">
+            <li
+              key={p.id ?? `new-${i}`}
+              className={
+                running
+                  ? "grid grid-cols-[1fr_110px_auto_auto_auto] items-center gap-3"
+                  : "grid grid-cols-[1fr_110px_auto_auto] items-center gap-3"
+              }
+            >
               <input
                 aria-label={`Nama fase ${i + 1}`}
                 className={field}
@@ -293,6 +339,7 @@ export function CtfOverview({ initial }: { initial: AdminCtfOverview }) {
                 />
                 Hint gratis
               </label>
+              {running ? <PhaseNow phaseId={p.id} clock={clock} onStart={setStartNow} /> : null}
               <Button
                 variant="ghost"
                 size="iconSm"
@@ -527,6 +574,25 @@ export function CtfOverview({ initial }: { initial: AdminCtfOverview }) {
             )
           )
             setConfirm(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={startNow !== null}
+        onOpenChange={(o) => !o && setStartNow(null)}
+        title={startNow ? `Mulai ${startNow.name} sekarang?` : ""}
+        description={
+          startNow
+            ? `Jam dimajukan ke awal fase ini, melewati sekitar ${startNow.skipMin} menit. Challenge fase ini langsung terbuka untuk semua tim, dan sisa waktu kompetisi berkurang sebesar itu. Jam tidak bisa dimundurkan lagi.`
+            : ""
+        }
+        confirmLabel="Mulai sekarang"
+        loading={busy}
+        error={dialogError}
+        onConfirm={async () => {
+          if (!startNow) return;
+          if (await run(() => startPhaseNow({ phaseId: startNow.id }), `${startNow.name} dimulai.`))
+            setStartNow(null);
         }}
       />
 

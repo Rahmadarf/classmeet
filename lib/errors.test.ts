@@ -28,7 +28,7 @@ describe("mapRpcError: hapus tim dan pos", () => {
 describe("mapRpcError: pengumpulan lomba", () => {
   it.each([
     ["submission_closed", "ditutup"],
-    ["invalid_link", "AI Studio"],
+    ["invalid_link", "minimal satu link"],
   ])("%s dipetakan ke pesan Indonesia", (code, fragment) => {
     const m = mapRpcError({ message: code });
     expect(m.code).toBe(code);

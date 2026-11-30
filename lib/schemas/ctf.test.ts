@@ -3,6 +3,7 @@ import {
   adjustScoreSchema,
   announcementSchema,
   ctfActionSchema,
+  startPhaseSchema,
   phasesSchema,
   saveChallengeSchema,
   submitFlagSchema,
@@ -26,6 +27,16 @@ describe("unlockHintSchema dan ctfActionSchema", () => {
     expect(unlockHintSchema.safeParse({ challengeId: id, level: 3 }).success).toBe(true);
     expect(ctfActionSchema.safeParse({ action: "pause" }).success).toBe(true);
     expect(ctfActionSchema.safeParse({ action: "reset" }).success).toBe(false);
+  });
+});
+
+describe("startPhaseSchema", () => {
+  it("id fase bilangan bulat positif", () => {
+    expect(startPhaseSchema.safeParse({ phaseId: 2 }).success).toBe(true);
+    expect(startPhaseSchema.safeParse({ phaseId: 0 }).success).toBe(false);
+    expect(startPhaseSchema.safeParse({ phaseId: 1.5 }).success).toBe(false);
+    expect(startPhaseSchema.safeParse({ phaseId: "2" }).success).toBe(false);
+    expect(startPhaseSchema.safeParse({}).success).toBe(false);
   });
 });
 
@@ -72,7 +83,9 @@ describe("saveChallengeSchema", () => {
   });
   it("pilihan ganda butuh 2..8 opsi", () => {
     expect(saveChallengeSchema.safeParse({ ...base, kind: "choice", options: ["a"] }).success).toBe(false);
-    expect(saveChallengeSchema.safeParse({ ...base, kind: "choice", options: ["a", "b"] }).success).toBe(true);
+    expect(saveChallengeSchema.safeParse({ ...base, kind: "choice", options: ["a", "b"] }).success).toBe(
+      true,
+    );
   });
   it("level hint tidak boleh kembar", () => {
     const hints = [
@@ -84,7 +97,9 @@ describe("saveChallengeSchema", () => {
   it("lampiran hanya /ctf/... atau https", () => {
     const ok = { url: "/ctf/a.png", label: "gambar" };
     expect(saveChallengeSchema.safeParse({ ...base, attachments: [ok] }).success).toBe(true);
-    expect(saveChallengeSchema.safeParse({ ...base, attachments: [{ ...ok, url: "javascript:x" }] }).success).toBe(false);
+    expect(
+      saveChallengeSchema.safeParse({ ...base, attachments: [{ ...ok, url: "javascript:x" }] }).success,
+    ).toBe(false);
   });
   it("menolak kategori/poin di luar batas", () => {
     expect(saveChallengeSchema.safeParse({ ...base, category: "lain" }).success).toBe(false);

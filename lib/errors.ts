@@ -47,14 +47,14 @@ const MESSAGES: Record<string, string> = {
   submission_closed: "Pengumpulan lomba ini sedang ditutup panitia.",
   invalid_title: "Judul 2–100 huruf.",
   invalid_description: "Deskripsi 10–1000 huruf.",
-  invalid_link:
-    "Link harus diawali https:// dan berasal dari Google AI Studio (aistudio.google.com atau ai.studio).",
+  invalid_link: "Isi minimal satu link (maksimal 2000 karakter).",
   // CTF (scripts/sql/ctf.sql). `rate_limited` dipakai bersama di atas.
   ctf_not_started: "Kompetisi CTF belum dimulai.",
   ctf_paused: "Kompetisi sedang dijeda. Tunggu panitia melanjutkan.",
   ctf_finished: "Kompetisi CTF sudah selesai.",
   ctf_running: "Tidak bisa dilakukan saat kompetisi sedang berlangsung.",
   ctf_locked: "Pengaturan ini hanya bisa diubah sebelum kompetisi dimulai.",
+  phase_not_ahead: "Fase ini sedang berjalan atau sudah lewat. Jam tidak bisa dimundurkan.",
   challenge_not_found: "Challenge tidak ditemukan.",
   challenge_locked: "Challenge ini belum dibuka.",
   hint_not_found: "Hint tidak ditemukan.",

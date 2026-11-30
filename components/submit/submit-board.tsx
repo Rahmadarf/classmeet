@@ -1,9 +1,10 @@
 "use client";
 
-import { CheckCircle2, ExternalLink, Lock } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 import { useId, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { submitLink } from "@/app/submit/actions";
+import { LinkList } from "@/components/submit/link-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { StatusPill } from "@/components/ui/chip";
@@ -20,10 +21,10 @@ import {
   INVALID_TITLE_MESSAGE,
   MAX_LINK_LENGTH,
   TITLE_MAX,
-  isAiStudioLink,
+  isValidLinks,
   isValidDescription,
   isValidTitle,
-  normalizeLink,
+  normalizeLinks,
   tidyDescription,
   tidyTitle,
   type ContestKey,
@@ -38,7 +39,7 @@ const field =
 const area = `${field} min-h-36 resize-y py-3 leading-snug`;
 
 /**
- * Form kirim karya untuk satu lomba: Judul, Deskripsi, dan link Google AI Studio. Boleh kirim ulang: kiriman terakhir yang
+ * Form kirim karya untuk satu lomba: Judul, Deskripsi, dan Link (satu atau lebih, satu per baris, tanpa validasi bentuk). Boleh kirim ulang: kiriman terakhir yang
  * dipakai (kolom terisi nilai terakhir). Status buka/tutup (saklar admin) diambil ulang tiap 10 dtk, jadi tombol ikut mati
  * bila lomba ditutup saat tim sedang mengisi. Kiriman lama tanpa judul/deskripsi (sebelum kolomnya ada) diminta dilengkapi.
  */
@@ -71,7 +72,7 @@ export function SubmitBoard({
   const closed = !data.isOpen;
   const cleanTitle = tidyTitle(title);
   const cleanDescription = tidyDescription(description);
-  const clean = normalizeLink(link);
+  const clean = normalizeLinks(link);
   const last = data.submission;
   const unchanged =
     last !== null &&
@@ -91,7 +92,7 @@ export function SubmitBoard({
       setError(INVALID_DESCRIPTION_MESSAGE);
       return;
     }
-    if (!isAiStudioLink(clean)) {
+    if (!isValidLinks(link)) {
       setError(INVALID_LINK_MESSAGE);
       return;
     }
@@ -184,25 +185,29 @@ export function SubmitBoard({
             disabled={closed || pending}
           />
           <label htmlFor={`${uid}-link`} className="text-ink-muted text-lg font-medium">
-            Link Google AI Studio
+            Link karya
           </label>
-          <input
+          <textarea
             id={`${uid}-link`}
-            type="url"
-            inputMode="url"
             autoComplete="off"
-            maxLength={MAX_LINK_LENGTH + 50}
+            spellCheck={false}
+            maxLength={MAX_LINK_LENGTH + 200}
             value={link}
             onChange={(e) => {
               setLink(e.target.value);
               if (error) setError(null);
             }}
-            placeholder="https://aistudio.google.com/apps/…"
-            className={field}
+            placeholder={
+              "Tempel link karyamu. Boleh lebih dari satu, satu link per baris:\nhttps://…\nhttps://…"
+            }
+            className={`${field} min-h-28 resize-y py-3 font-mono text-base leading-snug`}
             disabled={closed || pending}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${uid}-err` : undefined}
           />
+          <p className="text-ink-muted -mt-2 text-sm">
+            Satu link per baris. Tidak harus dari Google AI Studio.
+          </p>
           {closed ? (
             <p className="text-ink-muted flex items-center gap-2 text-base font-medium">
               <Lock className="size-5 shrink-0" aria-hidden />
@@ -250,15 +255,7 @@ export function SubmitBoard({
               {data.submission.description}
             </p>
           ) : null}
-          <a
-            href={data.submission.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-brand-text inline-flex max-w-full items-center gap-2 text-lg font-medium break-all underline underline-offset-4"
-          >
-            <span>{data.submission.url}</span>
-            <ExternalLink className="size-4 shrink-0" aria-hidden />
-          </a>
+          <LinkList value={data.submission.url} className="text-lg" />
           <p className="text-ink-muted tnum mt-3 text-base">
             Terakhir dikirim {formatDateWib(data.submission.updatedAt)},{" "}
             {formatTimeSecondsWib(data.submission.updatedAt)} WIB

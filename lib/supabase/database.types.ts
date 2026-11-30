@@ -1736,6 +1736,10 @@ export type Database = {
         Args: { p_id: string; p_reason?: string; p_status: string }
         Returns: string
       }
+      admin_ctf_start_phase: {
+        Args: { p_phase: number }
+        Returns: Json
+      }
       admin_ctf_submissions: {
         Args: { p_limit?: number }
         Returns: Json

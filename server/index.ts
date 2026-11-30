@@ -30,7 +30,9 @@ function argValue(names: string[]): string | undefined {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 const port = Number.parseInt(argValue(["-p", "--port"]) ?? process.env.PORT ?? "3000", 10);
-const hostname = argValue(["-H", "--hostname"]) ?? process.env.HOSTNAME ?? (dev ? "localhost" : "0.0.0.0");
+// Dev: dengarkan semua antarmuka (seperti `next dev`) supaya perangkat lain di LAN bisa membuka http://<IP laptop>:3000; HOSTNAME dari shell
+// (nama mesin) sengaja diabaikan. Produksi: HOSTNAME dari lingkungan (kontainer mengisinya 0.0.0.0).
+const hostname = argValue(["-H", "--hostname"]) ?? (dev ? "0.0.0.0" : (process.env.HOSTNAME ?? "0.0.0.0"));
 const log = (msg: string) => console.log(`[realtime] ${msg}`);
 
 const supabaseUrl =
@@ -102,7 +104,8 @@ wss.on("connection", (ws) => {
 
 // `httpServer`: Next memasang penangan upgrade-nya (HMR di dev) pada server yang sama; hanya `/ws` yang ditangani di bawah.
 const server = createServer((req, res) => void handle(req, res));
-const app = next({ dev, hostname, port, httpServer: server });
+// Next memakai `hostname` untuk memeriksa asal permintaan dev (allowedDevOrigins): di dev beri `localhost`, bukan alamat dengar.
+const app = next({ dev, hostname: dev ? "localhost" : hostname, port, httpServer: server });
 const handle = app.getRequestHandler();
 
 server.on("upgrade", (req, socket, head) => {

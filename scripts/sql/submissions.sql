@@ -8,8 +8,8 @@
 -- Isi skrip:
 --   1. submission_contests: saklar buka/tutup per lomba (terbaca semua pengguna masuk, tulis hanya lewat RPC admin).
 --   2. submissions: satu baris per (tim, lomba); terbaca tim pemiliknya dan admin.
---   3. team_submit(contest, url, title, description): role `team`, lomba harus buka, link harus https ke aistudio.google.com atau
---      ai.studio, judul 2-100 karakter, deskripsi 10-1000 karakter (27 Nov: judul dan deskripsi ditambahkan; fungsi lama tanpa
+--   3. team_submit(contest, url, title, description): role `team`, lomba harus buka, link satu atau lebih (satu per baris; sejak 30 Nov TANPA validasi bentuk,
+--      hanya tidak kosong dan maks 2000 karakter), judul 2-100 karakter, deskripsi 10-1000 karakter (27 Nov: judul dan deskripsi ditambahkan; fungsi lama tanpa
 --      keduanya dihapus; kolomnya boleh kosong di tabel supaya kiriman lama yang hanya berisi link tetap terbaca).
 --   4. admin_set_submission_open(contest, open) dan, sejak 29 Nov, admin_set_submissions_open(open) untuk semua lomba sekaligus.
 -- Galat: forbidden, invalid_input, invalid_link, invalid_title, invalid_description, submission_closed.
@@ -36,7 +36,7 @@ create table if not exists public.submissions (
   id                 uuid primary key default gen_random_uuid(),
   team_id            uuid not null references public.teams (id) on delete cascade,
   contest            text not null references public.submission_contests (contest),
-  url                text not null check (char_length(url) between 1 and 500),
+  url                text not null check (char_length(url) between 1 and 2000),
   submit_count       int not null default 1 check (submit_count >= 1),
   first_submitted_at timestamptz not null default now(),
   updated_at         timestamptz not null default now(),
@@ -47,6 +47,20 @@ alter table public.submissions add column if not exists title text
   check (title is null or char_length(title) between 2 and 100);
 alter table public.submissions add column if not exists description text
   check (description is null or char_length(description) between 10 and 1000);
+-- 30 Nov: `url` memuat SATU ATAU LEBIH link (satu per baris, tanpa validasi bentuk) dan batasnya naik dari 500 ke 2000. Basis data lama
+-- memakai batas 500 (nama bawaan submissions_url_check): ganti dengan batas baru. Idempoten.
+do $$
+declare r record;
+begin
+  for r in select conname from pg_constraint
+            where conrelid = 'public.submissions'::regclass and contype = 'c'
+              and pg_get_constraintdef(oid) like '%char_length(url)%' and conname <> 'submissions_url_len_check' loop
+    execute format('alter table public.submissions drop constraint %I', r.conname);
+  end loop;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.submissions'::regclass and conname = 'submissions_url_len_check') then
+    alter table public.submissions add constraint submissions_url_len_check check (char_length(url) between 1 and 2000);
+  end if;
+end $$;
 create index if not exists submissions_contest_idx on public.submissions (contest, updated_at desc);
 
 alter table public.submissions enable row level security;
@@ -65,7 +79,11 @@ language plpgsql security definer set search_path = public
 as $$
 declare
   v_uid   uuid := auth.uid();
-  v_url   text := btrim(coalesce(p_url, ''));
+  -- link: satu atau lebih, satu per baris; CRLF jadi LF, spasi/tab di ujung tiap baris dipangkas, baris kosong dibuang
+  v_url   text := array_to_string(array(
+                    select btrim(l, E' \t') from unnest(string_to_array(
+                      replace(replace(coalesce(p_url, ''), E'\r\n', E'\n'), E'\r', E'\n'), E'\n')) as l
+                     where btrim(l, E' \t') <> ''), E'\n');
   v_title text := btrim(regexp_replace(coalesce(p_title, ''), '\s+', ' ', 'g'));
   v_desc  text := btrim(replace(replace(coalesce(p_description, ''), E'\r\n', E'\n'), E'\r', E'\n'));
   v_open  boolean;
@@ -79,8 +97,8 @@ begin
   select is_open into v_open from submission_contests where contest = p_contest;
   if not coalesce(v_open, false) then raise exception 'submission_closed'; end if;
 
-  -- https saja, host tepat aistudio.google.com atau ai.studio (tanpa userinfo/port), tanpa spasi, maks 500 karakter
-  if char_length(v_url) > 500 or v_url !~* '^https://(aistudio\.google\.com|ai\.studio)(/[^[:space:]]*)?$' then
+  -- tanpa validasi bentuk link (30 Nov): tim boleh mengirim beberapa link sekaligus; hanya tidak boleh kosong dan maks 2000 karakter
+  if char_length(v_url) < 1 or char_length(v_url) > 2000 then
     raise exception 'invalid_link';
   end if;
   if char_length(v_title) < 2 or char_length(v_title) > 100 then raise exception 'invalid_title'; end if;

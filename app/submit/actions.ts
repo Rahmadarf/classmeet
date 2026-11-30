@@ -10,9 +10,10 @@ import { SUBMIT_PASS_COOKIE, SUBMIT_PASS_MAX_AGE, passValue } from "@/lib/submit
 import type { SubmissionView } from "@/lib/submit/view";
 
 /**
- * Kirim (atau kirim ulang) karya satu lomba: judul, deskripsi, dan link Google AI Studio (`team_submit`). Memakai sesi pengguna,
- * bukan service role, jadi `auth.uid()` di database adalah tim yang sedang masuk. Lomba harus dibuka admin, link harus dari Google
- * AI Studio, judul 2-100 dan deskripsi 10-1000 huruf; semuanya ditegakkan database, validasi di sini hanya memberi pesan lebih cepat.
+ * Kirim (atau kirim ulang) karya satu lomba: judul, deskripsi, dan SATU ATAU LEBIH link (`team_submit`; tanpa validasi bentuk). Memakai sesi pengguna,
+ * bukan service role, jadi `auth.uid()` di database adalah tim yang sedang masuk. Lomba harus dibuka admin, link tidak kosong dan
+ * maks 2000 karakter (tanpa validasi bentuk; boleh beberapa link, satu per baris), judul 2-100 dan deskripsi 10-1000 huruf; semuanya
+ * ditegakkan database, validasi di sini hanya memberi pesan lebih cepat.
  */
 export async function submitLink(input: unknown): Promise<ActionResult<SubmissionView>> {
   const parsed = submitSchema.safeParse(input);

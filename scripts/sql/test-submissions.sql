@@ -2,7 +2,7 @@
 -- tidak ada data atau akun uji yang tersisa.
 --   docker exec -i supabase-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q < scripts/sql/test-submissions.sql
 -- Syarat: submissions.sql sudah dimuat; ada minimal satu admin.
--- Yang dibuktikan: lomba awalnya tertutup dan menolak kiriman; saklar hanya untuk admin; link tidak sah ditolak; kirim ulang
+-- Yang dibuktikan: lomba awalnya tertutup dan menolak kiriman; saklar hanya untuk admin; link kosong atau > 2000 karakter ditolak, banyak link bebas diterima; kirim ulang
 -- menimpa dan menaikkan hitungan; audit_log mencatat link lama dan baru; tim hanya membaca kirimannya sendiri (RLS);
 -- peran selain tim ditolak; hak eksekusi. 27 Nov: judul dan deskripsi (batas panjang, perapian spasi, kiriman lama tanpa judul,
 -- audit memuat judul tetapi tanpa deskripsi).
@@ -59,15 +59,12 @@ begin
   perform pg_temp.ok(exists (select 1 from audit_log where actor_id = v_admin and action = 'submission_toggled'
                              and payload->>'contest' = 'scratch'), 'saklar tercatat di audit_log');
 
-  -- ---- validasi link ----
+  -- ---- link: tanpa validasi bentuk (30 Nov); hanya tidak kosong dan maks 2000 karakter ----
   perform pg_temp.as_user(c_a);
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'http://aistudio.google.com/apps/abc', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://evil.com/aistudio.google.com', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com.evil.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://user@aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
-  perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/a b', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
   perform pg_temp.expect_err($q$select public.team_submit('scratch', '', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
   perform pg_temp.expect_err($q$select public.team_submit('scratch', null, 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err($q$select public.team_submit('scratch', E'  \n\t\r\n  ', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_link');
+  perform pg_temp.expect_err(format('select public.team_submit(%L, %L, %L, %L)', 'scratch', repeat('a', 2001), 'Judul Uji', 'Deskripsi uji yang cukup panjang'), 'invalid_link');
   perform pg_temp.expect_err($q$select public.team_submit('lain', 'https://aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'invalid_input');
   perform pg_temp.expect_err($q$select public.team_submit('website', 'https://aistudio.google.com/x', 'Judul Uji', 'Deskripsi uji yang cukup panjang')$q$, 'submission_closed');
 
@@ -81,6 +78,16 @@ begin
   perform pg_temp.ok(exists (select 1 from audit_log where actor_id = c_a and action = 'submission_sent'
                              and payload->>'previous_url' = 'https://aistudio.google.com/apps/abc'
                              and payload->>'url' = 'https://ai.studio/apps/xyz'), 'audit_log mencatat link lama dan baru');
+
+  -- ---- beberapa link sekaligus, bentuk bebas ----
+  v_row := public.team_submit('scratch', E'  https://aistudio.google.com/apps/satu \r\n\r\n\thttps://contoh.com/dua  \nhttp://tanpa-https.example/tiga\n   \nlink bukan url', 'Judul Uji', 'Deskripsi uji yang cukup panjang');
+  perform pg_temp.ok(v_row.url = E'https://aistudio.google.com/apps/satu\nhttps://contoh.com/dua\nhttp://tanpa-https.example/tiga\nlink bukan url',
+                     'banyak link diterima: satu per baris, CRLF jadi LF, spasi dan baris kosong dibuang, host atau skema bebas');
+  v_row := public.team_submit('scratch', repeat('a', 2000), 'Judul Uji', 'Deskripsi uji yang cukup panjang');
+  perform pg_temp.ok(char_length(v_row.url) = 2000, 'tepat 2000 karakter diterima');
+  v_row := public.team_submit('scratch', 'https://aistudio.google.com/apps/abc', 'Judul Uji', 'Deskripsi uji yang cukup panjang');
+  perform pg_temp.ok(exists (select 1 from audit_log where actor_id = c_a and action = 'submission_sent'
+                             and payload->>'url' = 'https://aistudio.google.com/apps/abc' and length(payload->>'previous_url') = 2000), 'audit mencatat link lama (panjang) dan baru');
 
   -- ---- peran lain ditolak ----
   perform pg_temp.as_user(v_admin);
@@ -117,7 +124,7 @@ begin
   v_row := public.team_submit('scratch', 'https://aistudio.google.com/apps/abc', E'  Game   Petualang \n Seru ', E'  Baris satu game ini.\r\nBaris dua tetap dipertahankan.  ');
   perform pg_temp.ok(v_row.title = 'Game Petualang Seru', 'judul dirapikan (spasi ganda dan baris baru jadi satu spasi)');
   perform pg_temp.ok(v_row.description = E'Baris satu game ini.\nBaris dua tetap dipertahankan.', 'deskripsi dipangkas, baris baru dipertahankan (CRLF jadi LF)');
-  perform pg_temp.ok(v_row.submit_count = 3, 'kirim ulang dengan judul baru menaikkan hitungan');
+  perform pg_temp.ok(v_row.submit_count = 6, 'kirim ulang dengan judul baru menaikkan hitungan (kiriman ke-6)');
   perform pg_temp.ok(exists (select 1 from audit_log where actor_id = c_a and action = 'submission_sent'
                              and payload->>'title' = 'Game Petualang Seru' and payload->>'previous_title' = 'Judul Uji'
                              and not (payload ? 'description')), 'audit memuat judul lama dan baru, tanpa deskripsi');

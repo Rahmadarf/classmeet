@@ -20,6 +20,9 @@ export const unlockHintSchema = z.object({
 
 export const ctfActionSchema = z.object({ action: z.enum(["start", "pause", "resume", "end"]) });
 
+/** Majukan jam ke awal sebuah fase (admin_ctf_start_phase). */
+export const startPhaseSchema = z.object({ phaseId: z.number().int().positive() });
+
 export const adjustScoreSchema = z.object({
   teamId: z.uuid(),
   delta: z
@@ -64,11 +67,21 @@ export const testFlagSchema = z.object({ id: z.uuid(), answer: z.string().trim()
 export const terminalSchema = z.object({
   intro: z.string().max(TERMINAL_LIMITS.intro),
   startDir: z.string().trim().max(200),
-  user: z.string().regex(/^[a-z][a-z0-9_-]{0,19}$/, { message: "Nama pengguna terminal: huruf kecil, angka, _ atau -." }),
-  host: z.string().regex(/^[a-z][a-z0-9_-]{0,19}$/, { message: "Nama mesin terminal: huruf kecil, angka, _ atau -." }),
+  user: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]{0,19}$/, { message: "Nama pengguna terminal: huruf kecil, angka, _ atau -." }),
+  host: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]{0,19}$/, { message: "Nama mesin terminal: huruf kecil, angka, _ atau -." }),
   allowed: z.array(z.enum(TERMINAL_COMMAND_NAMES)).max(20),
   files: z
-    .array(z.object({ path: z.string().max(200), isDir: z.boolean(), content: z.string().max(TERMINAL_LIMITS.fileChars) }))
+    .array(
+      z.object({
+        path: z.string().max(200),
+        isDir: z.boolean(),
+        content: z.string().max(TERMINAL_LIMITS.fileChars),
+      }),
+    )
     .max(100),
   scripts: z
     .array(
@@ -104,7 +117,10 @@ export const saveChallengeSchema = z
     attachments: z
       .array(
         z.object({
-          url: z.string().trim().refine(isAllowedAttachmentUrl, { message: "Lampiran harus /ctf/... atau https://..." }),
+          url: z
+            .string()
+            .trim()
+            .refine(isAllowedAttachmentUrl, { message: "Lampiran harus /ctf/... atau https://..." }),
           label: z.string().trim().max(100),
         }),
       )

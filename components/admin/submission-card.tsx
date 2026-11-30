@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { LinkList } from "@/components/submit/link-list";
 import { StatusPill } from "@/components/ui/chip";
 import { formatDateWib, formatTimeSecondsWib } from "@/lib/money";
 import type { SubmissionRow } from "@/lib/submit/admin";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const when = (iso: string) => `${formatDateWib(iso)}, ${formatTimeSecondsWib(iso)} WIB`;
 
 /**
- * Kartu kiriman terbaru satu tim di satu lomba: judul, deskripsi lengkap, link (tab baru), jumlah kirim, dan waktu pertama/terakhir
+ * Kartu kiriman terbaru satu tim di satu lomba: judul, deskripsi lengkap, link (satu atau lebih; hanya http(s) yang jadi tautan, tab baru), jumlah kirim, dan waktu pertama/terakhir
  * dikirim. Dipakai pop up (`size="sm"`) dan halaman detail lomba (`size="lg"`). Teks buatan tim ditampilkan sebagai teks biasa
  * (React meng-escape; baris baru dipertahankan). `row` null = belum mengirim.
  */
@@ -59,18 +59,7 @@ export function SubmissionCard({
               {row.description}
             </p>
           ) : null}
-          <a
-            href={row.url ?? undefined}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              "text-brand-text inline-flex max-w-full items-center gap-2 font-medium break-all underline underline-offset-4",
-              lg ? "text-lg" : "text-base",
-            )}
-          >
-            <span>{row.url}</span>
-            <ExternalLink className={cn("shrink-0", lg ? "size-5" : "size-4")} aria-hidden />
-          </a>
+          <LinkList value={row.url} className={lg ? "text-lg" : "text-base"} />
           <p className={cn("text-ink-muted tnum", lg ? "text-base" : "text-sm")}>
             Dikirim {row.submitCount} kali · pertama {row.firstSubmittedAt ? when(row.firstSubmittedAt) : "–"}{" "}
             · terakhir {row.updatedAt ? when(row.updatedAt) : "–"}

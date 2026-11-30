@@ -1,4 +1,4 @@
-/** Lomba hari pertama yang menerima kiriman link (scripts/sql/submissions.sql). */
+/** Lomba hari pertama yang menerima kiriman karya berupa link (scripts/sql/submissions.sql). */
 export const CONTEST_KEYS = ["scratch", "website"] as const;
 export type ContestKey = (typeof CONTEST_KEYS)[number];
 
@@ -16,13 +16,14 @@ export const CONTESTS: Record<ContestKey, ContestInfo> = {
     key: "scratch",
     label: "Scratch",
     title: "Submit Lomba Scratch",
-    subtitle: "Kumpulkan judul, deskripsi, dan link Google AI Studio dari game yang kalian buat dari nol.",
+    subtitle:
+      "Kumpulkan judul, deskripsi, dan link (boleh lebih dari satu) dari game yang kalian buat dari nol.",
   },
   website: {
     key: "website",
     label: "Website",
     title: "Submit Lomba Website",
-    subtitle: "Kumpulkan judul, deskripsi, dan link Google AI Studio dari website yang kalian buat.",
+    subtitle: "Kumpulkan judul, deskripsi, dan link (boleh lebih dari satu) dari website yang kalian buat.",
   },
 };
 
@@ -30,11 +31,8 @@ export function isContestKey(value: unknown): value is ContestKey {
   return typeof value === "string" && (CONTEST_KEYS as readonly string[]).includes(value);
 }
 
-/** Batas panjang yang sama dengan `team_submit` di database. */
-export const MAX_LINK_LENGTH = 500;
-
-/** Host Google AI Studio yang diterima: halaman utama dan tautan pendek. Sama dengan regex di `team_submit`. */
-export const AI_STUDIO_HOSTS = ["aistudio.google.com", "ai.studio"] as const;
+/** Batas panjang teks link (seluruh baris) yang sama dengan `team_submit` di database. */
+export const MAX_LINK_LENGTH = 2000;
 
 /** Batas yang sama dengan `team_submit` di database (27 Nov: judul dan deskripsi proyek). */
 export const TITLE_MIN = 2;
@@ -64,35 +62,46 @@ export const isValidDescription = (raw: string) => {
   return n >= DESCRIPTION_MIN && n <= DESCRIPTION_MAX;
 };
 
-/** Pangkas spasi di ujung (hasil tempel dari chat sering membawa spasi atau baris baru). */
-export function normalizeLink(raw: string): string {
-  return raw.trim();
-}
-
 /**
- * Link sah: https, host tepat `aistudio.google.com` atau `ai.studio`, tanpa userinfo dan port, tanpa spasi,
- * maksimal 500 karakter. Aturan ini juga ditegakkan database; di sini hanya agar tim langsung tahu salahnya.
+ * Link karya: SATU ATAU LEBIH link, satu per baris, TANPA validasi bentuk (30 Nov; tim boleh mengirim beberapa link sekaligus dan
+ * tidak harus Google AI Studio). Dirapikan seperti di database: CRLF jadi LF, spasi/tab di ujung tiap baris dipangkas, baris kosong dibuang.
  */
-export function isAiStudioLink(raw: string): boolean {
-  const link = normalizeLink(raw);
-  if (link.length === 0 || link.length > MAX_LINK_LENGTH || /\s/.test(link)) return false;
-  let url: URL;
-  try {
-    url = new URL(link);
-  } catch {
-    return false;
-  }
-  return (
-    url.protocol === "https:" &&
-    (AI_STUDIO_HOSTS as readonly string[]).includes(url.hostname) &&
-    url.username === "" &&
-    url.password === "" &&
-    url.port === ""
-  );
+export function normalizeLinks(raw: string): string {
+  return raw
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((l) => l.replace(/^[ \t]+|[ \t]+$/g, ""))
+    .filter((l) => l !== "")
+    .join("\n");
 }
 
-export const INVALID_LINK_MESSAGE =
-  "Link harus diawali https:// dan berasal dari Google AI Studio (aistudio.google.com atau ai.studio).";
+/** Sah bila tidak kosong dan tidak melebihi batas (aturan yang sama dengan database). */
+export function isValidLinks(raw: string): boolean {
+  const n = normalizeLinks(raw).length;
+  return n >= 1 && n <= MAX_LINK_LENGTH;
+}
+
+export const INVALID_LINK_MESSAGE = `Isi minimal satu link (maksimal ${MAX_LINK_LENGTH} karakter).`;
+
+/** Satu baris link untuk ditampilkan: `href` hanya bila berupa http(s) yang sah, sisanya teks biasa (tidak pernah jadi tautan). */
+export type LinkLine = { text: string; href: string | null };
+
+export function linkLines(raw: string | null | undefined): LinkLine[] {
+  if (!raw) return [];
+  return normalizeLinks(raw)
+    .split("\n")
+    .map((text) => {
+      if (!/^https?:\/\//i.test(text) || /\s/.test(text)) return { text, href: null };
+      try {
+        const u = new URL(text);
+        return u.protocol === "http:" || u.protocol === "https:"
+          ? { text, href: u.href }
+          : { text, href: null };
+      } catch {
+        return { text, href: null };
+      }
+    });
+}
 
 /** Satu kiriman, bentuk yang dipakai UI (waktu tetap ISO, diformat di komponen). */
 export type SubmissionView = {

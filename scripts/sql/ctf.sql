@@ -11,7 +11,7 @@
 --   2. Fungsi internal (tak bisa dipanggil klien): ctf_norm, ctf_clock, ctf_phase_rank, ctf_unlocked, ctf_scoreboard.
 --   3. RPC tim: ctf_get_state, ctf_list_challenges, ctf_get_challenge, ctf_submit_flag, ctf_unlock_hint, ctf_leaderboard,
 --      ctf_list_announcements.
---   4. RPC admin: admin_ctf_set_state, admin_ctf_save_phases, admin_ctf_save_challenge, admin_ctf_set_status,
+--   4. RPC admin: admin_ctf_set_state, admin_ctf_start_phase, admin_ctf_save_phases, admin_ctf_save_challenge, admin_ctf_set_status,
 --      admin_ctf_duplicate, admin_ctf_test_flag, admin_ctf_import_challenges, admin_ctf_list_challenges, admin_ctf_get_challenge,
 --      admin_ctf_submissions, admin_ctf_results, admin_ctf_adjust_score, admin_ctf_post_announcement, admin_ctf_reset.
 -- Galat: forbidden, invalid_input, invalid_state_transition, ctf_not_started, ctf_paused, ctf_finished, ctf_running,
@@ -1388,6 +1388,42 @@ begin
   return ctf_clock();
 end $$;
 
+-- Mulai sebuah fase SEKARANG tanpa menunggu waktunya: jam dimajukan ke awal fase itu (started_at digeser mundur sebesar selisihnya;
+-- total_paused_sec tidak disentuh). Hanya untuk fase di depan fase yang sedang berjalan; fase sekarang atau yang sudah lewat ditolak
+-- (`phase_not_ahead`), jam tidak pernah mundur. Berlaku saat open maupun paused (saat jeda, jam tetap jeda di titik barunya).
+-- Waktu total ikut berkurang sebesar yang dilewati: sisa waktu = total dikurangi awal fase itu.
+create or replace function public.admin_ctf_start_phase(p_phase int)
+returns jsonb language plpgsql security definer set search_path = public
+as $$
+declare
+  e        ctf_event;
+  v_clock  jsonb;
+  v_target jsonb;
+  v_start  int;
+  v_el     int;
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  if p_phase is null then raise exception 'invalid_input'; end if;
+
+  select * into e from ctf_event where id for update;
+  if e.state not in ('open', 'paused') then raise exception 'invalid_state_transition'; end if;
+  v_clock := ctf_clock();
+  if v_clock->>'state' = 'finished' then raise exception 'invalid_state_transition'; end if;  -- waktu sudah habis
+
+  select x into v_target from jsonb_array_elements(v_clock->'phases') x where (x->>'id')::int = p_phase;
+  if v_target is null then raise exception 'invalid_input'; end if;
+  v_start := (v_target->>'starts_sec')::int;
+  v_el := (v_clock->>'elapsed_sec')::int;
+  if v_start <= v_el then raise exception 'phase_not_ahead'; end if;
+
+  update ctf_event set started_at = started_at - make_interval(secs => v_start - v_el), updated_at = now() where id;
+  insert into audit_log (actor_id, action, payload)
+  values (auth.uid(), 'ctf_phase_started',
+          jsonb_build_object('phase_id', p_phase, 'phase', v_target->>'name', 'from_phase', v_clock->'phase'->>'name',
+                             'skipped_sec', v_start - v_el, 'state', e.state));
+  return ctf_clock();
+end $$;
+
 -- Bekukan/buka beku papan skor PUBLIK (tim dan layar display); admin tetap melihat data langsung. Boleh kapan saja sesudah mulai
 -- (termasuk setelah selesai, supaya hasil dibuka saat pengumuman pemenang).
 create or replace function public.admin_ctf_set_freeze(p_frozen boolean)
@@ -2013,7 +2049,7 @@ revoke all on function
   public.admin_ctf_set_freeze(boolean), public.admin_ctf_save_scoring(jsonb),
   public.ctf_terminal_exec(uuid, text, jsonb, text), public.admin_ctf_terminal_exec(uuid, text, jsonb, text), public.admin_ctf_terminal_log(int),
   public.admin_ctf_delete_challenge(uuid),
-  public.admin_ctf_set_state(text), public.admin_ctf_save_phases(jsonb), public.admin_ctf_save_challenge(jsonb),
+  public.admin_ctf_set_state(text), public.admin_ctf_start_phase(int), public.admin_ctf_save_phases(jsonb), public.admin_ctf_save_challenge(jsonb),
   public.admin_ctf_set_status(uuid, text, text), public.admin_ctf_duplicate(uuid), public.admin_ctf_test_flag(uuid, text), public.admin_ctf_import_challenges(jsonb, boolean),
   public.admin_ctf_list_challenges(), public.admin_ctf_get_challenge(uuid), public.admin_ctf_submissions(int),
   public.admin_ctf_results(), public.admin_ctf_adjust_score(uuid, int, text), public.admin_ctf_post_announcement(text),
@@ -2025,7 +2061,7 @@ grant execute on function
   public.admin_ctf_set_freeze(boolean), public.admin_ctf_save_scoring(jsonb),
   public.ctf_terminal_exec(uuid, text, jsonb, text), public.admin_ctf_terminal_exec(uuid, text, jsonb, text), public.admin_ctf_terminal_log(int),
   public.admin_ctf_delete_challenge(uuid),
-  public.admin_ctf_set_state(text), public.admin_ctf_save_phases(jsonb), public.admin_ctf_save_challenge(jsonb),
+  public.admin_ctf_set_state(text), public.admin_ctf_start_phase(int), public.admin_ctf_save_phases(jsonb), public.admin_ctf_save_challenge(jsonb),
   public.admin_ctf_set_status(uuid, text, text), public.admin_ctf_duplicate(uuid), public.admin_ctf_test_flag(uuid, text), public.admin_ctf_import_challenges(jsonb, boolean),
   public.admin_ctf_list_challenges(), public.admin_ctf_get_challenge(uuid), public.admin_ctf_submissions(int),
   public.admin_ctf_results(), public.admin_ctf_adjust_score(uuid, int, text), public.admin_ctf_post_announcement(text),
