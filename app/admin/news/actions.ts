@@ -4,7 +4,6 @@ import { z } from "zod";
 import { mapRpcError } from "@/lib/errors";
 import { importNewsSchema, setNewsBankruptcySchema, setNewsEventSchema } from "@/lib/schemas/admin";
 import { uuidSchema, type ActionResult } from "@/lib/schemas/common";
-import { toPoolNews, type HandNews } from "@/scripts/news-hand-lib";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -112,12 +111,11 @@ export async function setNewsEvent(input: unknown): Promise<ActionResult> {
 export type ImportNewsSummary = { added: number; skipped: number; removed: number };
 
 /**
- * Impor satu batch berita dari spreadsheet (`admin_import_news`, maksimal 100 per panggilan; klien memecah berkas besar). Server
- * membuat laporan Analisa Pasar 4 paragraf dari efek yang sebenarnya (kamus sifat aset yang sama dengan berita tulis tangan,
- * `scripts/news-hand-lib.ts`) karena RPC admin tidak bisa menulis `news_analysis`. Database memvalidasi ulang semuanya dan
- * seluruh batch atomik; judul yang sudah ada dilewati, jadi batch yang terputus bisa diulang. `replace` menghapus berita draf dan
- * siap lama lebih dulu (hanya di batch pertama oleh klien). Hanya admin, hanya SEBELUM game dibuka. Isi berita tidak dicatat di
- * audit; yang tercatat hanya jumlah.
+ * Impor satu batch berita dari spreadsheet (`admin_import_news`, maksimal 100 per panggilan; klien memecah berkas besar). Tiap
+ * berita membawa laporan Analisa Pasar 4 paragraf dari kolom analisa_1..4 (wajib; TIDAK dibuat otomatis lagi) dan database yang
+ * menyimpannya ke `news_analysis`. Database memvalidasi ulang semuanya dan seluruh batch atomik; judul yang sudah ada dilewati,
+ * jadi batch yang terputus bisa diulang. `replace` menghapus berita draf dan siap lama lebih dulu (hanya di batch pertama oleh
+ * klien). Hanya admin, hanya SEBELUM game dibuka. Isi berita tidak dicatat di audit; yang tercatat hanya jumlah.
  */
 export async function importNews(input: unknown): Promise<ActionResult<ImportNewsSummary>> {
   const parsed = importNewsSchema.safeParse(input);
@@ -125,20 +123,9 @@ export async function importNews(input: unknown): Promise<ActionResult<ImportNew
     return { ok: false, message: "Input tidak valid.", code: "invalid_input", retryable: false };
   const v = parsed.data;
 
-  const hand: HandNews[] = v.items.map((n, i) => ({
-    id: `I${i + 1}`,
-    kind: n.event ? n.event.kind : "price",
-    title: n.title,
-    body: n.body,
-    effects: n.effects,
-    event: n.event ? { symbol: n.event.symbol, amount: n.event.amount } : null,
-  }));
-  const analysis = toPoolNews(hand).map((p) => p.analysis);
-  const items = v.items.map((n, i) => ({ ...n, analysis: analysis[i] }));
-
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_import_news", {
-    p_items: items as unknown as Json,
+    p_items: v.items as unknown as Json,
     p_ready: v.ready,
     p_replace: v.replace,
   });

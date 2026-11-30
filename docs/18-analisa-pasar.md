@@ -68,7 +68,7 @@ Frasa ciri di laporan adalah frasa **alternatif** dari aset yang sama (bukan fra
 
 ## 6. Memuat laporan
 
-Laporan ikut dimuat bersama kumpulan berita: `npm run load-news -- --replace` (game harus `setup`). `npm run seed` (lewat RPC admin) tidak memuat laporan. Setelah mengubah `news-themes*.ts`, `asset-traits.ts`, atau pembuat laporan, jalankan `npm run generate-news` lalu muat ulang kumpulan.
+Laporan ikut dibuat bersama berita saat diimpor lewat Impor berita di halaman admin Berita (ditulis di kolom wajib `analisa_1` sampai `analisa_4` spreadsheet; tidak dibuat otomatis lagi sejak 29 Nov) (game harus `setup`; `npm run load-news` dihapus 29 Nov). `npm run seed` (lewat RPC admin) tidak memuat laporan. Setelah mengubah `news-themes*.ts`, `asset-traits.ts`, atau pembuat laporan, jalankan `npm run generate-news` lalu muat ulang kumpulan.
 
 ## 7. Menyetel harga (catatan panitia)
 

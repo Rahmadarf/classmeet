@@ -145,7 +145,13 @@ export function NewsImportDialog({
         const res = await importNews({
           replace: replace && i === 0,
           ready,
-          items: chunk.map((n) => ({ title: n.title, body: n.body, effects: n.effects, event: n.event })),
+          items: chunk.map((n) => ({
+            title: n.title,
+            body: n.body,
+            effects: n.effects,
+            event: n.event,
+            analysis: n.analysis,
+          })),
         });
         if (!res.ok) {
           setProgress({ done: sent, total: items.length });
@@ -365,7 +371,10 @@ export function NewsImportDialog({
                 <strong>Opsional</strong>, satu event per berita: <strong>event</strong> (Dividen, Suspensi,
                 atau Bangkrut), <strong>aset_event</strong> (kode aset), dan <strong>nilai_event</strong>{" "}
                 (dividen: % dari harga 0,1-10; suspensi: menit 1-30; bangkrut: % sisa harga 0-50). Satu aset
-                hanya bisa bangkrut di satu berita.
+                hanya bisa bangkrut di satu berita. <strong>Wajib</strong>, laporan Analisa Pasar yang dibeli
+                pemain: <strong>analisa_1</strong> sampai <strong>analisa_4</strong> (ringkasan, ciri naik,
+                ciri turun, catatan). Dipakai apa adanya dan tidak dibuat otomatis; <code>{"{waktu}"}</code>{" "}
+                diganti perkiraan sisa waktu saat dibeli.
               </p>
             </div>
 

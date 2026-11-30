@@ -1,13 +1,16 @@
 /**
  * Pengurai impor berita dari spreadsheet (CSV; halaman /admin/news, tombol "Impor berita"). Satu baris = satu berita.
  *
- *   judul | isi | efek | event | aset_event | nilai_event
+ *   judul | isi | efek | event | aset_event | nilai_event | analisa_1 | analisa_2 | analisa_3 | analisa_4
  *
  *   efek        aset yang harganya berubah, satu kolom: `CV +10,8; GA -11,2; MI +3` (kode aset, tanda + atau −, persen).
  *               Titik atau koma desimal sama-sama terbaca; pemisah antar aset bebas (`;`, koma, baris baru, `·`, `|`).
  *   event       kosong, `Dividen`, `Suspensi`, atau `Bangkrut` (satu event per berita).
  *   aset_event  kode aset yang kena event.
  *   nilai_event dividen: persen dari harga (0,1-10); suspensi: menit (1-30); bangkrut: persen sisa harga (0-50).
+ *   analisa_1..analisa_4 (WAJIB) laporan Analisa Pasar yang dibeli pemain: 4 paragraf (ringkasan, ciri naik, ciri turun, catatan).
+ *               Dipakai apa adanya (tidak dibuat otomatis; `{waktu}` diganti perkiraan sisa waktu saat dibeli). Kebenaran
+ *               isinya tanggung jawab penulis.
  *
  * Murni (tanpa I/O) supaya mudah diuji. Aturan di sini sama dengan database (`check_news_effects`, `admin_set_news_event`,
  * `admin_set_news_bankruptcy`) agar admin langsung tahu salahnya; database tetap memvalidasi ulang saat impor.
@@ -18,6 +21,7 @@ import { detectDelimiter, tokenize } from "@/lib/admin/members";
 export const MAX_NEWS_ROWS = 1000;
 export const MAX_TITLE_LEN = 200;
 export const MAX_BODY_LEN = 6000;
+export const MAX_ANALYSIS_LEN = 1500;
 /** Jumlah berita per panggilan ke server (database membatasi 100; ukuran isi dijaga di bawah batas server action). */
 export const IMPORT_CHUNK = 25;
 
@@ -33,6 +37,8 @@ export type ParsedNews = {
   /** `amount`: dividen = bps harga, suspensi = menit, bangkrut = bps likuidasi (sisa harga). */
   event: { kind: NewsEventKind; symbol: string; amount: number } | null;
   kind: NewsKind;
+  /** 4 paragraf laporan Analisa Pasar tulisan penulis berita (kolom analisa_1..4). */
+  analysis: string[];
 };
 
 export type NewsIssue = { line: number; level: "error" | "warning"; message: string };
@@ -70,7 +76,18 @@ const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
 export const titleKey = (s: string) => tidy(s).toLowerCase();
 
 // ---------- kolom ----------
-type Field = "title" | "body" | "effects" | "event" | "eventAsset" | "eventValue";
+type Field =
+  | "title"
+  | "body"
+  | "effects"
+  | "event"
+  | "eventAsset"
+  | "eventValue"
+  | "analysis1"
+  | "analysis2"
+  | "analysis3"
+  | "analysis4";
+const ANALYSIS_FIELDS = ["analysis1", "analysis2", "analysis3", "analysis4"] as const;
 const ALIASES: Record<Field, string[]> = {
   title: ["judul", "title", "judul berita"],
   body: ["isi", "isi berita", "body", "berita"],
@@ -78,6 +95,10 @@ const ALIASES: Record<Field, string[]> = {
   event: ["event", "jenis event"],
   eventAsset: ["aset_event", "aset event", "asset_event"],
   eventValue: ["nilai_event", "nilai event", "event_value"],
+  analysis1: ["analisa_1", "analisa 1", "analisa1", "analisis_1", "analysis_1"],
+  analysis2: ["analisa_2", "analisa 2", "analisa2", "analisis_2", "analysis_2"],
+  analysis3: ["analisa_3", "analisa 3", "analisa3", "analisis_3", "analysis_3"],
+  analysis4: ["analisa_4", "analisa 4", "analisa4", "analisis_4", "analysis_4"],
 };
 const norm = (s: string) => tidy(s).toLowerCase();
 
@@ -169,7 +190,7 @@ export function parseNews(input: string, rules: NewsImportRules): NewsImportPars
   }
   const head = all[0];
   const { fields, unknown } = mapColumns(head.cells);
-  const missing = (["title", "body", "effects"] as Field[])
+  const missing = (["title", "body", "effects", ...ANALYSIS_FIELDS] as Field[])
     .filter((f) => fields[f] === undefined)
     .map((f) => ALIASES[f][0]);
   if (missing.length > 0) {
@@ -199,6 +220,8 @@ export function parseNews(input: string, rules: NewsImportRules): NewsImportPars
   const bankrupt = new Map<string, number>(); // kode → baris berita bangkrut di berkas ini
   const preBankrupt = new Set(rules.replace ? [] : rules.bankruptSymbols.map((s) => s.toUpperCase()));
   let skipped = 0;
+  let noClock = 0;
+  let noClockLine: number | null = null;
 
   for (const row of rows) {
     const err = (message: string) => issues.push({ line: row.line, level: "error", message });
@@ -305,6 +328,23 @@ export function parseNews(input: string, rules: NewsImportRules): NewsImportPars
       }
     }
 
+    // laporan analisa: keempat paragraf wajib (tidak dibuat otomatis)
+    const paras = ANALYSIS_FIELDS.map((f) =>
+      cell(row.cells, f)
+        .replace(/\r\n?/g, "\n")
+        .replace(/[ \t]+\n/g, "\n")
+        .trim(),
+    );
+    const emptyNo = paras.flatMap((p, i) => (p === "" ? [i + 1] : []));
+    if (emptyNo.length > 0)
+      fail(
+        `Laporan analisa wajib diisi keempat paragrafnya. Yang kosong: analisa_${emptyNo.join(", analisa_")}.`,
+      );
+    else {
+      const tooLong = paras.findIndex((p) => p.length > MAX_ANALYSIS_LEN);
+      if (tooLong >= 0) fail(`analisa_${tooLong + 1} terlalu panjang (maksimal ${MAX_ANALYSIS_LEN} huruf).`);
+    }
+
     if (bad) continue;
     if (!rules.replace && existing.has(key)) {
       skipped++;
@@ -317,8 +357,18 @@ export function parseNews(input: string, rules: NewsImportRules): NewsImportPars
     }
     const kind: NewsKind = event ? event.kind : "price";
     counts[kind]++;
-    items.push({ line: row.line, title, body, effects, event, kind });
+    if (!paras.some((p) => p.includes("{waktu}"))) {
+      noClock++;
+      noClockLine ??= row.line;
+    }
+    items.push({ line: row.line, title, body, effects, event, kind, analysis: paras });
   }
+  if (noClock > 0 && noClockLine !== null)
+    issues.push({
+      line: noClockLine,
+      level: "warning",
+      message: `${noClock} berita tanpa {waktu} di analisanya (baris ini yang pertama): laporannya tidak memuat perkiraan waktu.`,
+    });
   issues.sort((a, b) => a.line - b.line);
   return done(rows.length, skipped);
 }
@@ -327,7 +377,18 @@ export function parseNews(input: string, rules: NewsImportRules): NewsImportPars
 const csvNeedsQuote = (s: string) => /[",;\t\n\r]/.test(s) || s !== s.trim();
 export const csvCell = (s: string) => (csvNeedsQuote(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
-export const TEMPLATE_HEADER = ["judul", "isi", "efek", "event", "aset_event", "nilai_event"] as const;
+export const TEMPLATE_HEADER = [
+  "judul",
+  "isi",
+  "efek",
+  "event",
+  "aset_event",
+  "nilai_event",
+  "analisa_1",
+  "analisa_2",
+  "analisa_3",
+  "analisa_4",
+] as const;
 export const TEMPLATE_FILENAME = "templat-berita.csv";
 
 /**
@@ -347,8 +408,14 @@ const efek = (n: number) =>
 /** CSV contoh (judul kolom + empat berita: harga, dividen, suspensi, bangkrut). Dipakai tes sebagai bukti contoh terbaca tanpa galat. */
 export function templateCsv(): string {
   const row = (cells: string[]) => cells.map(csvCell).join(",");
+  const analisa = (ringkasan: string): string[] => [
+    `${ringkasan} Perkiraan efek berlaku sekitar {waktu}.`,
+    "Ciri yang naik: perusahaan yang diuntungkan oleh kejadian di berita.",
+    "Ciri yang turun: perusahaan yang dirugikan oleh kejadian di berita.",
+    "Catatan: perusahaan lain bergerak tipis dan tidak layak dikejar.",
+  ];
   return (
-    "﻿" +
+    "\uFEFF" +
     [
       TEMPLATE_HEADER.join(","),
       row([
@@ -358,6 +425,7 @@ export function templateCsv(): string {
         "",
         "",
         "",
+        ...analisa("Berita ini condong campuran."),
       ]),
       row([
         "Contoh berita dividen",
@@ -366,6 +434,7 @@ export function templateCsv(): string {
         "Dividen",
         "AP",
         "0,8",
+        ...analisa("Berita ini condong naik."),
       ]),
       row([
         "Contoh berita suspensi",
@@ -374,8 +443,17 @@ export function templateCsv(): string {
         "Suspensi",
         "GA",
         "20",
+        ...analisa("Berita ini condong campuran."),
       ]),
-      row(["Contoh berita bangkrut", "Perusahaan dinyatakan pailit.", efek(10), "Bangkrut", "KA", "10"]),
+      row([
+        "Contoh berita bangkrut",
+        "Perusahaan dinyatakan pailit.",
+        efek(10),
+        "Bangkrut",
+        "KA",
+        "10",
+        ...analisa("Berita ini condong turun."),
+      ]),
     ].join("\n") +
     "\n"
   );

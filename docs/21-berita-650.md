@@ -56,7 +56,7 @@ Aturan yang dipenuhi (diperiksa skrip di luar repo): 10–15 aset per berita; ef
 ## 5. Langkah berikutnya
 
 1. Tinjau 39 peringatan petunjuk dan penyuntingan akhir isi oleh manusia (pola kalimat, pengecoh).
-2. Muat ke database saat game `setup`: `npm run load-news -- --replace`.
+2. Muat ke database saat game `setup`: lewat Impor berita di halaman admin Berita (CSV dari spreadsheet). Skrip `npm run load-news` sudah dihapus (29 Nov).
 3. Atur harga Analisa Rp 50.000–75.000 dan jalankan ulang simulasi strategi dengan mesin sungguhan bila perlu.
 
 ## 6. Hasil simulasi (25 Nov)
@@ -99,7 +99,7 @@ Pilihan seragam tanpa penahan lebih buruk daripada mesin sungguhan (docs/15 §4:
 | `scripts/news-hand-lib.ts` | parse markdown → `PoolNews` (persen → bps; bangkrut `sisa harga X%` → bps likuidasi; suspensi menit; dividen persen × 100), pengali efek, `decoysInText`, `handHintWarnings` |
 | `scripts/build-news-from-markdown.ts` | `npm run build-news` (`--check`, `--sql`, `--replace`, `--scale`, `--out`, `--dir`): baca `docs/berita-650/berita-*.md`, bangkitkan `analysis`, validasi, tulis `scripts/data/news-pool.json` dan SQL |
 | `scripts/news-pool-lib.ts` | `analysisParagraphs` menerima pengecoh dari teks asli; `validatePool(..., { hand: true })` (isi boleh satu paragraf, tanpa tuntutan frasa kamus persis) |
-| `scripts/load-news-pool.sh`, `sim-news-engine.sh` | memakai pemuat markdown (argumen `skala_efek` kini pengali atas berkas, bawaan 1) |
+| `sim-news-engine.sh` (`load-news-pool.sh` dihapus 29 Nov) | memakai pemuat markdown (argumen `skala_efek` kini pengali atas berkas, bawaan 1) |
 | `scripts/generate-news-pool.ts` | pembuat lama menulis ke `news-pool.auto.json` supaya tidak menimpa `news-pool.json` |
 | `scripts/news-hand-lib.test.ts`, `seed-lib.test.ts` | tes baru (parse, pengali, analisa, kumpulan 650) dan jumlah berita 1100 → 650 |
 

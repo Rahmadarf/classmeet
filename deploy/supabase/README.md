@@ -207,7 +207,7 @@ cd <folder proyek>/deploy/supabase
   2. Upload berkas itu lewat SFTP ke `deploy/supabase/bundle/` di server.
   3. Server, setelah `./10-up.sh --server` (tunggu auth selesai): `./85-import-bundle.sh bundle/migrasi-<waktu>.sql`, lalu
      `docker restart realtime-dev.supabase-realtime`. Impor menolak bila tabel `teams` sudah ada.
-     Tim, pos, aset, dan berita dibuat menyusul (halaman admin, `npm run seed`, atau `npm run load-news`).
+     Tim, pos, aset, dan berita dibuat menyusul (halaman admin, termasuk Impor berita dari spreadsheet, atau `npm run seed`).
 
 ## Pencadangan dan pemulihan
 

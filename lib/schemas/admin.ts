@@ -197,6 +197,8 @@ export const importNewsSchema = z.object({
             amount: z.number().int().min(0).max(100000),
           })
           .nullable(),
+        /** 4 paragraf laporan Analisa Pasar dari kolom analisa_1..4 spreadsheet (wajib; tidak dibuat otomatis). */
+        analysis: z.array(z.string().trim().min(1).max(1500)).length(4),
       }),
     )
     .min(1)
