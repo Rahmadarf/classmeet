@@ -29,4 +29,5 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
-CMD ["npm", "start"]
+# Server kustom: Next.js + WebSocket /ws dalam satu proses (server/index.ts). BUKAN `npm start` (itu menyalakan stack Docker dari laptop).
+CMD ["node_modules/.bin/tsx", "server/index.ts"]

@@ -5,8 +5,8 @@
 # cloudflared membuka sambungan KELUAR ke Cloudflare (tanpa port masuk, tanpa pengaturan router/firewall), dan Cloudflare
 # yang memegang sertifikat HTTPS publik, jadi perangkat tim/penjaga tidak perlu memasang CA apa pun.
 # Tunnel dikelola jarak jauh: daftar hostname dan tujuannya diatur di dasbor Cloudflare (lihat README, bagian Cloudflare Tunnel):
-#   api.<domain>  ->  http://api-gw:8000                (gerbang API Supabase: auth, rest, realtime)
-#   app.<domain>  ->  http://host.docker.internal:3000  (aplikasi Next di mesin host)
+#   api.<domain>  ->  http://api-gw:8000                (gerbang API Supabase: auth, rest)
+#   app.<domain>  ->  http://host.docker.internal:3000  (aplikasi Next di mesin host; WebSocket /ws ikut lewat rute ini)
 # Studio TIDAK didaftarkan ke tunnel dan mati secara bawaan (lihat docker-compose.slim.yml).
 services:
   cloudflared:

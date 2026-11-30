@@ -4,9 +4,11 @@ Memindahkan database dari Supabase cloud ke tumpukan Supabase di Docker (Postgre
 Realtime, gerbang API Envoy). Studio opsional, tidak jalan secara bawaan. Aplikasi tidak berubah selain dua variabel lingkungan
 (`NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 
-Isi proyek cloud saat ini: 18 tabel, 56 fungsi, 2 job cron (`news-cycle`, `market-cycle`, tiap 10 detik), 5 tabel Realtime
-(`posts`, `assets`, `payouts`, `news_feed`, `game_settings`), tanpa Storage dan tanpa Edge Function. Karena itu hanya
-lima layanan inti yang dijalankan: `db api-gw auth rest realtime` (ditambah `cloudflared`/`app` sesuai mode). `meta` (postgres-meta)
+Isi proyek cloud saat ini: 18 tabel, 56 fungsi, 2 job cron (`news-cycle`, `market-cycle`, tiap 10 detik), tanpa Storage dan tanpa
+Edge Function. Pemberitahuan perubahan data (`posts`, `assets`, `payouts`, `news_feed`, `game_settings`) TIDAK lagi memakai Supabase
+Realtime (29 Nov): trigger `classmeet_notify_*` memanggil `pg_notify`, dan server aplikasi meneruskannya lewat WebSocket `/ws`
+(lihat [docs/24](../../docs/24-realtime-ws.md)). Karena itu hanya empat layanan inti yang dijalankan: `db api-gw auth rest`
+(ditambah `cloudflared`/`app` sesuai mode). `meta` (postgres-meta)
 dan `studio` hanya dinyalakan bila perlu (lihat bagian Studio); skema diubah lewat SQL/`psql`.
 
 > **Status (18 Nov):** tumpukan sudah dijalankan dan direstore dari cloud (`--with-data`) di laptop pengembang; inventaris,
@@ -110,7 +112,7 @@ jalankan ulang `npm run build` (atau restart `npm run dev`). `DISPLAY_USERNAME`/
 `./10-up.sh`, `--tunnel`, `--server`, `npm run dev`, dan `npm run stack:up` TIDAK menyalakan `studio` maupun `meta`. Cara kerjanya
 (`docker-compose.slim.yml`, disalin ke `stack/` oleh `10-up.sh` sehingga tahan `00-setup-stack.sh` ulang): keduanya diberi profil
 `studio`, dan `api-gw` (Envoy) tidak lagi menunggu `studio` (menunggu `db` sehat). Route `/` dan `/pg/` di Envoy menjawab 503 selama
-Studio mati; auth, rest, dan realtime tidak terpengaruh.
+Studio mati; auth dan rest tidak terpengaruh.
 
 Nyalakan sewaktu-waktu (tumpukan harus sudah jalan):
 
@@ -202,12 +204,12 @@ cd <folder proyek>/deploy/supabase
   server masih basi, login dan `/display` gagal. Uji di server: `docker exec classmeet-app node -e "fetch('https://api.<domain>/auth/v1/health').then(r=>console.log(r.status))"`
   (401 = berhasil sampai API; `ENOTFOUND`/`EAI_AGAIN` = DNS belum menyebar, tunggu).
 - **Database di server baru dimulai kosong; pindahkan skema dan akun dengan paket migrasi** (bukan menyalin `volumes/db/data`):
-  1. Laptop (database Docker harus jalan): `./80-export-bundle.sh --roles admin,display` menulis `bundle/migrasi-<waktu>.sql` (skema public, job cron,
-     tabel Realtime, akun admin dan layar publik; tanpa tim, saldo, order, berita, aset). Berkas berisi hash kata sandi; izin 600; folder diabaikan git.
+  1. Laptop (database Docker harus jalan): `./80-export-bundle.sh --roles admin,display` menulis `bundle/migrasi-<waktu>.sql` (skema public termasuk trigger NOTIFY, job cron,
+     publikasi Realtime lama, akun admin dan layar publik; tanpa tim, saldo, order, berita, aset). Berkas berisi hash kata sandi; izin 600; folder diabaikan git.
   2. Upload berkas itu lewat SFTP ke `deploy/supabase/bundle/` di server.
-  3. Server, setelah `./10-up.sh --server` (tunggu auth selesai): `./85-import-bundle.sh bundle/migrasi-<waktu>.sql`, lalu
-     `docker restart realtime-dev.supabase-realtime`. Impor menolak bila tabel `teams` sudah ada.
-     Tim, pos, aset, dan berita dibuat menyusul (halaman admin, `npm run seed`, atau `npm run load-news`).
+  3. Server, setelah `./10-up.sh --server` (tunggu auth selesai): `./85-import-bundle.sh bundle/migrasi-<waktu>.sql`, yang
+     juga membuat role `classmeet_listener` dan memasang trigger NOTIFY (tidak ada layanan yang perlu dimulai ulang). Impor menolak
+     bila tabel `teams` sudah ada. Tim, pos, aset, dan berita dibuat menyusul (halaman admin, termasuk Impor berita, atau `npm run seed`).
 
 ## Pencadangan dan pemulihan
 
@@ -240,3 +242,17 @@ Seluruh alur di atas belum dijalankan sungguhan: unduhan image, `./10-up.sh`, re
 `supabase/postgres`, Realtime terhadap tabel hasil restore, restore `auth.users` dengan `--column-inserts` antar versi
 GoTrue, Cloudflare Tunnel dari ponsel, dan aplikasi di atas Supabase Docker. Jalankan `./40-verify.sh` dan uji login tiap
 peran (admin, penjaga, display, tim lewat kartu QR) sebelum dipakai.
+
+## Pemberitahuan perubahan data: LISTEN/NOTIFY + WebSocket `/ws` (pengganti Realtime)
+
+Sejak 29 Nov kontainer `realtime` (~220 MiB RAM) tidak dijalankan lagi. Aliran: trigger `classmeet_notify_*` (`scripts/sql/realtime-notify.sql`)
+→ `pg_notify('classmeet_events', ...)` → satu koneksi `LISTEN` di server aplikasi (`server/index.ts`) → WebSocket `/ws` pada port aplikasi yang
+sama → browser memanggil `invalidateQueries`. Detail, keamanan, dan cara menguji: [docs/24-realtime-ws.md](../../docs/24-realtime-ws.md).
+
+- `./10-up.sh` (semua mode) membuat sandi acak `LISTENER_PASSWORD` di `stack/.env`, role `classmeet_listener` (hanya LOGIN dan CONNECT), dan memasang trigger.
+- Mode `--server`: kontainer `app` memakai `SUPABASE_INTERNAL_URL=http://api-gw:8000` dan `REALTIME_DB_URL` ke `db:5432` (dirangkai oleh compose dari
+  `stack/.env`; sandi tidak masuk image). Image menjalankan `server/index.ts` (bukan `npm start`).
+- Aplikasi di laptop (`npm run dev` / `npm start`): `./50-app-env.sh --realtime >> ../../.env.local` (Postgres dibuka di `127.0.0.1:54322`, hanya loopback).
+- Tanpa `REALTIME_DB_URL` atau database mati, aplikasi tetap jalan dan halaman memakai polling TanStack Query seperti biasa.
+- Cloudflare Tunnel meneruskan WebSocket pada rute `app.<domain>` apa adanya (detak 25 dtk menjaga koneksi); tidak perlu rute baru.
+- Realtime lama masih bisa dinyalakan bila perlu: `./10-up.sh realtime` (mati: `./10-up.sh realtime-down`).

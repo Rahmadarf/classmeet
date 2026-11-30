@@ -10,7 +10,7 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 STACK_SCRIPT="${STACK_SCRIPT:-deploy/supabase/10-up.sh}"
-NEXT_BIN="${NEXT_BIN:-node_modules/.bin/next}"
+SERVER_BIN="${SERVER_BIN:-node_modules/.bin/tsx}"
 
 say() { printf '[start] %s\n' "$*"; }
 
@@ -39,6 +39,6 @@ else
   stack_started=1   # sebagian kontainer mungkin sudah naik; tetap dimatikan saat keluar
 fi
 
-"$NEXT_BIN" start "$@"
+NODE_ENV=production "$SERVER_BIN" server/index.ts "$@"
 status=$?
 exit "$status"

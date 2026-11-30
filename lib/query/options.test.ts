@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { qk } from "@/lib/query/keys";
 import { must, pollOptions, queryClientConfig, seed, seedMaybe } from "@/lib/query/options";
-import { reconnectStep } from "@/lib/query/realtime-status";
 
 describe("must", () => {
   it("mengembalikan nilai bila bukan null", async () => {
@@ -51,21 +50,5 @@ describe("qk", () => {
     expect(qk.history("t1")).toEqual(["history", "t1"]);
     expect(qk.display.newsBoard(6)).toEqual(["display", "news-board", 6]);
     expect(qk.admin("teams")).toEqual(["admin", "teams"]);
-  });
-});
-
-describe("reconnectStep", () => {
-  it("tersambung pertama kali bukan sambung ulang", () => {
-    expect(reconnectStep("SUBSCRIBED", false)).toEqual({ dropped: false, reconnected: false });
-  });
-  it("putus lalu tersambung = sambung ulang", () => {
-    const down = reconnectStep("CHANNEL_ERROR", false);
-    expect(down).toEqual({ dropped: true, reconnected: false });
-    expect(reconnectStep("SUBSCRIBED", down.dropped)).toEqual({ dropped: false, reconnected: true });
-  });
-  it("TIMED_OUT dan CLOSED juga dianggap putus; status lain tidak mengubah apa pun", () => {
-    expect(reconnectStep("TIMED_OUT", false).dropped).toBe(true);
-    expect(reconnectStep("CLOSED", false).dropped).toBe(true);
-    expect(reconnectStep("JOINING", true)).toEqual({ dropped: true, reconnected: false });
   });
 });

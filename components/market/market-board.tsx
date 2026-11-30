@@ -25,10 +25,7 @@ import {
 } from "@/lib/query/queries";
 import { useRealtime } from "@/lib/query/use-realtime";
 import { createClient } from "@/lib/supabase/client";
-import type { Database } from "@/lib/supabase/database.types";
-import type { NewsItem, Summary } from "@/lib/team/data";
-
-type NewsFeedRow = Database["public"]["Tables"]["news_feed"]["Row"];
+import { fetchNewsById, type NewsItem, type Summary } from "@/lib/team/data";
 
 /** Harga, stok, status pasar, dan kepemilikan: polling 5 dtk (docs/17; BUKAN postgres_changes pada `assets`). */
 const FAST_POLL_MS = 5_000;
@@ -100,13 +97,14 @@ export function MarketBoard({ initial }: { initial: MarketInitial }) {
     {
       event: "INSERT",
       table: "news_feed",
-      onEvent: (payload) => {
-        const row = payload.new as NewsFeedRow;
-        queryClient.setQueryData(qk.news(1), [
-          { id: row.news_id, title: row.title, body: row.body, publishedAt: row.published_at },
-        ]);
-        toast(`Berita baru: ${row.title}`);
+      onEvent: async (e) => {
         void invalidateMarket(queryClient); // berita baru tayang: tawaran analisa berubah
+        // Notifikasi hanya membawa id berita; judul/isi diambil lewat PostgREST (RLS terbuka untuk berita tayang).
+        const item = e.nid ? await fetchNewsById(supabase, e.nid).catch(() => null) : null;
+        if (item) {
+          queryClient.setQueryData(qk.news(1), [item]);
+          toast(`Berita baru: ${item.title}`);
+        } else toast("Berita baru");
       },
     },
   ]);

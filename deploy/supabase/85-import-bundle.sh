@@ -38,5 +38,7 @@ select '  akun: ' || string_agg(role || ' ' || username, ', ' order by role) fro
 select '  pengaturan game: ' || count(*) || ' baris, state ' || min(state::text) from public.game_settings;
 SQL
 echo
-echo "Selesai. Mulai ulang Realtime agar membaca publikasi baru: docker restart realtime-dev.supabase-realtime"
+ensure_listener_role
+apply_realtime_triggers
+echo "Selesai. Pemberitahuan perubahan data memakai LISTEN/NOTIFY (trigger classmeet_notify_*) dan WebSocket /ws; tidak ada layanan yang perlu dimulai ulang."
 echo "Berikutnya: login admin di aplikasi; data tim/pos/aset/berita diisi menyusul (tidak ikut dipindah)."

@@ -11,11 +11,7 @@ import { pollOptions, seedMaybe } from "@/lib/query/options";
 import { newsQuery, summaryQuery } from "@/lib/query/queries";
 import { useRealtime } from "@/lib/query/use-realtime";
 import { createClient } from "@/lib/supabase/client";
-import type { Database } from "@/lib/supabase/database.types";
-import type { NewsItem, Summary } from "@/lib/team/data";
-
-type PayoutRow = Database["public"]["Tables"]["payouts"]["Row"];
-type NewsFeedRow = Database["public"]["Tables"]["news_feed"]["Row"];
+import { fetchNewsById, type NewsItem, type Summary } from "@/lib/team/data";
 
 const SUMMARY_POLL_MS = 10_000; // docs/02 §5: get_my_summary tiap ±10 detik
 const NEWS_POLL_MS = 30_000; // cadangan bila Realtime terlewat
@@ -69,26 +65,33 @@ export function BerandaLive({
     {
       event: "INSERT",
       table: "news_feed",
-      onEvent: (payload) => {
-        const row = payload.new as NewsFeedRow;
-        toast.info(`Berita baru: ${row.title}`);
+      onEvent: async (e) => {
         void queryClient.invalidateQueries({ queryKey: ["news"] });
+        // Notifikasi hanya membawa id berita; judulnya diambil lewat PostgREST (RLS terbuka untuk berita tayang).
+        const item = e.nid ? await fetchNewsById(supabase, e.nid).catch(() => null) : null;
+        toast.info(item ? `Berita baru: ${item.title}` : "Berita baru");
       },
     },
     {
       event: "INSERT",
       table: "payouts",
       filter: `team_id=eq.${teamId}`,
-      onEvent: async (payload) => {
-        const row = payload.new as PayoutRow;
+      onEvent: async () => {
         void queryClient.invalidateQueries({ queryKey: qk.summary });
         void queryClient.invalidateQueries({ queryKey: qk.history(teamId) });
-        const { data: post } = await supabase
-          .from("posts")
-          .select("name")
-          .eq("id", row.post_id)
+        // Notifikasi tidak membawa nominal: ambil hadiah terbaru tim ini (RLS membatasi payouts ke tim sendiri).
+        const { data: last } = await supabase
+          .from("payouts")
+          .select("amount,posts(name)")
+          .order("created_at", { ascending: false })
+          .limit(1)
           .maybeSingle();
-        toast.success(`Hadiah ${formatRupiah(row.amount)}${post ? ` dari ${post.name}` : ""} masuk`);
+        const post = (last as { posts?: { name?: string } | null } | null)?.posts;
+        toast.success(
+          last
+            ? `Hadiah ${formatRupiah(last.amount)}${post?.name ? ` dari ${post.name}` : ""} masuk`
+            : "Hadiah baru masuk",
+        );
       },
     },
   ]);

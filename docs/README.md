@@ -37,6 +37,7 @@ Web simulasi bursa saham + game pos untuk lomba classmeet. Tim **mulai dari Rp 0
 | 20 | [`20-gaya-bahasa-berita.md`](20-gaya-bahasa-berita.md) | **Gaya bahasa berita tulis tangan** (650 berita): suara, struktur, petunjuk, pengecoh, aturan menghindari pola; tanpa template kalimat atau tema | Panitia + penulis berita |
 | 21 | [`21-berita-650.md`](21-berita-650.md) | **650 berita tulis tangan** (markdown, pemuat `npm run build-news`, sudah dimuat ke database lokal): isi di `berita-650/`, format, kalibrasi efek, catatan kekurangan | Panitia + penulis berita |
 | 23 | [`23-pos-judi.md`](23-pos-judi.md) | **Pos judi (taruhan saldo)**: bid dari saldo, hasil naik per jawaban benar dan balik modal di target, alur penjaga (lobi, Mulai, +/−, Selesai), SQL, halaman admin | Panitia + developer |
+| 24 | [`24-realtime-ws.md`](24-realtime-ws.md) | **Pemberitahuan perubahan data**: pengganti Supabase Realtime (LISTEN/NOTIFY + WebSocket `/ws` di proses aplikasi), keamanan, deploy, dan cara menguji |
 | 15 | [`15-mesin-berita-v2.md`](15-mesin-berita-v2.md) | Mesin berita: 10–15 aset, event berbasis peluang, pemilihan menurut kondisi pasar, format berita baru (§3a) | Developer |
 | 16 | [`16-sifat-aset.md`](16-sifat-aset.md) | Kamus sifat 30 aset (petunjuk di berita) | Panitia |
 | 8 | [`08-operations.md`](08-operations.md) | Setup, deployment, backup, runbook hari-H, rencana darurat | Panitia + developer |

@@ -19,6 +19,12 @@ services:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: 0.0.0.0
+      # .env.local dari laptop berisi http://localhost:8000, yang tidak terjangkau dari dalam kontainer: server memakai gerbang API
+      # lewat jaringan Docker. Browser tetap memakai alamat publik (NEXT_PUBLIC_* sudah dipanggang saat build).
+      SUPABASE_INTERNAL_URL: http://api-gw:8000
+      # Koneksi LISTEN ke Postgres (role classmeet_listener, tanpa hak tabel). LISTENER_PASSWORD dibuat oleh 10-up.sh di stack/.env dan
+      # dibaca compose saat berjalan; sandi TIDAK masuk image.
+      REALTIME_DB_URL: postgresql://classmeet_listener:${LISTENER_PASSWORD:?jalankan ./10-up.sh --server (membuat LISTENER_PASSWORD)}@db:5432/postgres
     ports:
       - "8111:3000"
     depends_on:

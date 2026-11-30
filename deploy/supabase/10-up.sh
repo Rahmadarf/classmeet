@@ -7,7 +7,10 @@
 #   ./10-up.sh logs       ikuti log
 #   ./10-up.sh studio       nyalakan Studio + postgres-meta sewaktu-waktu (opsional; TIDAK jalan di mode lain)
 #   ./10-up.sh studio-down  matikan Studio + postgres-meta saja
-# Bawaan hanya 5 layanan inti: db api-gw auth rest realtime (+ cloudflared / app sesuai mode). Studio dan meta diberi profil
+#   ./10-up.sh realtime       nyalakan Supabase Realtime lama (opsional; TIDAK dipakai aplikasi lagi sejak 29 Nov)
+#   ./10-up.sh realtime-down  matikan Realtime lama
+# Bawaan hanya 4 layanan inti: db api-gw auth rest (+ cloudflared / app sesuai mode). Pemberitahuan perubahan data memakai
+# LISTEN/NOTIFY Postgres + WebSocket /ws di proses aplikasi (server/index.ts), bukan Realtime. Studio dan meta diberi profil
 # "studio" oleh docker-compose.slim.yml, yang juga melepas dependensi api-gw ke studio (lihat berkas itu).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -45,9 +48,17 @@ case "$MODE" in
     esac
     exit 0 ;;
   studio-down) ensure_slim; dc rm -sf "${OPTIONAL_SERVICES[@]}"; exit 0 ;;
+  realtime)
+    ensure_slim
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "$DB_CONTAINER" 2>/dev/null || echo none)" = "healthy" ] \
+      || die "database belum sehat. Jalankan ./10-up.sh (atau --tunnel) dulu."
+    info "Menyalakan Supabase Realtime lama (opsional) ..."
+    dc up -d --wait "${LEGACY_REALTIME_SERVICES[@]}"
+    exit 0 ;;
+  realtime-down) ensure_slim; dc rm -sf "${LEGACY_REALTIME_SERVICES[@]}"; exit 0 ;;
   up|--tunnel|--server) ;;
   --https) die "mode HTTPS LAN (Caddy) sudah dihapus; pakai --tunnel (Cloudflare Tunnel). Lihat README." ;;
-  *) die "pilihan: up | --tunnel | --server | down | logs | studio | studio-down" ;;
+  *) die "pilihan: up | --tunnel | --server | down | logs | studio | studio-down | realtime | realtime-down" ;;
 esac
 
 # COMPOSE_FILE disetel ulang di SETIAP mode, supaya sisa mode sebelumnya (tunnel/app) tidak terbawa ke mode `up` biasa.
@@ -83,6 +94,15 @@ if [ -n "$(docker ps -q --filter name='^supabase-(studio|meta)$' 2>/dev/null)" ]
   dc rm -sf "${OPTIONAL_SERVICES[@]}" >/dev/null
 fi
 
+# Realtime lama sisa (kontainer dari tumpukan sebelum 29 Nov) dihentikan: aplikasi memakai LISTEN/NOTIFY + /ws.
+if [ -n "$(docker ps -q --filter name='^realtime-dev.supabase-realtime$' 2>/dev/null)" ]; then
+  info "Menghentikan Supabase Realtime lama yang masih menyala (tidak dipakai lagi; ./10-up.sh realtime bila perlu) ..."
+  dc rm -sf "${LEGACY_REALTIME_SERVICES[@]}" >/dev/null
+fi
+
+# LISTENER_PASSWORD harus ada di stack/.env SEBELUM compose dijalankan (mode --server membacanya untuk kontainer app).
+if [ -z "$(get_env LISTENER_PASSWORD || true)" ]; then need openssl; set_env LISTENER_PASSWORD "$(openssl rand -hex 24)"; fi
+
 info "Menjalankan: ${SERVICES[*]} (pertama kali mengunduh image, bisa beberapa GB) ..."
 dc up -d "${SERVICES[@]}"
 
@@ -95,6 +115,11 @@ done
 [ "$(docker inspect -f '{{.State.Health.Status}}' "$DB_CONTAINER" 2>/dev/null || echo none)" = "healthy" ] \
   || die "database belum sehat. Lihat: ./10-up.sh logs"
 
+info "Role pendengar LISTEN dan trigger NOTIFY ..."
+ensure_listener_role
+apply_realtime_triggers
+
 dc ps
 echo
+echo "Aplikasi di laptop (npm run dev / npm start) perlu REALTIME_DB_URL di .env.local: ./50-app-env.sh --realtime >> ../../.env.local"
 echo "Berikutnya: dump dari cloud (./20-dump-cloud.sh) lalu ./30-restore-local.sh"

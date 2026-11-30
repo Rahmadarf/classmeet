@@ -1,8 +1,8 @@
 -- Inventaris database untuk membandingkan cloud dan Docker. Hanya baca. Keluaran: "kunci | nilai" satu baris per
 -- hal; kedua sisi harus sama (kecuali baris yang berawalan "info:").
 select 'tabel public' k, count(*)::text v from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'
-union all select 'fungsi public', count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
-union all select 'trigger public', count(*)::text from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal
+union all select 'fungsi public', count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname not like 'classmeet_notify%' and p.proname <> 'classmeet_event_payload'
+union all select 'trigger public', count(*)::text from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal and t.tgname not like 'classmeet_notify%'
 union all select 'kebijakan RLS', count(*)::text from pg_policies where schemaname = 'public'
 union all select 'tabel RLS aktif', count(*)::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
 union all select 'tabel public tanpa RLS', coalesce(string_agg(c.relname, ',' order by c.relname), '-') from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity

@@ -80,9 +80,12 @@ fi
 info "Job cron ..."
 if [ -s "$DUMP/50-cron.sql" ]; then local_psql -q < "$DUMP/50-cron.sql" >/dev/null; else echo "    (tidak ada job)"; fi
 
-info "Tabel Realtime ..."
+info "Publikasi Realtime lama (dipertahankan agar bisa kembali bila perlu) ..."
 local_psql -q -c "do \$\$ begin if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then create publication supabase_realtime; end if; end \$\$;"
 if [ -s "$DUMP/60-realtime.sql" ]; then local_psql -q < "$DUMP/60-realtime.sql"; fi
+
+ensure_listener_role
+apply_realtime_triggers
 
 info "Memuat ulang skema PostgREST ..."
 local_psql -q -c "notify pgrst, 'reload schema';"

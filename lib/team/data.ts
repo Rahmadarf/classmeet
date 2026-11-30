@@ -32,6 +32,17 @@ export type NewsItem = {
   publishedAt: string;
 };
 
+/** Satu berita tayang menurut id (notifikasi WebSocket hanya membawa `news_id`, bukan judul/isi). */
+export async function fetchNewsById(supabase: Db, newsId: string): Promise<NewsItem | null> {
+  const { data, error } = await supabase
+    .from("news_feed")
+    .select("news_id,title,body,published_at")
+    .eq("news_id", newsId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return { id: data.news_id, title: data.title, body: data.body, publishedAt: data.published_at };
+}
+
 export async function fetchNews(supabase: Db, limit = 30): Promise<NewsItem[] | null> {
   const { data, error } = await supabase
     .from("news_feed")
