@@ -11,10 +11,13 @@ export function ScaledStage({
   children,
   width = 1920,
   height = 1080,
+  transparent = false,
 }: {
   children: ReactNode;
   width?: number;
   height?: number;
+  /** Tanpa latar halaman (mis. maskot yang melayang di atas layar lain). */
+  transparent?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
@@ -33,7 +36,12 @@ export function ScaledStage({
   }, [width, height]);
 
   return (
-    <div ref={host} className="bg-page absolute inset-0 overflow-hidden">
+    <div
+      ref={host}
+      className={
+        transparent ? "absolute inset-0 overflow-hidden" : "bg-page absolute inset-0 overflow-hidden"
+      }
+    >
       <div
         className="absolute top-1/2 left-1/2"
         style={{

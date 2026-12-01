@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DisplayGate } from "@/components/display/game-gate";
+import { parseMascotParam } from "@/lib/display/mascot-poses";
 import { DisplayRotator } from "@/components/display/display-rotator";
 import { fetchLeaderboard, fetchMarketBoard, fetchNewsBoard } from "@/lib/display/data";
 import { fetchGame } from "@/lib/market/data";
@@ -25,7 +26,7 @@ const SCREENS = ["leaderboard", "market", "news", "posts"] as const;
 
 /**
  * Layar ruang publik bergilir: 5 tim teratas, Display pasar, Display berita, Daftar Pos. `?screen=leaderboard|market|news|posts`
- * menahan satu layar (untuk uji dan pemasangan). Tiap layar memuat ulang datanya sendiri di browser.
+ * menahan satu layar (untuk uji dan pemasangan); `?mascot=<pose>` memaksa pose maskot. Tiap layar memuat ulang datanya sendiri di browser.
  */
 async function DisplayContent({ searchParams }: { searchParams: SearchParams }) {
   await connection(); // klien Supabase memakai waktu (JWT): render saat permintaan
@@ -33,6 +34,8 @@ async function DisplayContent({ searchParams }: { searchParams: SearchParams }) 
   const params = await searchParams;
   const raw = Array.isArray(params.screen) ? params.screen[0] : params.screen;
   const pin = SCREENS.find((s) => s === raw);
+  // `?mascot=wave|present|rest|celebrate`: paksa pose maskot (dan status tampilan yang sesuai) untuk uji, tanpa mengubah database.
+  const mascot = parseMascotParam(params.mascot);
 
   const [leaderboard, market, news, posts] = await Promise.all([
     fetchLeaderboard(supabase),
@@ -41,7 +44,10 @@ async function DisplayContent({ searchParams }: { searchParams: SearchParams }) 
     fetchPosts(supabase),
   ]);
   return (
-    <DisplayGate initialState={market?.game.state ?? (await fetchGame(supabase))?.state ?? null}>
+    <DisplayGate
+      previewPose={mascot}
+      initialState={market?.game.state ?? (await fetchGame(supabase))?.state ?? null}
+    >
       <DisplayRotator leaderboard={leaderboard} market={market} news={news} posts={posts ?? []} pin={pin} />
     </DisplayGate>
   );
