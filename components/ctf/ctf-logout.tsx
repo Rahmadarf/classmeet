@@ -2,6 +2,7 @@
 
 import { LogOut } from "lucide-react";
 import { useState } from "react";
+import { useLogoutLocked } from "@/components/ctf/ctf-guard";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,6 +18,8 @@ export function CtfLogoutButton({
   variant?: "secondary" | "soft" | "ghost";
 }) {
   const [busy, setBusy] = useState(false);
+  // Mode ujian ketat: peserta tidak bisa keluar selama kompetisi berjalan (kembali setelah selesai).
+  if (useLogoutLocked()) return null;
   return (
     <Button
       variant={variant}

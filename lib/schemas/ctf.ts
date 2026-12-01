@@ -23,6 +23,36 @@ export const ctfActionSchema = z.object({ action: z.enum(["start", "pause", "res
 /** Majukan jam ke awal sebuah fase (admin_ctf_start_phase). */
 export const startPhaseSchema = z.object({ phaseId: z.number().int().positive() });
 
+/** Detak halaman CTF tim: id perangkat acak (disimpan di peramban). */
+export const heartbeatSchema = z.object({ device: z.string().min(8).max(64) });
+
+/** Laporan kejadian integritas dari peramban; `other_device` hanya dicatat server. Kunci unik per kejadian (kirim ulang aman). */
+export const reportEventSchema = z.object({
+  key: z.string().min(8).max(80),
+  kind: z.enum([
+    "tab_hidden",
+    "window_blur",
+    "fullscreen_exit",
+    "second_tab",
+    "reload",
+    "copy",
+    "paste",
+    "offline",
+  ]),
+  durationMs: z.number().int().min(0).max(86_400_000).optional(),
+});
+
+/** Pengaturan integritas admin: mode dan (opsional) jadwal potongan 1..10 angka 1..10000 (jadwal hanya bisa diubah saat setup). */
+export const integritySchema = z.object({
+  mode: z.enum(["off", "log", "strict"]),
+  steps: z.array(z.number().int().min(1).max(10_000)).min(1).max(10).optional(),
+});
+
+export const voidViolationSchema = z.object({
+  eventId: z.number().int().positive(),
+  reason: z.string().trim().min(3).max(300),
+});
+
 export const adjustScoreSchema = z.object({
   teamId: z.uuid(),
   delta: z

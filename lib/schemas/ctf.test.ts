@@ -3,6 +3,10 @@ import {
   adjustScoreSchema,
   announcementSchema,
   ctfActionSchema,
+  heartbeatSchema,
+  integritySchema,
+  reportEventSchema,
+  voidViolationSchema,
   startPhaseSchema,
   phasesSchema,
   saveChallengeSchema,
@@ -105,5 +109,40 @@ describe("saveChallengeSchema", () => {
     expect(saveChallengeSchema.safeParse({ ...base, category: "lain" }).success).toBe(false);
     expect(saveChallengeSchema.safeParse({ ...base, points: 10_001 }).success).toBe(false);
     expect(saveChallengeSchema.safeParse({ ...base, title: "  " }).success).toBe(false);
+  });
+});
+
+describe("skema integritas", () => {
+  it("heartbeat: id perangkat 8..64 karakter", () => {
+    expect(heartbeatSchema.safeParse({ device: "perangkat-1" }).success).toBe(true);
+    expect(heartbeatSchema.safeParse({ device: "abc" }).success).toBe(false);
+    expect(heartbeatSchema.safeParse({ device: "x".repeat(65) }).success).toBe(false);
+  });
+  it("laporan: jenis dikenal, kunci 8..80, other_device ditolak (hanya server)", () => {
+    expect(reportEventSchema.safeParse({ key: "kunci-uji-1", kind: "tab_hidden" }).success).toBe(true);
+    expect(reportEventSchema.safeParse({ key: "kunci-uji-1", kind: "copy", durationMs: 1500 }).success).toBe(
+      true,
+    );
+    expect(reportEventSchema.safeParse({ key: "kunci-uji-1", kind: "other_device" }).success).toBe(false);
+    expect(reportEventSchema.safeParse({ key: "pendek", kind: "copy" }).success).toBe(false);
+    expect(reportEventSchema.safeParse({ key: "kunci-uji-1", kind: "copy", durationMs: -1 }).success).toBe(
+      false,
+    );
+  });
+  it("pengaturan: mode dikenal; jadwal 1..10 angka 1..10000", () => {
+    expect(integritySchema.safeParse({ mode: "strict" }).success).toBe(true);
+    expect(integritySchema.safeParse({ mode: "log", steps: [25, 50] }).success).toBe(true);
+    expect(integritySchema.safeParse({ mode: "ngawur" }).success).toBe(false);
+    expect(integritySchema.safeParse({ mode: "strict", steps: [] }).success).toBe(false);
+    expect(integritySchema.safeParse({ mode: "strict", steps: [0] }).success).toBe(false);
+    expect(integritySchema.safeParse({ mode: "strict", steps: [10_001] }).success).toBe(false);
+    expect(
+      integritySchema.safeParse({ mode: "strict", steps: Array.from({ length: 11 }, () => 5) }).success,
+    ).toBe(false);
+  });
+  it("batal pelanggaran: id positif dan alasan minimal 3 huruf", () => {
+    expect(voidViolationSchema.safeParse({ eventId: 4, reason: "salah deteksi" }).success).toBe(true);
+    expect(voidViolationSchema.safeParse({ eventId: 0, reason: "salah deteksi" }).success).toBe(false);
+    expect(voidViolationSchema.safeParse({ eventId: 4, reason: "ab" }).success).toBe(false);
   });
 });

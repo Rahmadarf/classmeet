@@ -515,7 +515,7 @@ Tabel ini tanpa kebijakan `select`: hanya terbaca lewat `get_leaderboard()`.
 
 ### 3.12b Modul CTF (`ctf_*`)
 
-Dibuat oleh `scripts/sql/ctf.sql` (idempoten; uji: `scripts/sql/test-ctf.sql`). Tabel: `ctf_event`, `ctf_phases`, `ctf_challenges`, `ctf_challenge_flags`, `ctf_hints`, `ctf_hint_unlocks`, `ctf_submissions`, `ctf_solves`, `ctf_adjustments`, `ctf_announcements`, `ctf_challenge_requires` (prasyarat soal berantai, v2), `ctf_terminal_files`, `ctf_terminal_scripts`, `ctf_terminal_log` (tipe soal terminal; kind `terminal` di `ctf_challenges`). Kolom v2: `ctf_event.decay_pct/decay_floor_pct/first_blood_pct/scoreboard_frozen_at`, `ctf_solves.solve_rank/bonus_points/base_awarded`. RLS aktif tanpa grant ke klien; semua akses lewat RPC. Rincian, aturan skor/jam/hint, dan daftar RPC: `docs/22-ctf.md`.
+Dibuat oleh `scripts/sql/ctf.sql` (idempoten; uji: `scripts/sql/test-ctf.sql`). Tabel: `ctf_event`, `ctf_phases`, `ctf_challenges`, `ctf_challenge_flags`, `ctf_hints`, `ctf_hint_unlocks`, `ctf_submissions`, `ctf_solves`, `ctf_adjustments`, `ctf_announcements`, `ctf_challenge_requires` (prasyarat soal berantai, v2), `ctf_terminal_files`, `ctf_terminal_scripts`, `ctf_terminal_log` (tipe soal terminal; kind `terminal` di `ctf_challenges`). Kolom v2: `ctf_event.decay_pct/decay_floor_pct/first_blood_pct/scoreboard_frozen_at`, `ctf_solves.solve_rank/bonus_points/base_awarded`. RLS aktif tanpa grant ke klien; semua akses lewat RPC. Integritas peserta (opsional, `scripts/sql/ctf-integrity.sql`, sesudah `ctf.sql`): kolom `ctf_event.lockdown/violation_steps`, tabel `ctf_sessions` dan `ctf_integrity_events`. Rincian, aturan skor/jam/hint, dan daftar RPC: `docs/22-ctf.md`.
 
 ### 3.12a `submission_contests` dan `submissions` (pengumpulan lomba hari pertama)
 

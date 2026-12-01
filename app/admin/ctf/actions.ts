@@ -11,12 +11,14 @@ import {
   ctfActionSchema,
   freezeSchema,
   importChallengesSchema,
+  integritySchema,
   phasesSchema,
   runTerminalSchema,
   saveChallengeSchema,
   scoringSchema,
   startPhaseSchema,
   testFlagSchema,
+  voidViolationSchema,
 } from "@/lib/schemas/ctf";
 import type { ActionResult } from "@/lib/schemas/common";
 import type { Json } from "@/lib/supabase/database.types";
@@ -264,4 +266,27 @@ export async function runAdminTerminal(
       truncated: r.truncated === true,
     },
   };
+}
+
+/** Mode integritas (off/log/strict) dan jadwal potongan. Mode boleh kapan saja; jadwal hanya sebelum kompetisi mulai (database menolak sesudahnya). */
+export async function saveIntegrity(input: unknown): Promise<ActionResult> {
+  const parsed = integritySchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_ctf_save_integrity", {
+    p: { mode: parsed.data.mode, ...(parsed.data.steps ? { steps: parsed.data.steps } : {}) } as Json,
+  });
+  return error ? failed("admin_ctf_save_integrity", error) : { ok: true, data: undefined };
+}
+
+/** Batalkan satu pelanggaran (salah deteksi): poin dikembalikan, hitungan berkurang, tercatat di audit. Alasan wajib. */
+export async function voidViolation(input: unknown): Promise<ActionResult> {
+  const parsed = voidViolationSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_ctf_void_violation", {
+    p_event: parsed.data.eventId,
+    p_reason: parsed.data.reason,
+  });
+  return error ? failed("admin_ctf_void_violation", error) : { ok: true, data: undefined };
 }

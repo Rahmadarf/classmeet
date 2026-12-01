@@ -262,6 +262,14 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
     }
     case "ctf_phases_saved":
       return "Fase kompetisi CTF diatur";
+    case "ctf_phase_started":
+      return `Fase CTF dimulai lebih awal: ${str(p.phase)}${str(p.from_phase) ? ` (dari ${str(p.from_phase)})` : ""}, ${Math.round(num(p.skipped_sec) / 60)} menit dilewati`;
+    case "ctf_integrity_saved":
+      return `Integritas CTF diatur: mode ${str(p.mode)}${Array.isArray(p.steps) ? `, potongan ${p.steps.map(String).join("/")}` : ""}`;
+    case "ctf_violation":
+      return `${team} melanggar aturan CTF (${str(p.kind)}), pelanggaran ke-${num(p.n)}${num(p.penalty) > 0 ? `, −${num(p.penalty)} poin` : ""}`;
+    case "ctf_violation_voided":
+      return `Pelanggaran ke-${num(p.n)} ${team} dibatalkan (${num(p.refund)} poin kembali) · alasan: ${str(p.reason)}`;
     case "ctf_challenge_saved": {
       const changed = Array.isArray(p.changed) ? p.changed.map(String).join(", ") : "";
       const why = str(p.reason) ? ` · alasan: ${str(p.reason)}` : "";

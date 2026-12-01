@@ -1688,6 +1688,10 @@ export type Database = {
         Args: { p_publish?: boolean; p_rows: Json }
         Returns: Json
       }
+      admin_ctf_integrity: {
+        Args: never
+        Returns: Json
+      }
       admin_ctf_list_challenges: {
         Args: never
         Returns: Json
@@ -1720,6 +1724,10 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: Json
       }
+      admin_ctf_save_integrity: {
+        Args: { p: Json }
+        Returns: Json
+      }
       admin_ctf_save_scoring: {
         Args: { p: Json }
         Returns: Json
@@ -1740,6 +1748,10 @@ export type Database = {
         Args: { p_phase: number }
         Returns: Json
       }
+      admin_ctf_void_violation: {
+        Args: { p_event: number; p_reason: string }
+        Returns: number
+      }
       admin_ctf_submissions: {
         Args: { p_limit?: number }
         Returns: Json
@@ -1758,6 +1770,18 @@ export type Database = {
       }
       ctf_get_state: {
         Args: never
+        Returns: Json
+      }
+      ctf_heartbeat: {
+        Args: { p_device: string }
+        Returns: Json
+      }
+      ctf_integrity_get: {
+        Args: never
+        Returns: Json
+      }
+      ctf_report_event: {
+        Args: { p_duration_ms?: number; p_key: string; p_kind: string }
         Returns: Json
       }
       ctf_leaderboard: {

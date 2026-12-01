@@ -1,6 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
-import { DEFAULT_HOST, DEFAULT_START_DIR, DEFAULT_USER, type AdminTerminal, type TerminalConfig } from "./terminal";
+import {
+  DEFAULT_STEPS,
+  MODE_KEYS,
+  type EventKind,
+  type IntegrityMode,
+  type IntegrityState,
+  type ReportOutcome,
+} from "./integrity";
+import {
+  DEFAULT_HOST,
+  DEFAULT_START_DIR,
+  DEFAULT_USER,
+  type AdminTerminal,
+  type TerminalConfig,
+} from "./terminal";
 import {
   DEFAULT_SCORING,
   type ActivityItem,
@@ -41,11 +55,13 @@ const strOrNull = (v: unknown): string | null => (typeof v === "string" ? v : nu
 const int = (v: unknown): number => (typeof v === "number" ? v : Number(v) || 0);
 const intOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : int(v));
 const bool = (v: unknown): boolean => v === true;
-const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const strList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
 const mapPrereqs = (v: unknown): Prerequisite[] =>
   arr(v).map((r) => ({ id: str(r.id), title: str(r.title), solved: bool(r.solved) }));
-const mapLockReason = (v: unknown): LockReason | null => (v === "phase" || v === "chain" || v === "both" ? v : null);
+const mapLockReason = (v: unknown): LockReason | null =>
+  v === "phase" || v === "chain" || v === "both" ? v : null;
 
 export function mapClock(j: Json): CtfClock {
   const o = obj(j);
@@ -60,7 +76,12 @@ export function mapClock(j: Json): CtfClock {
     remainingSec: int(o.remaining_sec),
     serverNowMs: int(o.server_now_ms),
     phase: phase
-      ? { id: int(phase.id), name: str(phase.name), hintsFree: bool(phase.hints_free), endsInSec: int(phase.ends_in_sec) }
+      ? {
+          id: int(phase.id),
+          name: str(phase.name),
+          hintsFree: bool(phase.hints_free),
+          endsInSec: int(phase.ends_in_sec),
+        }
       : null,
     phases: arr(o.phases).map((p) => ({
       id: int(p.id),
@@ -104,7 +125,8 @@ export function mapChallengeItem(o: Obj): ChallengeItem {
   };
 }
 
-const mapAttachments = (v: unknown): Attachment[] => arr(v).map((a) => ({ url: str(a.url), label: str(a.label) }));
+const mapAttachments = (v: unknown): Attachment[] =>
+  arr(v).map((a) => ({ url: str(a.url), label: str(a.label) }));
 const mapOptions = (config: unknown): string[] => {
   const o = obj(config).options;
   return Array.isArray(o) ? o.map(String) : [];
@@ -161,15 +183,13 @@ export function mapChallengeDetail(j: Json): ChallengeDetail {
     requires: mapPrereqs(o.requires),
     unlocks: arr(o.unlocks).map((u) => ({ id: str(u.id), title: str(u.title) })),
     attempts: int(o.attempts),
-    hints: arr(o.hints).map(
-      (h): HintView => ({
-        level: int(h.level),
-        cost: int(h.cost),
-        unlocked: bool(h.unlocked),
-        costPaid: intOrNull(h.cost_paid),
-        body: strOrNull(h.body),
-      }),
-    ),
+    hints: arr(o.hints).map((h): HintView => ({
+      level: int(h.level),
+      cost: int(h.cost),
+      unlocked: bool(h.unlocked),
+      costPaid: intOrNull(h.cost_paid),
+      body: strOrNull(h.body),
+    })),
   };
 }
 
@@ -304,30 +324,31 @@ export async function fetchAdminCtfOverview(supabase: Db): Promise<AdminCtfOverv
 export type AdminCtfChallengesPage = { clock: CtfClock; rows: AdminChallengeRow[] };
 
 export async function fetchAdminCtfChallenges(supabase: Db): Promise<AdminCtfChallengesPage | null> {
-  const [clock, list] = await Promise.all([supabase.rpc("ctf_get_state"), supabase.rpc("admin_ctf_list_challenges")]);
+  const [clock, list] = await Promise.all([
+    supabase.rpc("ctf_get_state"),
+    supabase.rpc("admin_ctf_list_challenges"),
+  ]);
   if (clock.error || list.error) return null;
   return {
     clock: mapClock(clock.data),
-    rows: arr(list.data).map(
-      (c): AdminChallengeRow => ({
-        id: str(c.id),
-        title: str(c.title),
-        category: str(c.category) as CtfCategory,
-        difficulty: str(c.difficulty) as CtfDifficulty,
-        points: int(c.points),
-        kind: str(c.kind) as CtfKind,
-        status: str(c.status) as CtfStatus,
-        unlockMode: str(c.unlock_mode) === "phase" ? "phase" : "open",
-        phaseId: intOrNull(c.phase_id),
-        phaseName: strOrNull(c.phase_name),
-        pointsNow: c.points_now === undefined ? int(c.points) : int(c.points_now),
-        requires: strList(c.requires),
-        flags: int(c.flags),
-        hints: int(c.hints),
-        solves: int(c.solves),
-        attempts: int(c.attempts),
-      }),
-    ),
+    rows: arr(list.data).map((c): AdminChallengeRow => ({
+      id: str(c.id),
+      title: str(c.title),
+      category: str(c.category) as CtfCategory,
+      difficulty: str(c.difficulty) as CtfDifficulty,
+      points: int(c.points),
+      kind: str(c.kind) as CtfKind,
+      status: str(c.status) as CtfStatus,
+      unlockMode: str(c.unlock_mode) === "phase" ? "phase" : "open",
+      phaseId: intOrNull(c.phase_id),
+      phaseName: strOrNull(c.phase_name),
+      pointsNow: c.points_now === undefined ? int(c.points) : int(c.points_now),
+      requires: strList(c.requires),
+      flags: int(c.flags),
+      hints: int(c.hints),
+      solves: int(c.solves),
+      attempts: int(c.attempts),
+    })),
   };
 }
 
@@ -351,7 +372,12 @@ export async function fetchAdminCtfChallenge(supabase: Db, id: string): Promise<
     unlockMode: str(o.unlock_mode) === "phase" ? "phase" : "open",
     status: str(o.status) as CtfStatus,
     flags: Array.isArray(o.flags) ? o.flags.map(String) : [],
-    hints: arr(o.hints).map((h) => ({ level: int(h.level), body: str(h.body), cost: int(h.cost), unlocks: int(h.unlocks) })),
+    hints: arr(o.hints).map((h) => ({
+      level: int(h.level),
+      body: str(h.body),
+      cost: int(h.cost),
+      unlocks: int(h.unlocks),
+    })),
     requires: strList(o.requires),
     terminal: str(o.kind) === "terminal" ? mapAdminTerminal(o.terminal) : null,
     solves: int(o.solves),
@@ -359,7 +385,11 @@ export async function fetchAdminCtfChallenge(supabase: Db, id: string): Promise<
   };
 }
 
-export type AdminCtfMonitor = { leaderboard: LeaderRow[]; submissions: AdminSubmissionRow[]; terminalLog: AdminTerminalLogRow[] };
+export type AdminCtfMonitor = {
+  leaderboard: LeaderRow[];
+  submissions: AdminSubmissionRow[];
+  terminalLog: AdminTerminalLogRow[];
+};
 
 export function mapTerminalLog(j: Json): AdminTerminalLogRow[] {
   return arr(j).map((l) => ({
@@ -435,5 +465,107 @@ export async function fetchAdminCtfResults(supabase: Db): Promise<AdminCtfResult
         createdAt: str(a.created_at),
       })),
     },
+  };
+}
+
+// ---------- integritas peserta (scripts/sql/ctf-integrity.sql) ----------
+const mapMode = (v: unknown): IntegrityMode =>
+  MODE_KEYS.includes(v as IntegrityMode) ? (v as IntegrityMode) : "off";
+const mapSteps = (v: unknown): number[] => {
+  const a = Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+  return a.length > 0 ? a : [...DEFAULT_STEPS];
+};
+
+/** Keadaan integritas tim (dari ctf_integrity_get atau ctf_heartbeat). */
+export function mapIntegrity(j: Json): IntegrityState {
+  const o = obj(j);
+  return {
+    mode: mapMode(o.mode),
+    steps: mapSteps(o.steps),
+    state: str(o.state) as CtfState,
+    violations: int(o.violations),
+    nextPenalty: int(o.next_penalty),
+    deducted: int(o.deducted),
+  };
+}
+
+export function mapReportOutcome(j: Json): ReportOutcome {
+  const o = obj(j);
+  return {
+    recorded: bool(o.recorded),
+    counted: bool(o.counted),
+    merged: bool(o.merged),
+    n: intOrNull(o.n),
+    penalty: int(o.penalty),
+    violations: int(o.violations),
+    nextPenalty: int(o.next_penalty),
+  };
+}
+
+export async function fetchCtfIntegrity(supabase: Db): Promise<IntegrityState | null> {
+  const { data, error } = await supabase.rpc("ctf_integrity_get");
+  return error ? null : mapIntegrity(data);
+}
+
+export type AdminIntegrityTeam = {
+  teamId: string;
+  team: string;
+  violations: number;
+  deducted: number;
+  events: number;
+  lastSeen: string | null;
+  lastEventAt: string | null;
+};
+export type AdminIntegrityEvent = {
+  id: number;
+  teamId: string;
+  team: string;
+  kind: EventKind;
+  n: number | null;
+  penalty: number;
+  merged: boolean;
+  durationMs: number | null;
+  voidedAt: string | null;
+  voidReason: string | null;
+  createdAt: string;
+};
+export type AdminIntegrity = {
+  mode: IntegrityMode;
+  steps: number[];
+  state: CtfState;
+  teams: AdminIntegrityTeam[];
+  events: AdminIntegrityEvent[];
+};
+
+export async function fetchAdminCtfIntegrity(supabase: Db): Promise<AdminIntegrity | null> {
+  const { data, error } = await supabase.rpc("admin_ctf_integrity");
+  if (error) return null;
+  const o = obj(data);
+  return {
+    mode: mapMode(o.mode),
+    steps: mapSteps(o.steps),
+    state: str(o.state) as CtfState,
+    teams: arr(o.teams).map((t) => ({
+      teamId: str(t.team_id),
+      team: str(t.team),
+      violations: int(t.violations),
+      deducted: int(t.deducted),
+      events: int(t.events),
+      lastSeen: strOrNull(t.last_seen),
+      lastEventAt: strOrNull(t.last_event_at),
+    })),
+    events: arr(o.events).map((e) => ({
+      id: int(e.id),
+      teamId: str(e.team_id),
+      team: str(e.team),
+      kind: str(e.kind) as EventKind,
+      n: intOrNull(e.n),
+      penalty: int(e.penalty),
+      merged: bool(e.merged),
+      durationMs: intOrNull(e.duration_ms),
+      voidedAt: strOrNull(e.voided_at),
+      voidReason: strOrNull(e.void_reason),
+      createdAt: str(e.created_at),
+    })),
   };
 }

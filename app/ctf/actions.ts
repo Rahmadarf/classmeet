@@ -1,14 +1,27 @@
 "use server";
 
+import { mapIntegrity, mapReportOutcome } from "@/lib/ctf/data";
+import type { IntegrityState, ReportOutcome } from "@/lib/ctf/integrity";
 import { parseCommandLine } from "@/lib/ctf/terminal";
 import { mapRpcError } from "@/lib/errors";
 import type { HintView, SubmitOutcome } from "@/lib/ctf/view";
 import type { ActionResult } from "@/lib/schemas/common";
-import { runTerminalSchema, submitFlagSchema, unlockHintSchema } from "@/lib/schemas/ctf";
+import {
+  heartbeatSchema,
+  reportEventSchema,
+  runTerminalSchema,
+  submitFlagSchema,
+  unlockHintSchema,
+} from "@/lib/schemas/ctf";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
-const INVALID = { ok: false, message: "Input tidak valid.", code: "invalid_input", retryable: false } as const;
+const INVALID = {
+  ok: false,
+  message: "Input tidak valid.",
+  code: "invalid_input",
+  retryable: false,
+} as const;
 
 /**
  * Kirim jawaban/flag (`ctf_submit_flag`). Memakai sesi pengguna (bukan service role), jadi `auth.uid()` di database adalah
@@ -26,7 +39,8 @@ export async function submitFlag(input: unknown): Promise<ActionResult<SubmitOut
   });
   if (error || !data || typeof data !== "object" || Array.isArray(data)) {
     const mapped = mapRpcError(error ?? { message: "empty" });
-    if (!mapped.code && !mapped.retryable) console.error("[ctf_submit_flag] galat tak terduga:", error?.message);
+    if (!mapped.code && !mapped.retryable)
+      console.error("[ctf_submit_flag] galat tak terduga:", error?.message);
     return { ok: false, ...mapped };
   }
   const r = data as Record<string, unknown>;
@@ -43,7 +57,8 @@ export async function submitFlag(input: unknown): Promise<ActionResult<SubmitOut
       },
     };
   }
-  if (r.result === "incorrect") return { ok: true, data: { result: "incorrect", attempts: Number(r.attempts) || 0 } };
+  if (r.result === "incorrect")
+    return { ok: true, data: { result: "incorrect", attempts: Number(r.attempts) || 0 } };
   return { ok: true, data: { result: "already_solved" } };
 }
 
@@ -59,14 +74,21 @@ export async function unlockHint(input: unknown): Promise<ActionResult<HintView>
   });
   if (error || !data || typeof data !== "object" || Array.isArray(data)) {
     const mapped = mapRpcError(error ?? { message: "empty" });
-    if (!mapped.code && !mapped.retryable) console.error("[ctf_unlock_hint] galat tak terduga:", error?.message);
+    if (!mapped.code && !mapped.retryable)
+      console.error("[ctf_unlock_hint] galat tak terduga:", error?.message);
     return { ok: false, ...mapped };
   }
   const r = data as Record<string, unknown>;
   const paid = Number(r.cost_paid) || 0;
   return {
     ok: true,
-    data: { level: Number(r.level) || parsed.data.level, cost: paid, unlocked: true, costPaid: paid, body: typeof r.body === "string" ? r.body : null },
+    data: {
+      level: Number(r.level) || parsed.data.level,
+      cost: paid,
+      unlocked: true,
+      costPaid: paid,
+      body: typeof r.body === "string" ? r.body : null,
+    },
   };
 }
 
@@ -83,7 +105,8 @@ export async function runTerminal(input: unknown): Promise<ActionResult<Terminal
   if (!parsed.success) return INVALID;
   const cmd = parseCommandLine(parsed.data.line);
   if (!cmd.ok) return { ok: true, data: { output: cmd.error, cwd: parsed.data.cwd, truncated: false } };
-  if (cmd.pipeline.length === 0) return { ok: true, data: { output: "", cwd: parsed.data.cwd, truncated: false } };
+  if (cmd.pipeline.length === 0)
+    return { ok: true, data: { output: "", cwd: parsed.data.cwd, truncated: false } };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("ctf_terminal_exec", {
@@ -94,12 +117,57 @@ export async function runTerminal(input: unknown): Promise<ActionResult<Terminal
   });
   if (error || !data || typeof data !== "object" || Array.isArray(data)) {
     const mapped = mapRpcError(error ?? { message: "empty" });
-    if (!mapped.code && !mapped.retryable) console.error("[ctf_terminal_exec] galat tak terduga:", error?.message);
+    if (!mapped.code && !mapped.retryable)
+      console.error("[ctf_terminal_exec] galat tak terduga:", error?.message);
     return { ok: false, ...mapped };
   }
   const r = data as Record<string, unknown>;
   return {
     ok: true,
-    data: { output: typeof r.output === "string" ? r.output : "", cwd: typeof r.cwd === "string" ? r.cwd : parsed.data.cwd, truncated: r.truncated === true },
+    data: {
+      output: typeof r.output === "string" ? r.output : "",
+      cwd: typeof r.cwd === "string" ? r.cwd : parsed.data.cwd,
+      truncated: r.truncated === true,
+    },
   };
+}
+
+/**
+ * Detak halaman CTF tim (±20 detik): mendaftarkan perangkat utama dan mengembalikan mode, jadwal potongan, hitungan pelanggaran,
+ * dan keadaan jam. Mode `off` berarti penjaga tidak aktif. Tidak pernah memotong poin kecuali perangkat kedua terdeteksi.
+ */
+export async function ctfHeartbeat(input: unknown): Promise<ActionResult<IntegrityState>> {
+  const parsed = heartbeatSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("ctf_heartbeat", { p_device: parsed.data.device });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+    const mapped = mapRpcError(error ?? { message: "empty" });
+    if (!mapped.code && !mapped.retryable)
+      console.error("[ctf_heartbeat] galat tak terduga:", error?.message);
+    return { ok: false, ...mapped };
+  }
+  return { ok: true, data: mapIntegrity(data) };
+}
+
+/**
+ * Lapor satu kejadian integritas (pindah tab/window, keluar layar penuh, tab kedua, atau kejadian yang hanya dicatat). Database
+ * yang memutuskan dihitung atau tidak, nominal potongan, dan batas skor 0; `key` unik per kejadian sehingga kirim ulang aman.
+ */
+export async function reportCtfEvent(input: unknown): Promise<ActionResult<ReportOutcome>> {
+  const parsed = reportEventSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("ctf_report_event", {
+    p_key: parsed.data.key,
+    p_kind: parsed.data.kind,
+    ...(parsed.data.durationMs !== undefined ? { p_duration_ms: parsed.data.durationMs } : {}),
+  });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+    const mapped = mapRpcError(error ?? { message: "empty" });
+    if (!mapped.code && !mapped.retryable)
+      console.error("[ctf_report_event] galat tak terduga:", error?.message);
+    return { ok: false, ...mapped };
+  }
+  return { ok: true, data: mapReportOutcome(data) };
 }

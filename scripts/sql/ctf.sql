@@ -1937,6 +1937,9 @@ begin
   delete from ctf_adjustments where true;
   delete from ctf_announcements where true;
   delete from ctf_terminal_log where true;
+  -- Integritas (ctf-integrity.sql, opsional): kejadian dan sesi ikut dibersihkan bila tabelnya ada.
+  if to_regclass('public.ctf_integrity_events') is not null then execute 'delete from public.ctf_integrity_events where true'; end if;
+  if to_regclass('public.ctf_sessions') is not null then execute 'delete from public.ctf_sessions where true'; end if;
   update ctf_event set state = 'setup', started_at = null, paused_at = null, ended_at = null, total_paused_sec = 0,
                        scoreboard_frozen_at = null, updated_at = now() where id;
 

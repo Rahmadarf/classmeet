@@ -54,6 +54,7 @@ const MESSAGES: Record<string, string> = {
   ctf_finished: "Kompetisi CTF sudah selesai.",
   ctf_running: "Tidak bisa dilakukan saat kompetisi sedang berlangsung.",
   ctf_locked: "Pengaturan ini hanya bisa diubah sebelum kompetisi dimulai.",
+  event_not_found: "Kejadian tidak ditemukan, atau sudah dibatalkan.",
   phase_not_ahead: "Fase ini sedang berjalan atau sudah lewat. Jam tidak bisa dimundurkan.",
   challenge_not_found: "Challenge tidak ditemukan.",
   challenge_locked: "Challenge ini belum dibuka.",
