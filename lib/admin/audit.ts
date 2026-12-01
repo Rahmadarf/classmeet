@@ -80,6 +80,9 @@ export function categoryOf(action: string): AuditCategory {
   if (
     [
       "save_news",
+      "import_news",
+      "delete_news",
+      "delete_all_news",
       "set_news_ready",
       "news_launch_failed",
       "set_news_settings",
@@ -185,6 +188,12 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       return `${post} ${p.is_open === true ? "jadi Tersedia" : "jadi Tidak tersedia"}`;
     case "save_news":
       return "Berita disimpan";
+    case "delete_news":
+      return `Berita dihapus: ${str(p.title)}`;
+    case "delete_all_news":
+      return `Semua berita draf dan siap dihapus: ${num(p.removed)} berita`;
+    case "import_news":
+      return `Berita diimpor: ${num(p.added)} ditambah, ${num(p.skipped)} dilewati${num(p.removed) > 0 ? `, ${num(p.removed)} lama diganti` : ""}${p.ready === true ? " (ditandai siap)" : ""}`;
     case "set_news_ready":
       return p.ready === true ? "Berita ditandai siap" : "Berita dikeluarkan dari kumpulan";
     case "news_launch_failed":

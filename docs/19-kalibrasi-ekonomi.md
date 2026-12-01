@@ -43,6 +43,6 @@ Dari simulasi ×2 (selisih 2 %), pembeli analisa yang rasional membeli bila laba
 
 ## 5. Yang perlu dilakukan setelah mengubah `effectScale`
 
-1. `npm run generate-news` (mengganti `scripts/data/news-pool.json` dan `docs/14`), lalu muat ulang kumpulan ke database saat game `setup` (`npm run load-news -- --replace`).
+1. `npm run generate-news` (mengganti `scripts/data/news-pool.json` dan `docs/14`), lalu muat ulang kumpulan ke database saat game `setup` lewat Impor berita di halaman admin Berita (CSV dari spreadsheet; `npm run load-news` dihapus 29 Nov).
 2. Jalankan `scripts/sim-news-engine.sh 3 80 0.42 100` (kesehatan harga) dan `npx tsx scripts/sim-strategy.ts --grid` (keuntungan strategi).
 3. Pita kekuatan di laporan analisa (`STRENGTH_BANDS`) mengikuti sebaran efek; sesuaikan bila skala berubah.

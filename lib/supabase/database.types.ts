@@ -1158,6 +1158,12 @@ export type Database = {
       admin_skip_news: { Args: Record<PropertyKey, never>; Returns: string }
       admin_rename_team: { Args: { p_name: string; p_team_id: string }; Returns: string }
       admin_rotate_team_qr: { Args: { p_team_id: string }; Returns: string }
+      admin_delete_all_news: { Args: never; Returns: number }
+      admin_delete_news: { Args: { p_news_id: string }; Returns: undefined }
+      admin_import_news: {
+        Args: { p_items: Json; p_ready?: boolean; p_replace?: boolean }
+        Returns: Json
+      }
       admin_save_news: {
         Args: {
           p_body: string
