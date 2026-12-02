@@ -19,7 +19,7 @@ declare
   v_e text;
 begin
   -- ---- trigger per tabel ----
-  perform pg_temp.ok((select count(*) from pg_trigger where tgname like 'classmeet_notify%' and not tgisinternal) = 7, '7 trigger classmeet_notify terpasang');
+  perform pg_temp.ok((select count(*) from pg_trigger where tgname like 'classmeet_notify%' and tgname not like 'classmeet_notify_gamble%' and not tgisinternal) = 7, '7 trigger classmeet_notify terpasang (trigger pos judi, classmeet_notify_gamble_*, diuji di test-judi-cards.sql)');
   perform pg_temp.ok((select bool_and((tgtype & 1) = 0) from pg_trigger where tgname in ('classmeet_notify_assets', 'classmeet_notify_game_settings', 'classmeet_notify_posts')),
                      'assets, game_settings, posts: per pernyataan (satu notifikasi per transaksi, bukan per baris)');
   perform pg_temp.ok((select bool_and((tgtype & 1) = 1) from pg_trigger where tgname in ('classmeet_notify_payouts', 'classmeet_notify_news_feed')),

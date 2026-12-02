@@ -1,9 +1,9 @@
 -- Tes SQL pos judi (scripts/sql/judi.sql). Berjalan di dalam transaksi yang di-ROLLBACK: tidak ada data, status game, atau akun uji yang tersisa.
 --   docker exec -i supabase-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q < scripts/sql/test-judi.sql
--- Syarat: pic-lomba.sql, judi.sql, dan game-reset.sql sudah dimuat; ada minimal satu admin.
+-- Syarat: pic-lomba.sql, judi.sql, judi-cards.sql, dan game-reset.sql sudah dimuat; ada minimal satu admin.
 -- Yang dibuktikan: rumus persen (0 benar, tepat target, di atas target, batas atas); bid memotong saldo; keluar saat lobi mengembalikan;
--- idempotensi request_id; satu bid aktif per tim; ronde tak bisa dimasuki sesudah Mulai; kurangi di 0 ditolak; Selesai mengkreditkan sesuai
--- rumus (idempoten); penjaga pos lain, pos rally, dan tim ditolak; konfigurasi dikunci ke ronde; batalkan mengembalikan bid; reset game
+-- idempotensi request_id; satu bid aktif per tim; ronde tak bisa dimasuki sesudah Mulai; kurangi di 0 ditolak; Selesai menetapkan hasil dan
+-- gamble_claim mengkreditkan sesuai rumus (idempoten); penjaga pos lain, pos rally, dan tim ditolak; konfigurasi dikunci ke ronde; batalkan mengembalikan bid; reset game
 -- membersihkan; klien tidak bisa menyentuh tabel langsung.
 begin;
 set client_min_messages = notice;
@@ -52,6 +52,8 @@ declare
 begin
   select id into v_admin from profiles where role = 'admin' limit 1;
   perform pg_temp.ok(v_admin is not null, 'ada akun admin');
+  -- isolasi dari data sungguhan: hasil judi yang belum diambil dianggap sudah diambil, di dalam transaksi ini saja (di-ROLLBACK)
+  update gamble_entries set claimed_at = now() where status = 'settled' and claimed_at is null;
 
   perform pg_temp.mkuser(c_g1, 'ujijudi1', 'guard');
   perform pg_temp.mkuser(c_g2, 'ujijudi2', 'guard');
@@ -81,7 +83,7 @@ begin
   perform pg_temp.expect_err($q$select public.admin_gamble_save_config(11, 1000, 30000, 10000, 500000)$q$, 'config_invalid');
   perform pg_temp.expect_err($q$select public.admin_gamble_save_config(5, 1000, 9000, 10000, 500000)$q$, 'config_invalid');
   perform pg_temp.expect_err($q$select public.admin_gamble_save_config(5, 1000, 30000, 600000, 500000)$q$, 'config_invalid');
-  perform public.admin_gamble_save_config(5, 1000, 30000, 10000, 500000);
+  perform public.admin_gamble_save_config(5, 1000, 30000, 10000, 500000, 'manual', null);   -- alur +/- (mode kartu diuji di test-judi-cards.sql)
   perform pg_temp.ok((public.admin_gamble_get()->'config'->>'base_bps')::int = 5000, 'konfigurasi tersimpan, base 50%');
   perform pg_temp.as_user(c_t1);
   perform pg_temp.expect_err($q$select public.admin_gamble_save_config(5, 1000, 30000, 10000, 500000)$q$, 'forbidden');
@@ -190,12 +192,17 @@ begin
   perform pg_temp.set_state('paused');
   v_r := public.gamble_settle(v_round);
   perform pg_temp.ok(v_r->>'status' = 'settled', 'ronde selesai');
+  perform pg_temp.ok(pg_temp.cash(c_t1) = 100000 and pg_temp.cash(c_t2) = 50000 and pg_temp.cash(c_t4) = 100000,
+                     'Selesai hanya menetapkan hasil: saldo belum berubah (menunggu scan)');
+  perform public.gamble_claim(gen_random_uuid(), c_t1);
+  perform public.gamble_claim(gen_random_uuid(), c_t2);
+  perform public.gamble_claim(gen_random_uuid(), c_t4);
   perform pg_temp.ok(pg_temp.cash(c_t1) = 100000 + 100000, 'tim 1: bid 100rb, 5 benar (target) => kembali 100rb (modal kembali)');
   perform pg_temp.ok(pg_temp.cash(c_t2) = 50000 + 25000,   'tim 2: bid 50rb, 0 benar => kembali 50% = 25rb');
   perform pg_temp.ok(pg_temp.cash(c_t4) = 100000 + 160000, 'tim 4: bid 200rb, 3 benar => 80% = 160rb');
   perform public.gamble_settle(v_round);
   perform pg_temp.ok(pg_temp.cash(c_t1) = 200000 and pg_temp.cash(c_t4) = 260000, 'Selesai dua kali idempoten (saldo tidak bertambah lagi)');
-  perform pg_temp.ok((select count(*) from gamble_entries where status = 'active') = 0, 'tidak ada bid aktif tersisa');
+  perform pg_temp.ok((select count(*) from gamble_entries where status = 'active' and round_id = v_round) = 0, 'tidak ada bid aktif tersisa di ronde ini');
   perform pg_temp.ok((select sum(delta_cash) from gamble_events where round_id = v_round) = -65000,
                      'jejak events menjumlah ke perubahan saldo bersih ronde (-65rb)');
   v_r := public.gamble_get_round();
@@ -226,7 +233,10 @@ begin
   perform pg_temp.set_state('finished');
   perform pg_temp.as_user(v_admin);
   v_r := public.admin_gamble_settle_round(v_round2);
-  perform pg_temp.ok(v_r->>'status' = 'settled' and pg_temp.cash(c_t1) = 100000 + 110000, 'admin selesaikan paksa saat game selesai: 6 benar => 110%');
+  perform pg_temp.ok(v_r->>'status' = 'settled' and pg_temp.cash(c_t1) = 100000, 'admin selesaikan paksa: hasil ditetapkan, saldo belum berubah');
+  perform pg_temp.ok((public.admin_gamble_get()->'totals'->>'unclaimed_payout')::bigint = 110000, 'ringkasan admin: belum diambil 110rb (6 benar => 110%)');
+  perform public.admin_gamble_claim(v_round2, null);
+  perform pg_temp.ok(pg_temp.cash(c_t1) = 100000 + 110000, 'admin cairkan paksa: 6 benar => 110%');
   perform pg_temp.ok((public.admin_gamble_get()->'totals'->>'rounds_settled')::int >= 2, 'ringkasan admin menghitung ronde selesai');
 
   -- ---- klien tidak bisa menyentuh tabel ----

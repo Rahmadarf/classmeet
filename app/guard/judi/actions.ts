@@ -1,10 +1,20 @@
 "use server";
 
 import { mapRpcError } from "@/lib/errors";
-import { mapRound } from "@/lib/judi/data";
-import type { JudiRound } from "@/lib/judi/view";
+import { mapClaim, mapPickResult, mapRound } from "@/lib/judi/data";
+import type { JudiClaim, JudiPickResult, JudiRound } from "@/lib/judi/view";
 import type { ActionResult } from "@/lib/schemas/common";
-import { adjustSchema, joinSchema, leaveSchema, roundIdSchema } from "@/lib/schemas/judi";
+import {
+  adjustSchema,
+  cardsOpenSchema,
+  claimSchema,
+  joinSchema,
+  leaveSchema,
+  pickSchema,
+  roundIdSchema,
+  teamTurnSchema,
+  undoPickSchema,
+} from "@/lib/schemas/judi";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -85,4 +95,96 @@ export async function settleRound(input: unknown): Promise<ActionResult<JudiRoun
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("gamble_settle", { p_round_id: parsed.data.roundId });
   return error ? failed("gamble_settle", error) : roundOf(data);
+}
+
+/** Acak kartu (hanya saat lobi, mode kartu): susunan baru, kartu tertutup (`gamble_shuffle`). */
+export async function shuffleCards(input: unknown): Promise<ActionResult<JudiRound>> {
+  const parsed = roundIdSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gamble_shuffle", { p_round_id: parsed.data.roundId });
+  return error ? failed("gamble_shuffle", error) : roundOf(data);
+}
+
+/** Buka/tutup semua kartu untuk menghafal (`gamble_set_cards_open`); hanya sebelum Mulai. */
+export async function setCardsOpen(input: unknown): Promise<ActionResult<JudiRound>> {
+  const parsed = cardsOpenSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gamble_set_cards_open", {
+    p_round_id: parsed.data.roundId,
+    p_open: parsed.data.open,
+  });
+  return error ? failed("gamble_set_cards_open", error) : roundOf(data);
+}
+
+/**
+ * Tebak sepasang kartu atas nama satu tim (`gamble_pick`). Benar: poin tim +1 otomatis dan kedua kartu terkunci; salah: tanpa akibat.
+ * Idempoten menurut `requestId` (dibuat sekali per niat, dipakai ulang bila diulang).
+ */
+export async function pickCards(input: unknown): Promise<ActionResult<JudiPickResult>> {
+  const parsed = pickSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gamble_pick", {
+    p_request_id: v.requestId,
+    p_round_id: v.roundId,
+    p_team_id: v.teamId,
+    p_slot_a: v.slotA,
+    p_slot_b: v.slotB,
+  });
+  if (error) return failed("gamble_pick", error);
+  const result = mapPickResult(data);
+  return result
+    ? { ok: true, data: result }
+    : { ok: false, message: "Ronde tidak ditemukan. Muat ulang halaman.", code: "round_not_found", retryable: false };
+}
+
+/** Batalkan pasangan benar terakhir (koreksi salah ketik nomor): kartu kembali bebas, poin tim -1 (`gamble_undo_pick`). */
+export async function undoPick(input: unknown): Promise<ActionResult<JudiRound>> {
+  const parsed = undoPickSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gamble_undo_pick", {
+    p_request_id: parsed.data.requestId,
+    p_round_id: parsed.data.roundId,
+  });
+  return error ? failed("gamble_undo_pick", error) : roundOf(data);
+}
+
+/** Pencairan: tim memindai kartunya, hasil yang belum diambil di pos ini masuk ke saldo (`gamble_claim`). Idempoten. */
+export async function claimPayout(input: unknown): Promise<ActionResult<JudiClaim>> {
+  const parsed = claimSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gamble_claim", {
+    p_request_id: parsed.data.requestId,
+    p_team_id: parsed.data.teamId,
+  });
+  return error ? failed("gamble_claim", error) : { ok: true, data: mapClaim(data) };
+}
+
+/** Pilih tim yang menebak PERTAMA (pemenang suit), hanya saat lobi (`gamble_set_first`). Mulai wajib punya tim pertama. */
+export async function setFirstTeam(input: unknown): Promise<ActionResult<JudiRound>> {
+  const parsed = teamTurnSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gamble_set_first", {
+    p_round_id: parsed.data.roundId,
+    p_team_id: parsed.data.teamId,
+  });
+  return error ? failed("gamble_set_first", error) : roundOf(data);
+}
+
+/** Pindahkan giliran menebak ke tim lain (koreksi; `gamble_set_turn`). Giliran normalnya berputar sendiri sesudah tiap tebakan. */
+export async function setTurn(input: unknown): Promise<ActionResult<JudiRound>> {
+  const parsed = teamTurnSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gamble_set_turn", {
+    p_round_id: parsed.data.roundId,
+    p_team_id: parsed.data.teamId,
+  });
+  return error ? failed("gamble_set_turn", error) : roundOf(data);
 }

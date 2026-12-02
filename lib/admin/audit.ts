@@ -296,11 +296,19 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
     case "ctf_reset":
       return "Data CTF direset (latihan)";
     case "gamble_config_saved":
-      return `Aturan pos judi: target ${num(p.target_benar)} benar, naik ${pctText(num(p.step_bps))}% per benar, batas ${pctText(num(p.max_bps))}%, bid ${formatRupiah(num(p.min_bid))}–${formatRupiah(num(p.max_bid))}`;
+      return `Aturan pos judi: target ${num(p.target_benar)} benar, naik ${pctText(num(p.step_bps))}% per benar, batas ${pctText(num(p.max_bps))}%, bid ${formatRupiah(num(p.min_bid))}–${formatRupiah(num(p.max_bid))}${str(p.mode) ? `, mode ${str(p.mode) === "cards" ? "kartu" : "manual"}${num(p.card_duration_sec) ? ` (${num(p.card_duration_sec)} dtk)` : ""}` : ""}`;
     case "gamble_round_started":
-      return `Ronde judi dimulai di ${post} · ${num(p.teams)} tim`;
+      return `Ronde judi dimulai di ${post} · ${num(p.teams)} tim${str(p.mode) === "cards" ? " (mode kartu)" : ""}`;
     case "gamble_round_settled":
-      return `Ronde judi selesai di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.total_bid))}, kembali ${formatRupiah(num(p.total_payout))}${str(p.by) === "admin" ? " (diselesaikan admin)" : ""}`;
+      return `Ronde judi selesai di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.total_bid))}, hasil ${formatRupiah(num(p.total_payout))}${str(p.by) === "admin" ? " (diselesaikan admin)" : ""}${p.unclaimed === true ? " · menunggu scan tim" : ""}`;
+    case "gamble_cards_shuffled":
+      return `Kartu judi diacak di ${post}`;
+    case "gamble_first_team_set":
+      return `Tim pertama menebak (hasil suit): ${team} di ${post}`;
+    case "gamble_turn_set":
+      return `Giliran menebak dipindahkan ke ${team} di ${post}`;
+    case "gamble_payout_claimed":
+      return `Hasil judi diambil · ${str(p.team_id) ? team : `${num(p.teams) || 1} tim`}, ${formatRupiah(num(p.total))}${str(p.by) === "admin" ? " (dicairkan paksa admin)" : " (scan tim)"}`;
     case "gamble_round_voided":
       return `Ronde judi dibatalkan di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.refunded))} dikembalikan · alasan: ${str(p.reason)}`;
     default:

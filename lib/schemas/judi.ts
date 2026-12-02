@@ -22,6 +22,30 @@ export const adjustSchema = z.object({
   delta: z.union([z.literal(1), z.literal(-1)]),
 });
 
+/** Tebakan kartu: dua nomor slot 1..52 yang berbeda (database menegakkan sisanya: waktu, kartu terpasang, tim ikut ronde). */
+export const pickSchema = z
+  .object({
+    requestId: requestIdSchema,
+    roundId: uuidSchema,
+    teamId: uuidSchema,
+    slotA: z.number().int().min(1).max(52),
+    slotB: z.number().int().min(1).max(52),
+  })
+  .refine((v) => v.slotA !== v.slotB);
+
+export const undoPickSchema = z.object({ requestId: requestIdSchema, roundId: uuidSchema });
+
+/** Tim pertama (lobi) dan pemindahan giliran (ronde berjalan). */
+export const teamTurnSchema = z.object({ roundId: uuidSchema, teamId: uuidSchema });
+
+export const cardsOpenSchema = z.object({ roundId: uuidSchema, open: z.boolean() });
+
+/** Pencairan: tim memindai kartunya untuk menerima hasil. */
+export const claimSchema = z.object({ requestId: requestIdSchema, teamId: uuidSchema });
+
+/** Cairkan paksa (admin): kosong = semua yang belum diambil. */
+export const adminClaimSchema = z.object({ roundId: uuidSchema.optional(), teamId: uuidSchema.optional() });
+
 /** Aturan pos judi (admin). Basis poin: 1000 = 10%. */
 export const configSchema = z.object({
   targetBenar: z.number().int().min(1).max(100),
@@ -29,6 +53,8 @@ export const configSchema = z.object({
   maxBps: z.number().int().min(10_000).max(1_000_000),
   minBid: z.number().int().safe().min(1),
   maxBid: z.number().int().safe().min(1).max(1_000_000_000_000),
+  mode: z.enum(["manual", "cards"]),
+  cardDurationSec: z.number().int().min(10).max(3600),
 });
 
 export const voidRoundSchema = z.object({

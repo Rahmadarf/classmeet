@@ -4,12 +4,19 @@ import type {
   AdminJudi,
   AdminJudiRound,
   JudiBoard,
+  JudiClaim,
   JudiConfig,
+  JudiDisplay,
+  JudiDisplayPhase,
+  JudiDisplaySlot,
   JudiEntry,
   JudiEntryStatus,
   JudiHistoryItem,
+  JudiMode,
+  JudiPickResult,
   JudiRound,
   JudiRoundStatus,
+  JudiUnclaimed,
 } from "./view";
 
 type Db = SupabaseClient<Database>;
@@ -27,6 +34,10 @@ const int = (v: unknown): number => (typeof v === "number" ? v : Number(v) || 0)
 
 const ROUND_STATUS: readonly JudiRoundStatus[] = ["lobby", "running", "settled", "void"];
 const ENTRY_STATUS: readonly JudiEntryStatus[] = ["active", "settled", "void"];
+const MODES: readonly JudiMode[] = ["manual", "cards"];
+const PHASES: readonly JudiDisplayPhase[] = ["idle", "lobby", "running", "ended"];
+const bool = (v: unknown): boolean => v === true;
+const intOrNull = (v: unknown): number | null => (typeof v === "number" ? v : null);
 
 export function mapConfig(j: Json | undefined): JudiConfig {
   const o = obj(j);
@@ -37,6 +48,8 @@ export function mapConfig(j: Json | undefined): JudiConfig {
     minBid: int(o.min_bid),
     maxBid: int(o.max_bid),
     baseBps: int(o.base_bps),
+    mode: MODES.find((m) => m === o.mode) ?? "cards",
+    cardDurationSec: int(o.card_duration_sec),
   };
 }
 
@@ -50,6 +63,7 @@ function mapEntry(o: Obj): JudiEntry {
     pctBps: int(o.pct_bps),
     payout: int(o.payout),
     status,
+    claimedAt: strOrNull(o.claimed_at),
   };
 }
 
@@ -72,6 +86,15 @@ export function mapRound(j: Json | null | undefined): JudiRound | null {
     createdAt: str(o.created_at),
     startedAt: strOrNull(o.started_at),
     settledAt: strOrNull(o.settled_at),
+    mode: MODES.find((m) => m === o.mode) ?? "manual",
+    durationSec: intOrNull(o.duration_sec),
+    endsAt: strOrNull(o.ends_at),
+    cardsOpen: bool(o.cards_open),
+    shuffleSeq: int(o.shuffle_seq),
+    cardsReady: bool(o.cards_ready),
+    firstTeamId: strOrNull(o.first_team_id),
+    turnTeamId: strOrNull(o.turn_team_id),
+    matched: arr(o.matched).map((m) => ({ slot: int(m.slot), teamId: str(m.team_id) })),
     entries: arr(o.entries).map(mapEntry),
   };
 }
@@ -87,6 +110,18 @@ export function mapBoard(j: Json): JudiBoard {
     post: mapPost(o.post),
     config: mapConfig(o.config as Json),
     round: mapRound(o.round as Json | null),
+    lastSettled: mapRound(o.last_settled as Json | null),
+    unclaimed: arr(o.unclaimed).map(
+      (u): JudiUnclaimed => ({
+        teamId: str(u.team_id),
+        teamName: str(u.team_name),
+        roundId: str(u.round_id),
+        amount: int(u.amount),
+        correctCount: int(u.correct_count),
+        pctBps: int(u.pct_bps),
+        payout: int(u.payout),
+      }),
+    ),
     history: arr(o.history).map(
       (h): JudiHistoryItem => ({
         id: str(h.id),
@@ -115,7 +150,63 @@ export function mapAdmin(j: Json): AdminJudi {
       totalBid: int(t.total_bid),
       totalPayout: int(t.total_payout),
       openBid: int(t.open_bid),
+      unclaimedPayout: int(t.unclaimed_payout),
+      unclaimedTeams: int(t.unclaimed_teams),
     },
+    serverNowMs: int(o.server_now_ms),
+  };
+}
+
+/** Hasil `gamble_claim`: pencairan satu tim. */
+export function mapClaim(j: Json): JudiClaim {
+  const o = obj(j);
+  return {
+    teamId: str(o.team_id),
+    teamName: str(o.team_name),
+    cash: int(o.cash),
+    total: int(o.total),
+    items: arr(o.items).map((i) => ({
+      roundId: str(i.round_id),
+      amount: int(i.amount),
+      correctCount: int(i.correct_count),
+      pctBps: int(i.pct_bps),
+      payout: int(i.payout),
+    })),
+  };
+}
+
+/** Hasil `gamble_pick`: `{pair, round}`; null bila bentuknya tidak dikenal (ronde hilang). */
+export function mapPickResult(j: Json): JudiPickResult | null {
+  const o = obj(j);
+  const round = mapRound(o.round as Json | null);
+  return round ? { pair: o.pair === true, round } : null;
+}
+
+/** Keadaan layar kartu (`gamble_display`). Selalu berisi 52 slot berurutan, walau datanya kosong. */
+export function mapDisplay(j: Json): JudiDisplay {
+  const o = obj(j);
+  const given = new Map(arr(o.slots).map((s) => [int(s.slot), s]));
+  const slots: JudiDisplaySlot[] = Array.from({ length: 52 }, (_, i) => {
+    const s = given.get(i + 1);
+    return { slot: i + 1, card: s ? intOrNull(s.card) : null, matched: s ? bool(s.matched) : false };
+  });
+  const p = obj(o.pick);
+  const ps = Array.isArray(p.slots) ? p.slots : [];
+  const pick =
+    typeof p.id === "number" && ps.length === 2
+      ? { id: p.id, slots: [int(ps[0]), int(ps[1])] as [number, number], isPair: bool(p.is_pair) }
+      : null;
+  return {
+    phase: PHASES.find((x) => x === o.phase) ?? "idle",
+    roundId: strOrNull(o.round_id),
+    teams: int(o.teams),
+    mode: MODES.find((m) => m === o.mode) ?? "cards",
+    shuffleSeq: int(o.shuffle_seq),
+    cardsOpen: bool(o.cards_open),
+    endsAt: strOrNull(o.ends_at),
+    timeUp: bool(o.time_up),
+    pick,
+    slots,
     serverNowMs: int(o.server_now_ms),
   };
 }
@@ -132,4 +223,11 @@ export async function fetchAdminJudi(supabase: Db): Promise<AdminJudi | null> {
   const { data, error } = await supabase.rpc("admin_gamble_get");
   if (error || data === null || data === undefined) return null;
   return mapAdmin(data);
+}
+
+/** Layar kartu (`gamble_display`): ronde terbaru di pos judi (hanya ada satu pos judi). */
+export async function fetchJudiDisplay(supabase: Db): Promise<JudiDisplay | null> {
+  const { data, error } = await supabase.rpc("gamble_display", {});
+  if (error || data === null || data === undefined) return null;
+  return mapDisplay(data);
 }

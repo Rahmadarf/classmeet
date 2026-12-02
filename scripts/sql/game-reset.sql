@@ -2,7 +2,7 @@
 --   docker exec -i supabase-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < scripts/sql/game-reset.sql
 --
 -- `admin_reset_game()` (hanya admin; boleh di status mana pun, termasuk `finished`), satu transaksi:
---   DIKOSONGKAN : ronde, peserta, dan jejak taruhan pos judi (gamble_*; butuh judi.sql sudah dimuat), pembelian analisa, transaksi, kepemilikan (holdings), hadiah pos (payouts), dividen, riwayat harga (price_history),
+--   DIKOSONGKAN : ronde, peserta, dan jejak taruhan pos judi (gamble_*; butuh judi.sql dan judi-cards.sql sudah dimuat), pembelian analisa, transaksi, kepemilikan (holdings), hadiah pos (payouts), dividen, riwayat harga (price_history),
 --                 grafik IKC (index_history), peringkat beku (leaderboard_snapshot), daftar berita tim (news_feed),
 --                 catatan event (market_event_log).
 --   DIKEMBALIKAN: saldo semua tim = Rp 0; tiap aset = harga awal (base_price), stok awal (init_stock), tekanan stok 0,
@@ -23,6 +23,8 @@ begin
   perform public.ob_lock();
   perform set_config('classmeet.system', 'on', true);
 
+  delete from gamble_cards where true;          -- butuh judi-cards.sql sudah dimuat (kartu merujuk tebakan, tebakan merujuk ronde)
+  delete from gamble_picks where true;
   delete from gamble_events where true;
   delete from gamble_entries where true;
   delete from gamble_rounds where true;         get diagnostics v_gam = row_count;

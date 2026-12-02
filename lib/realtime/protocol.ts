@@ -12,7 +12,11 @@
 export const CHANNEL = "classmeet_events";
 export const WS_PATH = "/ws";
 
-export const TABLES = ["assets", "news_feed", "game_settings", "posts", "payouts"] as const;
+/**
+ * `gamble` = sinyal pos judi (gamble_rounds, gamble_cards, gamble_picks; scripts/sql/judi-cards.sql): layar kartu mengambil ulang
+ * keadaan lewat `gamble_display`. Payload tidak pernah memuat data kartu, bid, atau saldo.
+ */
+export const TABLES = ["assets", "news_feed", "game_settings", "posts", "payouts", "gamble"] as const;
 export type RealtimeTable = (typeof TABLES)[number];
 export type DbEvent = "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE";
 export type SubEvent = "INSERT" | "UPDATE" | "DELETE" | "*";
@@ -116,7 +120,7 @@ export function eventMatches(sub: Subscription, p: NotifyPayload): boolean {
 /**
  * Siapa boleh berlangganan apa (menggantikan RLS Supabase Realtime):
  *  - `payouts`: tim hanya dengan penyaring `team_id` miliknya; tanpa penyaring hanya admin, penjaga, dan PIC.
- *  - tabel lain (assets, news_feed, game_settings, posts): RLS-nya terbuka untuk semua yang sudah masuk, jadi semua peran boleh.
+ *  - tabel lain (assets, news_feed, game_settings, posts, gamble): RLS-nya terbuka (gamble hanya sinyal tanpa isi) untuk semua yang sudah masuk, jadi semua peran boleh.
  */
 export function canSubscribe(role: Role, userId: string, sub: Subscription): boolean {
   if (sub.table !== "payouts") return sub.teamId === undefined;

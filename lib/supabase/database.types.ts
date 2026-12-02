@@ -1659,8 +1659,17 @@ export type Database = {
         Returns: undefined
       }
       admin_gamble_get: { Args: never; Returns: Json }
+      admin_gamble_claim: { Args: { p_round_id?: string; p_team_id?: string }; Returns: Json }
       admin_gamble_save_config: {
-        Args: { p_max_bid: number; p_max_bps: number; p_min_bid: number; p_step_bps: number; p_target_benar: number }
+        Args: {
+          p_card_duration_sec?: number
+          p_max_bid: number
+          p_max_bps: number
+          p_min_bid: number
+          p_mode?: string
+          p_step_bps: number
+          p_target_benar: number
+        }
         Returns: Json
       }
       admin_gamble_settle_round: { Args: { p_round_id: string }; Returns: Json }
@@ -1669,9 +1678,20 @@ export type Database = {
         Args: { p_delta: number; p_request_id: string; p_round_id: string; p_team_id: string }
         Returns: Json
       }
+      gamble_claim: { Args: { p_request_id: string; p_team_id: string }; Returns: Json }
+      gamble_display: { Args: { p_post_id?: string }; Returns: Json }
       gamble_get_round: { Args: never; Returns: Json }
       gamble_join: { Args: { p_amount: number; p_request_id: string; p_team_id: string }; Returns: Json }
       gamble_leave: { Args: { p_request_id: string; p_team_id: string }; Returns: Json }
+      gamble_pick: {
+        Args: { p_request_id: string; p_round_id: string; p_slot_a: number; p_slot_b: number; p_team_id: string }
+        Returns: Json
+      }
+      gamble_set_cards_open: { Args: { p_open: boolean; p_round_id: string }; Returns: Json }
+      gamble_set_first: { Args: { p_round_id: string; p_team_id: string }; Returns: Json }
+      gamble_set_turn: { Args: { p_round_id: string; p_team_id: string }; Returns: Json }
+      gamble_shuffle: { Args: { p_round_id: string }; Returns: Json }
+      gamble_undo_pick: { Args: { p_request_id: string; p_round_id: string }; Returns: Json }
       gamble_settle: { Args: { p_round_id: string }; Returns: Json }
       gamble_start: { Args: { p_round_id: string }; Returns: Json }
       admin_ctf_adjust_score: {

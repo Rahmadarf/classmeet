@@ -21,6 +21,7 @@ cadangan. Jadi WebSocket yang mati hanya membuat pembaruan jatuh ke polling.
 | --- | --- | --- |
 | `assets`, `game_settings`, `posts` | per pernyataan | `{"t","e"}` |
 | `payouts` | per baris | `{"t","e","tid": team_id}` |
+| `gamble_rounds`, `gamble_entries`, `gamble_cards`, `gamble_picks` | per pernyataan (`judi-cards.sql`) | `{"t":"gamble","e"}`: sinyal saja; layar kartu `/display/judi` mengambil keadaan lewat `gamble_display`. Tanpa data kartu, bid, atau saldo; semua peran yang sudah masuk boleh berlangganan |
 | `news_feed` | per baris | `{"t","e","nid": news_id}` |
 
 - TRUNCATE `payouts` dan `news_feed` juga dikabarkan.

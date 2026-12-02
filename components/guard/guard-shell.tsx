@@ -2,14 +2,16 @@
 
 import { Menu, ScanLine } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AdminSignOut } from "@/components/admin/admin-sign-out";
 import { AccountCard } from "@/components/shell/app-shell";
 import { Brand } from "@/components/shell/brand";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
 /**
- * Cangkang penjaga (ponsel; docs/07 §0.1): bilah atas tetap dengan tombol menu (☰) di kiri + logo, dan laci dari kiri
+ * Cangkang penjaga (ponsel; docs/07 §0.1; halaman taruhan pos judi memakai lebar laptop, dua kolom): bilah atas tetap dengan tombol menu (☰) di kiri + logo, dan laci dari kiri
  * berisi menu (hanya "Pindai") serta kartu akun dengan tombol Keluar. Target sentuh ≥ 44 px.
  */
 export function GuardShell({
@@ -32,6 +34,8 @@ export function GuardShell({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // Pos judi dipegang dengan laptop (webcam + keyboard): isi dilebarkan untuk dua kolom. Halaman penjaga lain tetap selebar ponsel.
+  const wide = usePathname().startsWith("/guard/judi");
   return (
     <div className="bg-page flex min-h-dvh flex-col">
       <header className="border-line bg-sidebar shadow-card sticky top-0 z-30 flex items-center gap-3 border-b px-5 py-3.5">
@@ -46,7 +50,14 @@ export function GuardShell({
         <Brand subtitle={subtitle} />
       </header>
 
-      <main className="mx-auto flex w-full max-w-[520px] flex-1 flex-col px-5 py-5">{children}</main>
+      <main
+        className={cn(
+          "mx-auto flex w-full flex-1 flex-col px-5 py-5",
+          wide ? "max-w-[1560px]" : "max-w-[520px]",
+        )}
+      >
+        {children}
+      </main>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left">

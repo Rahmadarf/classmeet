@@ -4,7 +4,7 @@ import { mapConfig, mapRound } from "@/lib/judi/data";
 import type { JudiConfig, JudiRound } from "@/lib/judi/view";
 import { mapRpcError } from "@/lib/errors";
 import type { ActionResult } from "@/lib/schemas/common";
-import { configSchema, roundIdSchema, voidRoundSchema } from "@/lib/schemas/judi";
+import { adminClaimSchema, configSchema, roundIdSchema, voidRoundSchema } from "@/lib/schemas/judi";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -31,6 +31,8 @@ export async function saveJudiConfig(input: unknown): Promise<ActionResult<JudiC
     p_max_bps: v.maxBps,
     p_min_bid: v.minBid,
     p_max_bid: v.maxBid,
+    p_mode: v.mode,
+    p_card_duration_sec: v.cardDurationSec,
   });
   return error ? failed("admin_gamble_save_config", error) : { ok: true, data: mapConfig(data) };
 }
@@ -54,4 +56,21 @@ export async function settleJudiRound(input: unknown): Promise<ActionResult<Judi
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_gamble_settle_round", { p_round_id: parsed.data.roundId });
   return error ? failed("admin_gamble_settle_round", error) : { ok: true, data: mapRound(data) };
+}
+
+/**
+ * Cairkan paksa hasil yang belum diambil tim (`admin_gamble_claim`): satu ronde atau semuanya (tanpa argumen). Dipakai bila tim lupa
+ * memindai kartunya; finish game diblokir selama masih ada hasil yang belum diambil.
+ */
+export async function claimJudiPayouts(input: unknown): Promise<ActionResult<{ teams: number; total: number }>> {
+  const parsed = adminClaimSchema.safeParse(input ?? {});
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_gamble_claim", {
+    ...(parsed.data.roundId ? { p_round_id: parsed.data.roundId } : {}),
+    ...(parsed.data.teamId ? { p_team_id: parsed.data.teamId } : {}),
+  });
+  if (error) return failed("admin_gamble_claim", error);
+  const o = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+  return { ok: true, data: { teams: Number(o.teams) || 0, total: Number(o.total) || 0 } };
 }

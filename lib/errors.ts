@@ -80,7 +80,19 @@ const MESSAGES: Record<string, string> = {
   entry_not_found: "Tim ini tidak ikut ronde tersebut.",
   correct_below_zero: "Jumlah benar tidak bisa kurang dari 0.",
   config_invalid:
-    "Aturan tidak valid: target × kenaikan per benar maksimal 100%, batas atas minimal 100%, dan bid maksimal tidak boleh di bawah minimal.",
+    "Aturan tidak valid: target × kenaikan per benar maksimal 100%, batas atas minimal 100%, bid maksimal tidak boleh di bawah minimal, durasi 10 sampai 3600 detik, dan target mode kartu maksimal 26.",
+  // Pos judi: tebak kartu dan pencairan (scripts/sql/judi-cards.sql).
+  not_your_turn: "Bukan giliran tim ini. Giliran sudah pindah; muat ulang bila tampilannya belum berubah.",
+  first_team_required: "Pilih tim yang menebak pertama (pemenang suit) sebelum memulai.",
+  cards_not_shuffled: "Kartu belum diacak. Tekan Acak dulu.",
+  cards_open: "Kartu masih terbuka. Tutup kartu sebelum memulai.",
+  card_taken: "Salah satu kartu itu sudah terpasang. Pilih kartu lain.",
+  same_card: "Pilih dua kartu yang berbeda.",
+  round_time_up: "Waktu ronde sudah habis. Tebakan tidak bisa dikirim lagi.",
+  nothing_to_undo: "Belum ada pasangan yang bisa dibatalkan.",
+  nothing_to_claim: "Tidak ada hasil yang bisa diambil tim ini di pos ini.",
+  gamble_unclaimed:
+    "Masih ada hasil pos judi yang belum diambil tim. Minta tim memindai kartunya, atau cairkan paksa dari halaman Pos Judi, lalu selesaikan game.",
 };
 
 export const GENERIC_ERROR = "Terjadi kesalahan, coba lagi.";

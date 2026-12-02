@@ -22,6 +22,9 @@ describe("parseNotifyPayload", () => {
       nid: T2,
     });
   });
+  it("sinyal pos judi (gamble) diterima tanpa isi tambahan", () => {
+    expect(parseNotifyPayload('{"t":"gamble","e":"UPDATE","card":12}')).toEqual({ t: "gamble", e: "UPDATE" });
+  });
   it("menolak tabel/jenis tak dikenal, JSON rusak, dan kosong", () => {
     expect(parseNotifyPayload('{"t":"teams","e":"UPDATE"}')).toBeNull();
     expect(parseNotifyPayload('{"t":"assets","e":"SELECT"}')).toBeNull();
@@ -114,6 +117,7 @@ describe("canSubscribe", () => {
     for (const role of ["admin", "guard", "pic", "team", "display"] as const) {
       expect(canSubscribe(role, T1, { id: 1, table: "posts", event: "*" })).toBe(true);
       expect(canSubscribe(role, T1, { id: 1, table: "news_feed", event: "INSERT" })).toBe(true);
+      expect(canSubscribe(role, T1, { id: 1, table: "gamble", event: "*" })).toBe(true);
     }
     expect(canSubscribe("admin", T1, { id: 1, table: "posts", event: "*", teamId: T1 })).toBe(false);
   });

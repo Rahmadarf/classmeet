@@ -9,6 +9,9 @@ import { formatRupiah } from "@/lib/money";
  *   payout     = floor(bid * pct_bps / 10000)
  */
 
+/** `cards` = tebak pasangan kartu (poin otomatis); `manual` = penjaga menekan +/− (cadangan). */
+export type JudiMode = "manual" | "cards";
+
 export type JudiConfig = {
   targetBenar: number;
   stepBps: number;
@@ -17,6 +20,9 @@ export type JudiConfig = {
   maxBid: number;
   /** Persen (basis poin) yang kembali dengan 0 benar. */
   baseBps: number;
+  /** Mode ronde baru dan lamanya ronde kartu (detik); disalin ke ronde saat dibuat. */
+  mode: JudiMode;
+  cardDurationSec: number;
 };
 
 export type JudiRoundStatus = "lobby" | "running" | "settled" | "void";
@@ -31,7 +37,12 @@ export type JudiEntry = {
   /** Hasil akhir bila sudah selesai, selain itu proyeksi dari jumlah benar saat ini. */
   payout: number;
   status: JudiEntryStatus;
+  /** Saat tim memindai kartunya untuk menerima hasil; null = belum diambil (saldo belum masuk). */
+  claimedAt: string | null;
 };
+
+/** Satu slot kartu yang sudah dipasangkan (tanpa wajah kartu). */
+export type JudiMatched = { slot: number; teamId: string };
 
 export type JudiRound = {
   id: string;
@@ -46,8 +57,45 @@ export type JudiRound = {
   createdAt: string;
   startedAt: string | null;
   settledAt: string | null;
+  mode: JudiMode;
+  durationSec: number | null;
+  /** Batas waktu tebakan (ronde kartu yang berjalan); null di mode manual atau sebelum Mulai. */
+  endsAt: string | null;
+  cardsOpen: boolean;
+  shuffleSeq: number;
+  /** Kartu sudah diacak (52 slot terisi). */
+  cardsReady: boolean;
+  /** Tim yang menebak pertama (pemenang suit), dipilih penjaga di lobi; null bila belum dipilih. */
+  firstTeamId: string | null;
+  /** Tim yang sedang mendapat giliran menebak (ronde kartu berjalan); berputar menurut daftar peserta. */
+  turnTeamId: string | null;
+  matched: JudiMatched[];
   entries: JudiEntry[];
 };
+
+/** Hasil yang sudah ditetapkan tetapi belum diambil tim (saldo belum masuk). */
+export type JudiUnclaimed = {
+  teamId: string;
+  teamName: string;
+  roundId: string;
+  amount: number;
+  correctCount: number;
+  pctBps: number;
+  payout: number;
+};
+
+/** Hasil satu pemindaian pencairan. */
+export type JudiClaim = {
+  teamId: string;
+  teamName: string;
+  /** Saldo tim sesudah pencairan. */
+  cash: number;
+  total: number;
+  items: { roundId: string; amount: number; correctCount: number; pctBps: number; payout: number }[];
+};
+
+/** Hasil satu tebakan: `pair` benar atau tidak, beserta keadaan ronde terkini. */
+export type JudiPickResult = { pair: boolean; round: JudiRound };
 
 export type JudiHistoryItem = {
   id: string;
@@ -62,6 +110,10 @@ export type JudiBoard = {
   config: JudiConfig;
   /** Ronde yang belum selesai (lobi atau berjalan); null bila belum ada. */
   round: JudiRound | null;
+  /** Ronde selesai terakhir di pos ini (untuk fase Pencairan); null bila belum ada. */
+  lastSettled: JudiRound | null;
+  /** Semua hasil di pos ini yang belum diambil timnya. */
+  unclaimed: JudiUnclaimed[];
   history: JudiHistoryItem[];
   serverNowMs: number;
 };
@@ -72,7 +124,14 @@ export type AdminJudi = {
   config: JudiConfig;
   posts: { id: string; name: string; location: string; isOpen: boolean }[];
   rounds: AdminJudiRound[];
-  totals: { roundsSettled: number; totalBid: number; totalPayout: number; openBid: number };
+  totals: {
+    roundsSettled: number;
+    totalBid: number;
+    totalPayout: number;
+    openBid: number;
+    unclaimedPayout: number;
+    unclaimedTeams: number;
+  };
   serverNowMs: number;
 };
 
@@ -113,6 +172,11 @@ export function percentTable(
   return rows;
 }
 
+/** Maksimal pasangan benar per ronde kartu: 52 kartu = 26 pasangan. */
+export const MAX_CARD_TARGET = 26;
+export const CARD_DURATION_MIN = 10;
+export const CARD_DURATION_MAX = 3600;
+
 /** Pesan galat untuk form konfigurasi admin (cermin pemeriksaan `admin_gamble_save_config`), atau null bila sah. */
 export function configProblem(c: {
   targetBenar: number;
@@ -120,10 +184,14 @@ export function configProblem(c: {
   maxBps: number;
   minBid: number;
   maxBid: number;
+  mode?: JudiMode;
+  cardDurationSec?: number;
 }): string | null {
-  const ints = [c.targetBenar, c.stepBps, c.maxBps, c.minBid, c.maxBid];
+  const ints = [c.targetBenar, c.stepBps, c.maxBps, c.minBid, c.maxBid, ...(c.cardDurationSec === undefined ? [] : [c.cardDurationSec])];
   if (!ints.every((n) => Number.isSafeInteger(n))) return "Isi semua kolom dengan angka bulat.";
   if (c.targetBenar < 1 || c.targetBenar > 100) return "Target benar 1 sampai 100.";
+  if (c.mode === "cards" && c.targetBenar > MAX_CARD_TARGET)
+    return `Mode kartu: target benar maksimal ${MAX_CARD_TARGET} (52 kartu = ${MAX_CARD_TARGET} pasangan).`;
   if (c.stepBps < 1 || c.stepBps > 10_000) return "Kenaikan per benar 0,01% sampai 100%.";
   if (c.targetBenar * c.stepBps > 10_000)
     return "Target × kenaikan melebihi 100%: persen kembali pada 0 benar akan negatif.";
@@ -131,6 +199,8 @@ export function configProblem(c: {
   if (c.minBid < 1) return "Bid minimal Rp 1.";
   if (c.maxBid < c.minBid) return "Bid maksimal tidak boleh di bawah bid minimal.";
   if (c.maxBid > 1_000_000_000_000) return "Bid maksimal terlalu besar.";
+  if (c.cardDurationSec !== undefined && (c.cardDurationSec < CARD_DURATION_MIN || c.cardDurationSec > CARD_DURATION_MAX))
+    return `Durasi ronde kartu ${CARD_DURATION_MIN} sampai ${CARD_DURATION_MAX} detik.`;
   return null;
 }
 
@@ -171,4 +241,62 @@ export function withCorrectDelta(round: JudiRound, teamId: string, delta: 1 | -1
 /** Selisih hasil terhadap bid: "+10.000", "-50.000", "0". */
 export function netOf(e: Pick<JudiEntry, "amount" | "payout">): number {
   return e.payout - e.amount;
+}
+
+/** Total hasil yang belum diambil (semua tim). */
+export function unclaimedTotal(items: readonly Pick<JudiUnclaimed, "payout">[]): number {
+  return items.reduce((n, u) => n + u.payout, 0);
+}
+
+/** Entri ronde selesai yang masih menunggu scan tim. */
+export function pendingClaims(round: JudiRound | null): JudiEntry[] {
+  return round && round.status === "settled" ? round.entries.filter((e) => e.status === "settled" && e.claimedAt === null) : [];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Layar publik (kartu saja)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type JudiDisplayPhase = "idle" | "lobby" | "running" | "ended";
+
+export type JudiDisplaySlot = {
+  slot: number;
+  /** 0..51 bila wajah boleh terlihat; null = tertutup. */
+  card: number | null;
+  matched: boolean;
+};
+
+/** Keadaan layar kartu (`gamble_display`). Hanya kartu dan jam; tanpa saldo, bid, atau nama tim. */
+export type JudiDisplay = {
+  phase: JudiDisplayPhase;
+  mode: JudiMode;
+  /** Ronde yang sedang tampil (null bila tanpa ronde). `shuffleSeq` dimulai lagi dari 0 di tiap ronde, jadi kocokan = pasangan (roundId, shuffleSeq). */
+  roundId: string | null;
+  /** Jumlah peserta aktif di ronde yang tampil (angka saja). 0 pada lobi = belum ada tim yang masuk. */
+  teams: number;
+  /** Naik tiap kocokan; layar memutar animasi mengocok saat pasangan (roundId, shuffleSeq) berubah. */
+  shuffleSeq: number;
+  cardsOpen: boolean;
+  endsAt: string | null;
+  timeUp: boolean;
+  /** Tebakan terakhir selama beberapa detik (id baru memicu animasi buka). */
+  pick: { id: number; slots: [number, number]; isPair: boolean } | null;
+  slots: JudiDisplaySlot[];
+  serverNowMs: number;
+};
+
+/** Kocokan baru bila pasangan (roundId, shuffleSeq) berubah dan sudah pernah diacak (seq > 0). Ronde baru memulai seq dari 0 lagi. */
+export function isNewShuffle(
+  prev: Pick<JudiDisplay, "roundId" | "shuffleSeq">,
+  next: Pick<JudiDisplay, "roundId" | "shuffleSeq">,
+): boolean {
+  return next.shuffleSeq > 0 && (next.roundId !== prev.roundId || next.shuffleSeq !== prev.shuffleSeq);
+}
+
+/**
+ * Mode menunggu layar kartu: belum ada ronde, atau ronde lobi tanpa peserta (mis. tim terakhir Keluar). Layar memutar animasi kartu
+ * diacak berulang; begitu tim pertama masuk, kartu kembali tertutup rapi di grid.
+ */
+export function isAttract(d: Pick<JudiDisplay, "phase" | "teams">): boolean {
+  return d.phase === "idle" || (d.phase === "lobby" && d.teams === 0);
 }

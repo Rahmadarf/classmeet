@@ -49,9 +49,18 @@ Urutan blok `sql` pada dokumen ini adalah urutan eksekusi migrasi, setelah semua
 | `gamble_leave(request_id, team_id)` | guard (pos judi) | SQL + uji | Keluarkan tim dari lobi; bid kembali penuh |
 | `gamble_start(round_id)` | guard (pos judi) | SQL + uji | Kunci daftar peserta (lobi → berjalan); idempoten; `round_empty` bila tanpa peserta |
 | `gamble_adjust(request_id, round_id, team_id, delta)` | guard (pos judi) | SQL + uji | Tambah (+1) atau kurangi (−1) jawaban benar; hanya saat berjalan; tidak di bawah 0 (`correct_below_zero`) |
-| `gamble_settle(round_id)` | guard (pos judi) | SQL + uji | Selesaikan ronde: tiap peserta mendapat `floor(bid × pct(benar) / 10000)`; idempoten |
+| `gamble_settle(round_id)` | guard (pos judi) | SQL + uji | Selesaikan ronde: hasil tiap peserta ditetapkan `floor(bid × pct(benar) / 10000)`; **saldo belum berubah** (masuk lewat `gamble_claim`); idempoten |
 | `admin_gamble_get()` | admin | SQL + uji | Aturan, pos judi, 50 ronde terakhir dengan peserta, ringkasan |
-| `admin_gamble_save_config(target_benar, step_bps, max_bps, min_bid, max_bid)` | admin | SQL + uji | Simpan aturan (berlaku untuk ronde baru); `config_invalid` bila target × step > 100% dll. |
+| `admin_gamble_save_config(target_benar, step_bps, max_bps, min_bid, max_bid, mode?, card_duration_sec?)` | admin | SQL + uji | Simpan aturan (berlaku untuk ronde baru); mode `cards`/`manual` dan durasi 10..3600 dtk opsional (null = tetap); `config_invalid` bila target × step > 100%, durasi di luar batas, atau target > 26 di mode kartu |
+| `gamble_shuffle(round_id)` | guard (pos judi) | SQL + uji | Acak 52 kartu (hanya lobi, mode kartu); kartu tertutup; `shuffle_seq`+1; audit `gamble_cards_shuffled` |
+| `gamble_set_cards_open(round_id, open)` | guard (pos judi) | SQL + uji | Buka/tutup semua kartu untuk menghafal; hanya lobi setelah diacak |
+| `gamble_pick(request_id, round_id, team_id, slot_a, slot_b)` | guard (pos judi) | SQL + uji | Tebak sepasang kartu: benar → poin +1 otomatis dan kartu terkunci; salah → tanpa akibat. **Hanya tim yang sedang giliran** (`not_your_turn`); giliran selalu pindah ke tim di bawahnya (berputar). Mengembalikan `{pair, round}`; idempoten; `card_taken`, `same_card`, `round_time_up` |
+| `gamble_set_first(round_id, team_id)` | guard (pos judi) | SQL + uji | Pilih tim yang menebak pertama (pemenang suit); hanya lobi mode kartu; tim harus ikut; idempoten; audit `gamble_first_team_set` |
+| `gamble_set_turn(round_id, team_id)` | guard (pos judi) | SQL + uji | Pindahkan giliran menebak ke tim lain (koreksi); hanya saat ronde kartu berjalan; audit `gamble_turn_set` |
+| `gamble_undo_pick(request_id, round_id)` | guard (pos judi) | SQL + uji | Batalkan pasangan benar terakhir (kartu bebas, poin −1); `nothing_to_undo` |
+| `gamble_claim(request_id, team_id)` | guard (pos judi) | SQL + uji | Pencairan: kreditkan semua hasil belum diambil milik tim di pos ini; hanya game open/paused; idempoten; `nothing_to_claim` |
+| `gamble_display(post_id?)` | display, admin, guard | SQL + uji | Keadaan layar kartu (aplikasi memanggilnya tanpa `post_id`: hanya ada satu pos judi): fase, `round_id`, `teams` (jumlah peserta, angka saja), 52 slot (wajah hanya bila boleh terlihat), tebakan terakhir, `ends_at`, `server_now_ms`; tanpa saldo/bid/nama tim |
+| `admin_gamble_claim(round_id?, team_id?)` | admin | SQL + uji | Cairkan paksa hasil belum diambil (satu tim, satu ronde, atau semua); boleh di status game apa pun; `nothing_to_claim` |
 | `admin_gamble_void_round(round_id, reason)` | admin | SQL + uji | Batalkan ronde belum selesai; semua bid kembali penuh; alasan wajib |
 | `admin_gamble_settle_round(round_id)` | admin | SQL + uji | Selesaikan paksa ronde berjalan (boleh di status game apa pun) |
 | `get_post_payouts(limit?)` | guard, pic | SQL + uji | Riwayat hadiah yang diberikan pos atau lomba sendiri |
@@ -994,6 +1003,16 @@ Pemeriksaan peran di dalam setiap fungsi tetap wajib; hak `execute` hanya lapisa
 | `entry_not_found` | Tim tidak ikut ronde itu | "Tim ini tidak ikut ronde tersebut." |
 | `correct_below_zero` | Jumlah benar akan di bawah 0 | "Jumlah benar tidak bisa kurang dari 0." |
 | `config_invalid` | Aturan pos judi tidak sah | "Aturan tidak valid: ..." |
+| `not_your_turn` | Tebakan tim yang bukan gilirannya | "Bukan giliran tim ini. ..." |
+| `first_team_required` | Mulai ronde kartu tanpa tim pertama (lebih dari satu tim) | "Pilih tim yang menebak pertama (pemenang suit) sebelum memulai." |
+| `cards_not_shuffled` | Mulai/buka kartu sebelum diacak | "Kartu belum diacak. Tekan Acak dulu." |
+| `cards_open` | Mulai saat kartu masih terbuka | "Kartu masih terbuka. Tutup kartu sebelum memulai." |
+| `card_taken` | Salah satu kartu sudah terpasang | "Salah satu kartu itu sudah terpasang. Pilih kartu lain." |
+| `same_card` | Dua nomor kartu sama | "Pilih dua kartu yang berbeda." |
+| `round_time_up` | Tebakan sesudah waktu ronde habis | "Waktu ronde sudah habis. Tebakan tidak bisa dikirim lagi." |
+| `nothing_to_undo` | Tidak ada pasangan benar untuk dibatalkan | "Belum ada pasangan yang bisa dibatalkan." |
+| `nothing_to_claim` | Tidak ada hasil yang bisa diambil | "Tidak ada hasil yang bisa diambil tim ini di pos ini." |
+| `gamble_unclaimed` | Finish game selagi ada hasil judi belum diambil | "Masih ada hasil pos judi yang belum diambil tim. ..." |
 | `post_closed` | Pos ditutup | "Pos sedang ditutup." |
 | `invalid_amount` | Nominal bukan bilangan bulat positif | "Nominal tidak valid." |
 | `team_not_found` | Tim/QR/kode tidak dikenal | "Tim tidak ditemukan." |

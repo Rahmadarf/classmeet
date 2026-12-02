@@ -4,10 +4,14 @@ import {
   bidProblem,
   configProblem,
   formatPercent,
+  isAttract,
+  isNewShuffle,
   payoutFor,
   pctBps,
+  pendingClaims,
   percentTable,
   roundTotals,
+  unclaimedTotal,
   withCorrectDelta,
   type JudiRound,
 } from "./view";
@@ -76,6 +80,18 @@ describe("configProblem", () => {
   it("batas atas di bawah 100%", () => expect(configProblem({ ...ok, maxBps: 9000 })).toMatch(/Batas atas/));
   it("bid maks di bawah bid min", () => expect(configProblem({ ...ok, maxBid: 5000 })).toMatch(/Bid maksimal/));
   it("bukan angka bulat", () => expect(configProblem({ ...ok, minBid: Number.NaN })).toMatch(/angka bulat/));
+  it("mode kartu: target maksimal 26 pasangan", () => {
+    const big = { ...ok, targetBenar: 30, stepBps: 300 };
+    expect(configProblem({ ...big, mode: "cards" })).toMatch(/maksimal 26/);
+    expect(configProblem({ ...big, mode: "manual" })).toBeNull();
+    expect(configProblem({ ...ok, targetBenar: 26, stepBps: 300, mode: "cards" })).toBeNull();
+  });
+  it("durasi ronde kartu 10 sampai 3600 detik", () => {
+    expect(configProblem({ ...ok, mode: "cards", cardDurationSec: 9 })).toMatch(/Durasi/);
+    expect(configProblem({ ...ok, mode: "cards", cardDurationSec: 3601 })).toMatch(/Durasi/);
+    expect(configProblem({ ...ok, mode: "cards", cardDurationSec: 300 })).toBeNull();
+    expect(configProblem({ ...ok, mode: "cards", cardDurationSec: 30.5 })).toMatch(/angka bulat/);
+  });
 });
 
 describe("bidProblem", () => {
@@ -105,9 +121,18 @@ const round = (): JudiRound => ({
   createdAt: "",
   startedAt: "",
   settledAt: null,
+  mode: "manual",
+  durationSec: null,
+  endsAt: null,
+  cardsOpen: false,
+  shuffleSeq: 0,
+  cardsReady: false,
+  firstTeamId: null,
+  turnTeamId: null,
+  matched: [],
   entries: [
-    { teamId: "a", teamName: "A", amount: 100_000, correctCount: 0, pctBps: 5000, payout: 50_000, status: "active" },
-    { teamId: "b", teamName: "B", amount: 50_000, correctCount: 5, pctBps: 10_000, payout: 50_000, status: "active" },
+    { teamId: "a", teamName: "A", amount: 100_000, correctCount: 0, pctBps: 5000, payout: 50_000, status: "active", claimedAt: null },
+    { teamId: "b", teamName: "B", amount: 50_000, correctCount: 5, pctBps: 10_000, payout: 50_000, status: "active", claimedAt: null },
   ],
 });
 
@@ -125,5 +150,53 @@ describe("withCorrectDelta", () => {
 describe("roundTotals", () => {
   it("menjumlah bid dan hasil", () => {
     expect(roundTotals(round().entries)).toEqual({ teams: 2, totalBid: 150_000, totalPayout: 100_000 });
+  });
+});
+
+describe("pencairan", () => {
+  it("pendingClaims: hanya entri ronde selesai yang belum diambil", () => {
+    const r = round();
+    expect(pendingClaims(r)).toEqual([]); // ronde berjalan
+    expect(pendingClaims(null)).toEqual([]);
+    const settled: JudiRound = {
+      ...r,
+      status: "settled",
+      entries: [
+        { ...r.entries[0], status: "settled", claimedAt: null },
+        { ...r.entries[1], status: "settled", claimedAt: "2026-12-01T10:00:00Z" },
+      ],
+    };
+    expect(pendingClaims(settled).map((e) => e.teamId)).toEqual(["a"]);
+  });
+  it("unclaimedTotal menjumlah hasil", () => {
+    expect(unclaimedTotal([{ payout: 70_000 }, { payout: 30_000 }])).toBe(100_000);
+    expect(unclaimedTotal([])).toBe(0);
+  });
+});
+
+describe("isNewShuffle", () => {
+  it("seq naik di ronde yang sama = kocokan baru", () => {
+    expect(isNewShuffle({ roundId: "a", shuffleSeq: 1 }, { roundId: "a", shuffleSeq: 2 })).toBe(true);
+  });
+  it("ronde baru yang langsung seq 1 tetap kocokan baru (seq tidak naik, ronde berganti)", () => {
+    expect(isNewShuffle({ roundId: "a", shuffleSeq: 1 }, { roundId: "b", shuffleSeq: 1 })).toBe(true);
+    expect(isNewShuffle({ roundId: "a", shuffleSeq: 3 }, { roundId: "b", shuffleSeq: 1 })).toBe(true);
+  });
+  it("bukan kocokan: tanpa perubahan, belum diacak, atau ronde baru di seq 0", () => {
+    expect(isNewShuffle({ roundId: "a", shuffleSeq: 2 }, { roundId: "a", shuffleSeq: 2 })).toBe(false);
+    expect(isNewShuffle({ roundId: "a", shuffleSeq: 2 }, { roundId: "b", shuffleSeq: 0 })).toBe(false);
+    expect(isNewShuffle({ roundId: null, shuffleSeq: 0 }, { roundId: "a", shuffleSeq: 0 })).toBe(false);
+  });
+});
+
+describe("isAttract (mode menunggu layar)", () => {
+  it("tanpa ronde atau lobi kosong = menunggu", () => {
+    expect(isAttract({ phase: "idle", teams: 0 })).toBe(true);
+    expect(isAttract({ phase: "lobby", teams: 0 })).toBe(true);
+  });
+  it("tim sudah masuk, berjalan, atau selesai = bukan menunggu", () => {
+    expect(isAttract({ phase: "lobby", teams: 1 })).toBe(false);
+    expect(isAttract({ phase: "running", teams: 3 })).toBe(false);
+    expect(isAttract({ phase: "ended", teams: 0 })).toBe(false);
   });
 });

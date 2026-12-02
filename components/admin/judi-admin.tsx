@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { saveJudiConfig, settleJudiRound, voidJudiRound } from "@/app/admin/judi/actions";
+import { claimJudiPayouts, saveJudiConfig, settleJudiRound, voidJudiRound } from "@/app/admin/judi/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -16,6 +16,7 @@ import {
   roundTotals,
   type AdminJudi,
   type AdminJudiRound,
+  type JudiMode,
   type JudiRoundStatus,
 } from "@/lib/judi/view";
 import { formatRupiah, formatTimeWib } from "@/lib/money";
@@ -60,6 +61,8 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     max: pctText(initial.config.maxBps),
     min: String(initial.config.minBid),
     maxBid: String(initial.config.maxBid),
+    mode: initial.config.mode as JudiMode,
+    duration: String(initial.config.cardDurationSec),
   });
   const [saving, setSaving] = useState(false);
   const parsed = {
@@ -68,6 +71,8 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     maxBps: bpsOf(draft.max),
     minBid: num(draft.min),
     maxBid: num(draft.maxBid),
+    mode: draft.mode,
+    cardDurationSec: num(draft.duration),
   };
   const problem = configProblem(parsed);
   const preview = problem === null ? percentTable(parsed, 3) : [];
@@ -88,6 +93,7 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     }
   }
 
+  const [claiming, setClaiming] = useState<{ roundId?: string; label: string } | null>(null);
   const [voiding, setVoiding] = useState<AdminJudiRound | null>(null);
   const [settling, setSettling] = useState<AdminJudiRound | null>(null);
   const [reason, setReason] = useState("");
@@ -120,8 +126,26 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     try {
       const res = await settleJudiRound({ roundId: settling.id });
       if (res.ok) {
-        toast.success("Ronde diselesaikan. Saldo tim sudah ditambah.");
+        toast.success("Ronde diselesaikan. Hasil ditetapkan; saldo masuk saat tim memindai kartunya.");
         setSettling(null);
+        await refresh();
+      } else setDialogError(res.message);
+    } catch {
+      setDialogError("Koneksi bermasalah. Coba lagi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmClaim() {
+    if (!claiming) return;
+    setBusy(true);
+    setDialogError(null);
+    try {
+      const res = await claimJudiPayouts(claiming.roundId ? { roundId: claiming.roundId } : {});
+      if (res.ok) {
+        toast.success(`Dicairkan ${formatRupiah(res.data.total)} ke ${res.data.teams} tim.`);
+        setClaiming(null);
         await refresh();
       } else setDialogError(res.message);
     } catch {
@@ -142,24 +166,71 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Ronde selesai" value={String(t.roundsSettled)} />
         <Stat label="Total bid (ronde selesai)" value={formatRupiah(t.totalBid)} />
-        <Stat label="Total dikembalikan" value={formatRupiah(t.totalPayout)} />
+        <Stat label="Total hasil ditetapkan" value={formatRupiah(t.totalPayout)} />
         <Stat label="Bid tertahan (ronde berjalan)" value={formatRupiah(t.openBid)} />
+        <Stat label={`Belum diambil (${t.unclaimedTeams} tim)`} value={formatRupiah(t.unclaimedPayout)} />
       </div>
+
+      {t.unclaimedTeams > 0 ? (
+        <div
+          role="status"
+          className="rounded-panel border-accent bg-accent/12 flex flex-wrap items-center justify-between gap-3 border px-4 py-3"
+        >
+          <p className="text-ink min-w-0 text-base font-semibold">
+            {t.unclaimedTeams} tim belum memindai kartunya untuk menerima {formatRupiah(t.unclaimedPayout)}.
+            Game tidak bisa diselesaikan sebelum semuanya diambil.
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setDialogError(null);
+              setClaiming({ label: "semua tim" });
+            }}
+          >
+            Cairkan paksa semua
+          </Button>
+        </div>
+      ) : null}
 
       <Card aria-label="Aturan">
         <CardHeader eyebrow="Aturan" title="Taruhan dan hasil" />
         <p className="text-ink-muted mb-4 text-base">
           Di akhir ronde tiap tim mendapat kembali sebagian bid. Persentasenya naik per jawaban benar dan
-          tepat 100% di target benar; di atas target lebih dari 100%. Aturan disalin ke ronde saat ronde
-          dibuat, jadi perubahan tidak memengaruhi ronde yang sedang berjalan atau sudah selesai.
+          tepat 100% di target benar; di atas target lebih dari 100%. Saldo baru masuk saat tim memindai
+          kartunya lagi di pos. Aturan disalin ke ronde saat ronde dibuat, jadi perubahan tidak memengaruhi
+          ronde yang sedang berjalan atau sudah selesai.
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="text-ink-muted text-base font-medium" htmlFor="judi-mode">
+              Mode ronde
+            </label>
+            <select
+              id="judi-mode"
+              className={field}
+              value={draft.mode}
+              onChange={(e) =>
+                setDraft((d) => ({ ...d, mode: e.target.value === "manual" ? "manual" : "cards" }))
+              }
+            >
+              <option value="cards">Tebak kartu (poin otomatis)</option>
+              <option value="manual">Manual (penjaga menekan + / −)</option>
+            </select>
+          </div>
+          <Field
+            id="judi-duration"
+            label="Waktu ronde kartu (detik)"
+            value={draft.duration}
+            onChange={(v) => setDraft((d) => ({ ...d, duration: v.replace(/\D/g, "") }))}
+          />
+          <div className="hidden sm:block" aria-hidden />
           <Field
             id="judi-target"
-            label="Target benar (balik modal)"
+            label={draft.mode === "cards" ? "Target pasangan benar (maks. 26)" : "Target benar (balik modal)"}
             value={draft.target}
             onChange={(v) => setDraft((d) => ({ ...d, target: v.replace(/\D/g, "") }))}
           />
@@ -241,6 +312,14 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
             {data.posts.map((p) => (
               <li key={p.id} className="bg-tint text-ink rounded-control px-3 py-2 text-base font-semibold">
                 {p.name} <span className="text-ink-muted font-medium">· {p.location}</span>
+                <a
+                  href="/display/judi"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-brand-text ml-3 text-sm font-semibold underline"
+                >
+                  Buka layar kartu
+                </a>
               </li>
             ))}
           </ul>
@@ -269,6 +348,13 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
                   setReason("");
                   setVoiding(r);
                 }}
+                onClaim={() => {
+                  setDialogError(null);
+                  setClaiming({
+                    roundId: r.id,
+                    label: `${r.postName}, ronde ${formatTimeWib(r.createdAt)} WIB`,
+                  });
+                }}
               />
             ))}
           </ul>
@@ -276,14 +362,32 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
       </Card>
 
       <ConfirmDialog
+        open={claiming !== null}
+        onOpenChange={(o) => !o && setClaiming(null)}
+        title="Cairkan paksa hasil judi?"
+        description={
+          claiming ? (
+            <>
+              Hasil yang belum diambil ({claiming.label}) langsung ditambahkan ke saldo tim tanpa menunggu
+              mereka memindai kartu. Tidak bisa diurungkan.
+            </>
+          ) : null
+        }
+        confirmLabel="Cairkan"
+        loading={busy}
+        error={dialogError}
+        onConfirm={() => void confirmClaim()}
+      />
+      <ConfirmDialog
         open={settling !== null}
         onOpenChange={(o) => !o && setSettling(null)}
         title="Selesaikan ronde paksa?"
         description={
           settling ? (
             <>
-              Saldo {settling.entries.length} tim di {settling.postName} akan ditambah sesuai jumlah benar
-              yang tercatat saat ini. Tidak bisa diurungkan.
+              Hasil {settling.entries.length} tim di {settling.postName} ditetapkan sesuai jumlah benar yang
+              tercatat saat ini. Saldo baru masuk saat tim memindai kartunya (atau lewat Cairkan paksa). Tidak
+              bisa diurungkan.
             </>
           ) : null
         }
@@ -366,28 +470,46 @@ function RoundItem({
   round,
   onSettle,
   onVoid,
+  onClaim,
 }: {
   round: AdminJudiRound;
   onSettle: () => void;
   onVoid: () => void;
+  onClaim: () => void;
 }) {
   const s = STATUS[round.status];
   const totals = roundTotals(round.entries);
   const unfinished = round.status === "lobby" || round.status === "running";
+  const unclaimed = round.entries.filter((e) => e.status === "settled" && e.claimedAt === null);
   return (
     <li className="rounded-panel border-line border px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-ink text-lg font-semibold">
             {round.postName} <Chip tone={s.tone}>{s.label}</Chip>
+            {round.mode === "cards" ? <Chip tone="accent">Kartu</Chip> : null}
           </p>
           <p className="text-ink-muted money text-sm font-medium">
             {formatTimeWib(round.createdAt)} WIB · {totals.teams} tim · target {round.targetBenar} benar · bid{" "}
             {formatRupiah(totals.totalBid)}
-            {round.status === "settled" ? ` → kembali ${formatRupiah(totals.totalPayout)}` : ""}
+            {round.status === "settled" ? ` → hasil ${formatRupiah(totals.totalPayout)}` : ""}
+            {round.mode === "cards" && round.status !== "lobby"
+              ? ` · ${round.matched.length / 2} pasangan`
+              : ""}
             {round.note ? ` · ${round.note}` : ""}
           </p>
+          {unclaimed.length > 0 ? (
+            <p className="text-accent-text money text-sm font-semibold">
+              Belum diambil: {unclaimed.length} tim,{" "}
+              {formatRupiah(unclaimed.reduce((n, e) => n + e.payout, 0))}
+            </p>
+          ) : null}
         </div>
+        {unclaimed.length > 0 ? (
+          <Button size="sm" variant="secondary" onClick={onClaim}>
+            Cairkan paksa
+          </Button>
+        ) : null}
         {unfinished ? (
           <div className="flex gap-2">
             {round.status === "running" ? (
@@ -416,6 +538,11 @@ function RoundItem({
                   </span>
                   <span className="money text-ink">
                     {formatRupiah(e.amount)} → {formatRupiah(e.payout)}
+                    {e.status === "settled" ? (
+                      <span className="text-ink-muted ml-2 text-sm font-medium">
+                        {e.claimedAt ? "diterima" : "menunggu scan"}
+                      </span>
+                    ) : null}
                     <span
                       className={
                         net < 0
