@@ -23,7 +23,7 @@ export const qk = {
   /** Pos judi: papan penjaga dan papan admin. */
   judi: {
     guard: ["judi", "guard"] as const,
-    /** Layar publik kartu /display/judi (satu pos judi). */
+    /** Layar publik kartu /display/remember-card (satu pos Remember Card). */
     display: ["judi", "display"] as const,
   },
   display: {

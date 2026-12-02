@@ -2,7 +2,7 @@ import { SLOT_COUNT, pairKey } from "./cards";
 import type { JudiDisplay, JudiDisplaySlot } from "./view";
 
 /**
- * Data contoh untuk pratinjau layar kartu (`/dev/display-judi`, hanya pengembangan) dan tes: tanpa database. Meniru aturan
+ * Data contoh untuk pratinjau layar kartu (`/dev/display-remember-card`, hanya pengembangan) dan tes: tanpa database. Meniru aturan
  * penyaringan `gamble_display`: wajah kartu hanya ada bila terbuka, sudah dipasangkan, tebakan terakhir, atau ronde habis/selesai.
  */
 export type PreviewState =
@@ -92,6 +92,8 @@ export function buildPreviewDisplay(
     mode: "cards",
     shuffleSeq: state === "idle" ? 0 : 1,
     cardsOpen: state === "memorize",
+    // Waktu Mengingat: 25 dtk tersisa dari jam contoh, supaya hitung mundur dan penutupan otomatis terlihat di pratinjau
+    memorizeEndsAt: state === "memorize" ? new Date(now + 25_000).toISOString() : null,
     endsAt: phase === "running" ? new Date(now + (timeUp ? 0 : 154_000)).toISOString() : null,
     timeUp,
     pick: hasPick ? { id: 1, slots: pickSlots, isPair: state === "pick-pair" } : null,

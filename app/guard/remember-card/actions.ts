@@ -6,7 +6,6 @@ import type { JudiClaim, JudiPickResult, JudiRound } from "@/lib/judi/view";
 import type { ActionResult } from "@/lib/schemas/common";
 import {
   adjustSchema,
-  cardsOpenSchema,
   claimSchema,
   joinSchema,
   leaveSchema,
@@ -106,16 +105,13 @@ export async function shuffleCards(input: unknown): Promise<ActionResult<JudiRou
   return error ? failed("gamble_shuffle", error) : roundOf(data);
 }
 
-/** Buka/tutup semua kartu untuk menghafal (`gamble_set_cards_open`); hanya sebelum Mulai. */
-export async function setCardsOpen(input: unknown): Promise<ActionResult<JudiRound>> {
-  const parsed = cardsOpenSchema.safeParse(input);
+/** Mulai Waktu Mengingat: semua kartu terbuka selama waktu yang diatur admin, lalu menutup otomatis (`gamble_start_memorize`). Sekali per kocokan. */
+export async function startMemorize(input: unknown): Promise<ActionResult<JudiRound>> {
+  const parsed = roundIdSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("gamble_set_cards_open", {
-    p_round_id: parsed.data.roundId,
-    p_open: parsed.data.open,
-  });
-  return error ? failed("gamble_set_cards_open", error) : roundOf(data);
+  const { data, error } = await supabase.rpc("gamble_start_memorize", { p_round_id: parsed.data.roundId });
+  return error ? failed("gamble_start_memorize", error) : roundOf(data);
 }
 
 /**

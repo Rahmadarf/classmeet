@@ -4,7 +4,13 @@ import { mapConfig, mapRound } from "@/lib/judi/data";
 import type { JudiConfig, JudiRound } from "@/lib/judi/view";
 import { mapRpcError } from "@/lib/errors";
 import type { ActionResult } from "@/lib/schemas/common";
-import { adminClaimSchema, configSchema, roundIdSchema, voidRoundSchema } from "@/lib/schemas/judi";
+import {
+  adminClaimSchema,
+  configSchema,
+  rememberCardPostSchema,
+  roundIdSchema,
+  voidRoundSchema,
+} from "@/lib/schemas/judi";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -33,6 +39,8 @@ export async function saveJudiConfig(input: unknown): Promise<ActionResult<JudiC
     p_max_bid: v.maxBid,
     p_mode: v.mode,
     p_card_duration_sec: v.cardDurationSec,
+    p_max_players: v.maxPlayers,
+    p_memorize_sec: v.memorizeSec,
   });
   return error ? failed("admin_gamble_save_config", error) : { ok: true, data: mapConfig(data) };
 }
@@ -73,4 +81,16 @@ export async function claimJudiPayouts(input: unknown): Promise<ActionResult<{ t
   if (error) return failed("admin_gamble_claim", error);
   const o = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
   return { ok: true, data: { teams: Number(o.teams) || 0, total: Number(o.total) || 0 } };
+}
+
+/**
+ * Tunjuk pos Remember Card (`admin_set_remember_card_post`): hanya SATU pos rally; menunjuk pos lain menggeser penanda; `postId` null = lepas.
+ * Ditolak bila di pos terpilih masih ada ronde belum selesai atau hasil belum diambil.
+ */
+export async function setRememberCardPost(input: unknown): Promise<ActionResult> {
+  const parsed = rememberCardPostSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_remember_card_post", parsed.data.postId ? { p_post_id: parsed.data.postId } : {});
+  return error ? failed("admin_set_remember_card_post", error) : { ok: true, data: undefined };
 }

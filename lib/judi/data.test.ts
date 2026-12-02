@@ -43,17 +43,21 @@ describe("mapRound", () => {
       cards_open: false,
       shuffle_seq: 2,
       cards_ready: true,
+      memorize_sec: 25,
+      memorize_ends_at: "2026-11-28T00:00:25Z",
+      memorize_done: false,
+      max_players: 4,
       first_team_id: "t1",
       turn_team_id: "t2",
       matched: [{ slot: 4, team_id: "t1" }, { slot: 9, team_id: "t1" }],
       entries: [{ ...roundJson.entries[0], status: "settled", claimed_at: "2026-11-28T00:09:00Z" }],
     });
-    expect(r).toMatchObject({ mode: "cards", durationSec: 300, endsAt: "2026-11-28T00:06:00Z", shuffleSeq: 2, cardsReady: true, firstTeamId: "t1", turnTeamId: "t2" });
+    expect(r).toMatchObject({ mode: "cards", durationSec: 300, endsAt: "2026-11-28T00:06:00Z", shuffleSeq: 2, cardsReady: true, memorizeSec: 25, memorizeEndsAt: "2026-11-28T00:00:25Z", memorizeDone: false, maxPlayers: 4, firstTeamId: "t1", turnTeamId: "t2" });
     expect(r?.matched).toEqual([{ slot: 4, teamId: "t1" }, { slot: 9, teamId: "t1" }]);
     expect(r?.entries[0].claimedAt).toBe("2026-11-28T00:09:00Z");
   });
   it("ronde lama tanpa kolom kartu dianggap mode manual", () => {
-    expect(mapRound(roundJson)).toMatchObject({ mode: "manual", durationSec: null, endsAt: null, cardsReady: false, firstTeamId: null, turnTeamId: null, matched: [] });
+    expect(mapRound(roundJson)).toMatchObject({ mode: "manual", durationSec: null, endsAt: null, cardsReady: false, memorizeEndsAt: null, memorizeDone: false, firstTeamId: null, turnTeamId: null, matched: [] });
   });
   it("null bila tidak ada ronde", () => {
     expect(mapRound(null)).toBeNull();
@@ -172,6 +176,34 @@ describe("mapAdmin", () => {
       server_now_ms: 1,
     });
     expect(a.rounds[0].postName).toBe("Pos 9 · Judi");
+    expect(a.posts).toEqual([]);
+    expect(a.rememberCardPostId).toBeNull();
     expect(a.totals).toEqual({ roundsSettled: 1, totalBid: 100, totalPayout: 90, openBid: 10, unclaimedPayout: 40, unclaimedTeams: 2 });
+  });
+});
+
+describe("pos Remember Card (admin) dan konfigurasi", () => {
+  it("memetakan daftar pos rally dengan penanda dan pos terpilih", () => {
+    const a = mapAdmin({
+      config: { target_benar: 5, step_bps: 1000, max_bps: 30000, min_bid: 10000, max_bid: 500000, base_bps: 5000, mode: "cards", card_duration_sec: 300, max_players: 3, memorize_sec: 45 },
+      posts: [
+        { id: "p1", name: "Pos 1", location: "A", is_open: true, is_remember_card: false, has_guard: true },
+        { id: "p2", name: "Pos 2", location: "B", is_open: false, is_remember_card: true, has_guard: true },
+      ],
+      remember_card_post_id: "p2",
+      rounds: [],
+      totals: {},
+      server_now_ms: 1,
+    });
+    expect(a.posts.map((p) => [p.id, p.isRememberCard, p.hasGuard])).toEqual([
+      ["p1", false, true],
+      ["p2", true, true],
+    ]);
+    expect(a.rememberCardPostId).toBe("p2");
+    expect(a.config).toMatchObject({ maxPlayers: 3, memorizeSec: 45 });
+  });
+  it("layar: batas waktu mengingat dipetakan; kosong = null", () => {
+    expect(mapDisplay({ memorize_ends_at: "2026-12-02T10:00:30Z" }).memorizeEndsAt).toBe("2026-12-02T10:00:30Z");
+    expect(mapDisplay({}).memorizeEndsAt).toBeNull();
   });
 });

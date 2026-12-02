@@ -2,7 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { claimJudiPayouts, saveJudiConfig, settleJudiRound, voidJudiRound } from "@/app/admin/judi/actions";
+import {
+  claimJudiPayouts,
+  saveJudiConfig,
+  setRememberCardPost,
+  settleJudiRound,
+  voidJudiRound,
+} from "@/app/admin/remember-card/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -63,6 +69,8 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     maxBid: String(initial.config.maxBid),
     mode: initial.config.mode as JudiMode,
     duration: String(initial.config.cardDurationSec),
+    players: String(initial.config.maxPlayers),
+    memorize: String(initial.config.memorizeSec),
   });
   const [saving, setSaving] = useState(false);
   const parsed = {
@@ -73,6 +81,8 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     maxBid: num(draft.maxBid),
     mode: draft.mode,
     cardDurationSec: num(draft.duration),
+    maxPlayers: num(draft.players),
+    memorizeSec: num(draft.memorize),
   };
   const problem = configProblem(parsed);
   const preview = problem === null ? percentTable(parsed, 3) : [];
@@ -83,7 +93,7 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     try {
       const res = await saveJudiConfig(parsed);
       if (res.ok) {
-        toast.success("Aturan pos judi disimpan. Berlaku untuk ronde baru.");
+        toast.success("Aturan Remember Card disimpan. Berlaku untuk ronde baru.");
         await refresh();
       } else toast.error(res.message);
     } catch {
@@ -155,6 +165,25 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
     }
   }
 
+  const rcPost = data.posts.find((p) => p.id === data.rememberCardPostId) ?? null;
+  const [pickPost, setPickPost] = useState("");
+  const [rcBusy, setRcBusy] = useState(false);
+  async function changeRcPost(postId: string | null) {
+    setRcBusy(true);
+    try {
+      const res = await setRememberCardPost({ postId });
+      if (res.ok) {
+        toast.success(postId ? "Pos Remember Card diubah." : "Pos Remember Card dilepas.");
+        setPickPost("");
+        await refresh();
+      } else toast.error(res.message);
+    } catch {
+      toast.error("Koneksi bermasalah. Coba lagi.");
+    } finally {
+      setRcBusy(false);
+    }
+  }
+
   const t = data.totals;
   const open = data.rounds.filter((r) => r.status === "lobby" || r.status === "running");
 
@@ -196,8 +225,84 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
         </div>
       ) : null}
 
+      <Card aria-label="Pos Remember Card">
+        <CardHeader eyebrow="Pos" title="Pos Remember Card" />
+        <p className="text-ink-muted mb-4 text-base">
+          Remember Card hanya ada di <span className="text-ink font-semibold">satu</span> pos rally. Pilih
+          pos-nya di sini; penjaga pos itu otomatis memakai halaman Remember Card, dan status Tersedia/Tidak
+          tersedia pos itu berubah sendiri (penuh atau permainan sedang dimulai = Tidak tersedia).
+        </p>
+        {rcPost ? (
+          <p className="text-ink mb-3 text-base font-semibold">
+            Pos sekarang: {rcPost.name}{" "}
+            <span className="text-ink-muted font-medium">· {rcPost.location}</span>
+            <span className="text-ink-muted ml-2 text-sm font-medium">
+              ({rcPost.isOpen ? "Tersedia" : "Tidak tersedia"})
+            </span>
+            <a
+              href="/display/remember-card"
+              target="_blank"
+              rel="noreferrer"
+              className="text-brand-text ml-3 text-sm font-semibold underline"
+            >
+              Buka layar kartu
+            </a>
+          </p>
+        ) : (
+          <p role="status" className="text-bad-text mb-3 text-base font-semibold">
+            Belum ada pos yang ditunjuk. Pilih satu pos rally di bawah.
+          </p>
+        )}
+        {data.posts.length === 0 ? (
+          <p className="text-ink-muted text-base">
+            Belum ada pos rally dengan penjaga. Tambahkan lewat halaman Pos.
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[240px] flex-1">
+              <label className="text-ink-muted text-base font-medium" htmlFor="rc-post">
+                Pos rally
+              </label>
+              <select
+                id="rc-post"
+                className={field}
+                value={pickPost}
+                onChange={(e) => setPickPost(e.target.value)}
+              >
+                <option value="">— pilih pos —</option>
+                {data.posts.map((p) => (
+                  <option key={p.id} value={p.id} disabled={!p.hasGuard}>
+                    {p.name} · {p.location}
+                    {p.isRememberCard ? " (sekarang)" : ""}
+                    {p.hasGuard ? "" : " (belum ada penjaga)"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button
+              loading={rcBusy}
+              loadingText="Menyimpan…"
+              disabled={pickPost === "" || pickPost === data.rememberCardPostId}
+              onClick={() => void changeRcPost(pickPost)}
+            >
+              Jadikan pos Remember Card
+            </Button>
+            {rcPost ? (
+              <Button
+                variant="secondary"
+                loading={rcBusy}
+                disabled={false}
+                onClick={() => void changeRcPost(null)}
+              >
+                Lepas
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </Card>
+
       <Card aria-label="Aturan">
-        <CardHeader eyebrow="Aturan" title="Taruhan dan hasil" />
+        <CardHeader eyebrow="Aturan" title="Bid dan hasil" />
         <p className="text-ink-muted mb-4 text-base">
           Di akhir ronde tiap tim mendapat kembali sebagian bid. Persentasenya naik per jawaban benar dan
           tepat 100% di target benar; di atas target lebih dari 100%. Saldo baru masuk saat tim memindai
@@ -227,7 +332,18 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
             value={draft.duration}
             onChange={(v) => setDraft((d) => ({ ...d, duration: v.replace(/\D/g, "") }))}
           />
-          <div className="hidden sm:block" aria-hidden />
+          <Field
+            id="judi-players"
+            label="Maks. pemain per ronde (pos penuh = Tidak tersedia)"
+            value={draft.players}
+            onChange={(v) => setDraft((d) => ({ ...d, players: v.replace(/\D/g, "") }))}
+          />
+          <Field
+            id="judi-memorize"
+            label="Waktu mengingat (detik)"
+            value={draft.memorize}
+            onChange={(v) => setDraft((d) => ({ ...d, memorize: v.replace(/\D/g, "") }))}
+          />
           <Field
             id="judi-target"
             label={draft.mode === "cards" ? "Target pasangan benar (maks. 26)" : "Target benar (balik modal)"}
@@ -298,32 +414,6 @@ export function JudiAdmin({ initial }: { initial: AdminJudi }) {
             Simpan aturan
           </Button>
         </div>
-      </Card>
-
-      <Card aria-label="Pos judi">
-        <CardHeader eyebrow="Pos" title={`Pos judi (${data.posts.length})`} />
-        {data.posts.length === 0 ? (
-          <p className="text-ink-muted text-base">
-            Belum ada pos judi. Tambahkan lewat halaman Pos (tombol +, pilih jenis “Pos judi”); penjaganya
-            memakai halaman Taruhan.
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {data.posts.map((p) => (
-              <li key={p.id} className="bg-tint text-ink rounded-control px-3 py-2 text-base font-semibold">
-                {p.name} <span className="text-ink-muted font-medium">· {p.location}</span>
-                <a
-                  href="/display/judi"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-brand-text ml-3 text-sm font-semibold underline"
-                >
-                  Buka layar kartu
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
       </Card>
 
       <Card aria-label="Ronde">

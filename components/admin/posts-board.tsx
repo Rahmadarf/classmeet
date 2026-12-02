@@ -58,7 +58,7 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AdminPost | null>(null);
-  const [filter, setFilter] = useState<"all" | "rally" | "judi" | "lomba">("all");
+  const [filter, setFilter] = useState<"all" | "rally" | "lomba">("all");
 
   useRealtime("admin-posts", [
     { event: "*", table: "posts", onEvent: () => void refresh() },
@@ -101,7 +101,7 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
     }
   };
 
-  // Ringkasan Tersedia/Tidak tersedia untuk pos rally dan judi (keduanya dijaga guard); lomba tidak punya status buka/tutup.
+  // Ringkasan Tersedia/Tidak tersedia untuk pos rally (termasuk pos Remember Card, yang otomatis); lomba tidak punya status buka/tutup.
   const rally = posts.filter((p) => p.kind !== "lomba");
   const open = rally.filter((p) => p.open).length;
   const shown = filter === "all" ? posts : posts.filter((p) => p.kind === filter);
@@ -137,7 +137,6 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
             [
               ["all", "Semua"],
               ["rally", "Pos rally"],
-              ["judi", "Pos judi"],
               ["lomba", "Lomba"],
             ] as const
           ).map(([k, label]) => (
@@ -171,9 +170,9 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
               </td>
               <td className="text-ink text-base font-semibold">
                 {p.title}
-                {p.kind === "lomba" || p.kind === "judi" ? (
+                {p.kind === "lomba" || p.rememberCard ? (
                   <span className="text-brand-text ml-2 text-xs font-semibold tracking-[0.1em] uppercase">
-                    {p.kind === "lomba" ? "Lomba" : "Judi"}
+                    {p.kind === "lomba" ? "Lomba" : "Remember Card"}
                   </span>
                 ) : null}
               </td>
@@ -184,14 +183,19 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
                 {p.kind === "lomba" ? (
                   <span className="text-ink-muted text-base">–</span>
                 ) : (
-                  <StatusPill tone={p.open ? "ok" : "bad"}>
-                    {p.open ? "Tersedia" : "Tidak tersedia"}
-                  </StatusPill>
+                  <>
+                    <StatusPill tone={p.open ? "ok" : "bad"}>
+                      {p.open ? "Tersedia" : "Tidak tersedia"}
+                    </StatusPill>
+                    {p.rememberCard ? (
+                      <span className="text-ink-muted ml-2 text-xs font-semibold">Otomatis</span>
+                    ) : null}
+                  </>
                 )}
               </td>
               <td className="text-right">
                 <div className="flex justify-end gap-2">
-                  {p.kind === "lomba" ? null : (
+                  {p.kind === "lomba" || p.rememberCard ? null : (
                     <IconButton
                       variant={p.open ? "danger" : "secondary"}
                       icon={p.open ? DoorClosed : DoorOpen}

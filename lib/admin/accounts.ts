@@ -11,10 +11,10 @@ export function nextNumber(prefix: string, names: readonly string[]): number {
   return max + 1;
 }
 
-/** Jenis pos: `rally` dan `judi` (dijaga guard) atau `lomba` (dijaga PIC lomba). Sama dengan `posts.kind`. */
-export type PostKind = "rally" | "lomba" | "judi";
+/** Jenis pos: `rally` (dijaga guard) atau `lomba` (dijaga PIC lomba). Sama dengan `posts.kind`. Remember Card = penanda pada satu pos rally. */
+export type PostKind = "rally" | "lomba";
 
-const KIND_PREFIX: Record<PostKind, string> = { rally: "Pos", lomba: "Lomba", judi: "Pos" };
+const KIND_PREFIX: Record<PostKind, string> = { rally: "Pos", lomba: "Lomba" };
 
 /** Nomor terbesar + 1 dari nama "Pos 3 · Estafet Balon" (rally) atau "Lomba 2 · Futsal" (lomba); tiap jenis dinomori sendiri. */
 export function nextPostNumber(postNames: readonly string[], kind: PostKind = "rally"): number {

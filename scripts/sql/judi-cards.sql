@@ -19,20 +19,40 @@
 --      gamble_entries (claimed_at, claim_id), gamble_picks, gamble_cards; gamble_events.kind + pair/claim.
 --   2. Fungsi internal: gamble_card_pair_key, gamble_config_json, gamble_round_json, gamble_claim_json, gamble_settle_internal (tanpa kredit).
 --   3. RPC penjaga: gamble_get_round, gamble_join, gamble_start, gamble_adjust (ditolak di mode kartu), gamble_shuffle,
---      gamble_set_cards_open, gamble_pick, gamble_undo_pick, gamble_claim. RPC layar: gamble_display.
+--      gamble_start_memorize (Waktu Mengingat; menggantikan gamble_set_cards_open), gamble_pick, gamble_undo_pick, gamble_claim. RPC layar: gamble_display.
 --   4. RPC admin: admin_gamble_get, admin_gamble_save_config (+mode, +durasi), admin_gamble_claim; admin_set_game_state memblokir finish.
 --   5. Trigger sinyal realtime (t = 'gamble') pada gamble_rounds, gamble_entries, gamble_cards, gamble_picks.
 -- Giliran (2 Des): penjaga memilih tim pertama (pemenang suit) di lobi (`gamble_set_first`); Mulai wajib punya tim pertama (`first_team_required`, otomatis bila
 -- hanya satu tim). Tebakan dikunci ke tim yang gilirannya (`not_your_turn`) dan giliran SELALU pindah ke tim di bawahnya (berputar) sesudah tiap
 -- tebakan; undo tebakan terakhir mengembalikan giliran. `gamble_set_turn` memindahkan giliran secara eksplisit (koreksi; diaudit).
--- Galat baru: not_your_turn, first_team_required, cards_not_shuffled, cards_open, card_taken, same_card, round_time_up, nothing_to_claim, nothing_to_undo, gamble_unclaimed.
+-- Galat baru: round_full, memorize_required, memorizing, memorize_used, remember_card_busy, not_your_turn, first_team_required, cards_not_shuffled, cards_open, card_taken, same_card, round_time_up, nothing_to_claim, nothing_to_undo, gamble_unclaimed.
 -- Urutan kunci: kunci advisory pos (`gamble:<post_id>`) -> baris tim -> baris kartu/entri.
 -- Catatan: pg_safeupdate aktif, jadi tiap UPDATE/DELETE wajib memakai WHERE.
 select set_config('classmeet.system', 'on', false);
 
+-- ============================================================ 0. pos Remember Card = SATU pos rally terpilih ============================================================
+-- (2 Des) "Remember Card" (nama pengguna untuk fitur ini; identifier internal tetap gamble_*) BUKAN jenis pos: pos tetap `rally`, dan admin menunjuk
+-- satu pos sebagai pos Remember Card (`posts.is_remember_card`, maksimal satu lewat indeks unik). Pos `judi` lama dimigrasi menjadi `rally` dan
+-- pos judi pertama (urut nama) otomatis menjadi pos terpilih. judi.sql masih memasang 'judi' pada posts_kind_check: skrip ini harus dimuat SESUDAHNYA.
+alter table public.posts add column if not exists is_remember_card boolean not null default false;
+update public.posts set is_remember_card = true
+ where id = (select id from public.posts where kind = 'judi' order by name limit 1)
+   and not exists (select 1 from public.posts where is_remember_card);
+update public.posts set kind = 'rally' where kind = 'judi';
+alter table public.posts drop constraint if exists posts_kind_check;
+alter table public.posts add constraint posts_kind_check check (kind in ('rally', 'lomba'));
+create unique index if not exists posts_one_remember_card on public.posts ((true)) where is_remember_card;
+
 -- ============================================================ 1. kolom dan tabel ============================================================
 alter table public.gamble_config add column if not exists mode text not null default 'cards';
 alter table public.gamble_config add column if not exists card_duration_sec int not null default 300;
+-- Maksimal peserta lobi per ronde (pos otomatis Tidak tersedia bila penuh) dan lama "Waktu Mengingat" (kartu terbuka lalu menutup otomatis).
+alter table public.gamble_config add column if not exists max_players int not null default 4;
+alter table public.gamble_config add column if not exists memorize_sec int not null default 30;
+alter table public.gamble_config drop constraint if exists gamble_config_players_check;
+alter table public.gamble_config add constraint gamble_config_players_check check (max_players between 1 and 52);
+alter table public.gamble_config drop constraint if exists gamble_config_memorize_check;
+alter table public.gamble_config add constraint gamble_config_memorize_check check (memorize_sec between 5 and 600);
 alter table public.gamble_config drop constraint if exists gamble_config_mode_check;
 alter table public.gamble_config add constraint gamble_config_mode_check check (mode in ('manual', 'cards'));
 alter table public.gamble_config drop constraint if exists gamble_config_duration_check;
@@ -46,7 +66,11 @@ alter table public.gamble_config add constraint gamble_config_cards_target_ok ch
 alter table public.gamble_rounds add column if not exists mode text not null default 'manual';
 alter table public.gamble_rounds add column if not exists duration_sec int;
 alter table public.gamble_rounds add column if not exists ends_at timestamptz;
-alter table public.gamble_rounds add column if not exists cards_open boolean not null default false;
+alter table public.gamble_rounds add column if not exists cards_open boolean not null default false;   -- tidak dipakai lagi: buka/tutup kini fase Waktu Mengingat
+alter table public.gamble_rounds add column if not exists max_players int not null default 4;
+alter table public.gamble_rounds add column if not exists memorize_sec int not null default 30;
+alter table public.gamble_rounds add column if not exists memorize_started_at timestamptz;
+alter table public.gamble_rounds add column if not exists memorize_ends_at timestamptz;
 alter table public.gamble_rounds add column if not exists shuffle_seq int not null default 0;
 alter table public.gamble_rounds drop constraint if exists gamble_rounds_mode_check;
 alter table public.gamble_rounds add constraint gamble_rounds_mode_check check (mode in ('manual', 'cards'));
@@ -114,7 +138,8 @@ as $$
   select jsonb_build_object('target_benar', c.target_benar, 'step_bps', c.step_bps, 'max_bps', c.max_bps,
                             'min_bid', c.min_bid, 'max_bid', c.max_bid,
                             'base_bps', greatest(0, 10000 - c.target_benar * c.step_bps),
-                            'mode', c.mode, 'card_duration_sec', c.card_duration_sec)
+                            'mode', c.mode, 'card_duration_sec', c.card_duration_sec,
+                            'max_players', c.max_players, 'memorize_sec', c.memorize_sec)
     from gamble_config c where c.id
 $$;
 
@@ -129,7 +154,11 @@ as $$
     'min_bid', r.min_bid, 'max_bid', r.max_bid, 'note', r.note,
     'created_at', r.created_at, 'started_at', r.started_at, 'settled_at', r.settled_at,
     'mode', r.mode, 'duration_sec', r.duration_sec, 'ends_at', r.ends_at,
-    'cards_open', r.cards_open, 'shuffle_seq', r.shuffle_seq,
+    -- kartu terbuka hanya selama Waktu Mengingat (dihitung dari jam database, jadi menutup sendiri tanpa tugas terjadwal)
+    'cards_open', (r.memorize_ends_at is not null and now() < r.memorize_ends_at),
+    'memorize_sec', r.memorize_sec, 'memorize_ends_at', r.memorize_ends_at,
+    'memorize_done', (r.memorize_ends_at is not null and now() >= r.memorize_ends_at),
+    'max_players', r.max_players, 'shuffle_seq', r.shuffle_seq,
     'first_team_id', (select e.team_id from gamble_entries e
                        where e.round_id = r.id and e.team_id = r.first_team_id and e.status = 'active'),
     'turn_team_id', r.turn_team_id,
@@ -237,7 +266,21 @@ begin
     'server_now_ms', (extract(epoch from clock_timestamp()) * 1000)::bigint);
 end $$;
 
--- Sama dengan versi judi.sql, tetapi ronde baru menyalin mode dan durasi dari konfigurasi.
+-- Pos penjaga yang ditunjuk sebagai pos Remember Card (selain itu `not_judi_post`; penjaga pos lain memakai halaman penjaga biasa).
+create or replace function public.gamble_my_post()
+returns public.posts
+language plpgsql stable security definer set search_path = public
+as $$
+declare v public.posts;
+begin
+  if app_role() is distinct from 'guard' then raise exception 'forbidden'; end if;
+  select * into v from posts where guard_id = auth.uid();
+  if not found then raise exception 'forbidden'; end if;
+  if not v.is_remember_card then raise exception 'not_judi_post'; end if;
+  return v;
+end $$;
+
+-- Sama dengan versi judi.sql, tetapi ronde baru menyalin mode, durasi, maks. pemain, dan waktu mengingat dari konfigurasi.
 create or replace function public.gamble_join(p_request_id uuid, p_team_id uuid, p_amount bigint)
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -272,9 +315,11 @@ begin
   select * into v_round from gamble_rounds where post_id = v_post.id and status in ('lobby', 'running');
   if not found then
     select * into v_cfg from gamble_config where id;
-    insert into gamble_rounds (post_id, guard_id, target_benar, step_bps, max_bps, min_bid, max_bid, mode, duration_sec)
+    insert into gamble_rounds (post_id, guard_id, target_benar, step_bps, max_bps, min_bid, max_bid, mode, duration_sec,
+                               max_players, memorize_sec)
     values (v_post.id, v_uid, v_cfg.target_benar, v_cfg.step_bps, v_cfg.max_bps, v_cfg.min_bid, v_cfg.max_bid,
-            v_cfg.mode, case when v_cfg.mode = 'cards' then v_cfg.card_duration_sec end)
+            v_cfg.mode, case when v_cfg.mode = 'cards' then v_cfg.card_duration_sec end,
+            v_cfg.max_players, v_cfg.memorize_sec)
     returning * into v_round;
   elsif v_round.status <> 'lobby' then
     raise exception 'round_not_lobby';
@@ -283,6 +328,10 @@ begin
   if p_amount < v_round.min_bid or p_amount > v_round.max_bid then raise exception 'bid_out_of_range'; end if;
   if exists (select 1 from gamble_entries where team_id = p_team_id and status = 'active') then
     raise exception 'team_in_round';
+  end if;
+  -- pos penuh: maksimal pemain per ronde tercapai
+  if (select count(*) from gamble_entries where round_id = v_round.id and status = 'active') >= v_round.max_players then
+    raise exception 'round_full';
   end if;
 
   update teams set cash = cash - p_amount where id = p_team_id and cash >= p_amount;
@@ -392,7 +441,9 @@ begin
   end if;
   if v_round.mode = 'cards' then
     if (select count(*) from gamble_cards where round_id = v_round.id) <> 52 then raise exception 'cards_not_shuffled'; end if;
-    if v_round.cards_open then raise exception 'cards_open'; end if;
+    -- Waktu Mengingat wajib dijalankan sekali dan harus sudah selesai (kartu menutup sendiri saat waktunya habis)
+    if v_round.memorize_started_at is null then raise exception 'memorize_required'; end if;
+    if now() < v_round.memorize_ends_at then raise exception 'memorizing'; end if;
     -- tim pertama (pemenang suit) wajib dipilih; bila hanya ada satu tim, dialah yang pertama
     if not exists (select 1 from gamble_entries where round_id = v_round.id and team_id = v_round.first_team_id and status = 'active') then
       if (select count(*) from gamble_entries where round_id = v_round.id and status = 'active') = 1 then
@@ -483,14 +534,19 @@ begin
   delete from gamble_cards where round_id = v_round.id;
   insert into gamble_cards (round_id, slot, card)
   select v_round.id, (row_number() over (order by random()))::smallint, c::smallint from generate_series(0, 51) c;
-  update gamble_rounds set cards_open = false, shuffle_seq = shuffle_seq + 1 where id = v_round.id;
+  -- kocokan baru = susunan baru, jadi kesempatan Waktu Mengingat kembali
+  update gamble_rounds
+     set cards_open = false, memorize_started_at = null, memorize_ends_at = null, shuffle_seq = shuffle_seq + 1
+   where id = v_round.id;
   insert into audit_log (actor_id, action, payload)
   values (auth.uid(), 'gamble_cards_shuffled', jsonb_build_object('round_id', v_round.id, 'post_id', v_post.id));
   return public.gamble_round_json(v_round.id);
 end $$;
 
--- Buka/tutup semua kartu (untuk menghafal), hanya saat lobi dan setelah diacak.
-create or replace function public.gamble_set_cards_open(p_round_id uuid, p_open boolean)
+-- Mulai "Waktu Mengingat": semua kartu terbuka selama `memorize_sec`, lalu menutup otomatis. Hanya saat lobi, mode kartu, setelah diacak, dan
+-- SEKALI per kocokan (`memorize_used`); Acak ulang membuka kesempatan lagi. Menggantikan tombol Buka/Tutup (gamble_set_cards_open dihapus).
+drop function if exists public.gamble_set_cards_open(uuid, boolean);
+create or replace function public.gamble_start_memorize(p_round_id uuid)
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
@@ -499,7 +555,7 @@ declare
   v_round public.gamble_rounds;
 begin
   v_post := public.gamble_my_post();
-  if p_round_id is null or p_open is null then raise exception 'invalid_input'; end if;
+  if p_round_id is null then raise exception 'invalid_input'; end if;
   perform pg_advisory_xact_lock(hashtextextended('gamble:' || v_post.id::text, 0));
 
   select * into v_round from gamble_rounds where id = p_round_id and post_id = v_post.id for update;
@@ -507,8 +563,14 @@ begin
   if v_round.status <> 'lobby' then raise exception 'round_not_lobby'; end if;
   if v_round.mode <> 'cards' then raise exception 'invalid_input'; end if;
   if (select count(*) from gamble_cards where round_id = v_round.id) <> 52 then raise exception 'cards_not_shuffled'; end if;
+  if v_round.memorize_started_at is not null then raise exception 'memorize_used'; end if;
 
-  update gamble_rounds set cards_open = p_open where id = v_round.id;
+  update gamble_rounds
+     set memorize_started_at = now(), memorize_ends_at = now() + make_interval(secs => memorize_sec)
+   where id = v_round.id;
+  insert into audit_log (actor_id, action, payload)
+  values (auth.uid(), 'gamble_memorize_started',
+          jsonb_build_object('round_id', v_round.id, 'post_id', v_post.id, 'seconds', v_round.memorize_sec));
   return public.gamble_round_json(v_round.id);
 end $$;
 
@@ -698,6 +760,7 @@ declare
   v_phase  text := 'idle';
   v_up     boolean := false;
   v_all    boolean := false;
+  v_open   boolean := false;   -- Waktu Mengingat sedang berjalan: semua wajah terlihat
   v_rid    uuid;
   v_teams  int := 0;
   v_pick   int[] := '{}';
@@ -708,7 +771,7 @@ begin
 
   select r.* into v_r
     from gamble_rounds r join posts p on p.id = r.post_id
-   where p.kind = 'judi' and r.status in ('lobby', 'running', 'settled') and (p_post_id is null or r.post_id = p_post_id)
+   where p.is_remember_card and r.status in ('lobby', 'running', 'settled') and (p_post_id is null or r.post_id = p_post_id)
    order by (r.status in ('lobby', 'running')) desc, r.created_at desc
    limit 1;
   if found then
@@ -717,6 +780,7 @@ begin
     v_phase := case v_r.status when 'lobby' then 'lobby' when 'running' then 'running' else 'ended' end;
     v_up := v_r.status = 'running' and v_r.ends_at is not null and now() > v_r.ends_at;
     v_all := v_phase = 'ended' or v_up;
+    v_open := v_phase = 'lobby' and v_r.memorize_ends_at is not null and now() < v_r.memorize_ends_at;
     select * into v_pk from gamble_picks where round_id = v_rid order by id desc limit 1;
     if found and v_pk.created_at > now() - interval '4 seconds' then
       v_pick := array[v_pk.slot_a::int, v_pk.slot_b::int];
@@ -726,7 +790,7 @@ begin
 
   select jsonb_agg(jsonb_build_object(
            'slot', s.n,
-           'card', case when c.slot is not null and (v_all or coalesce(v_r.cards_open, false) or c.matched_by is not null or s.n = any(v_pick))
+           'card', case when c.slot is not null and (v_all or v_open or c.matched_by is not null or s.n = any(v_pick))
                         then c.card end,
            'matched', c.matched_by is not null) order by s.n)
     into v_slots
@@ -735,7 +799,7 @@ begin
 
   return jsonb_build_object(
     'phase', v_phase, 'round_id', v_rid, 'teams', v_teams, 'mode', coalesce(v_r.mode, 'cards'), 'shuffle_seq', coalesce(v_r.shuffle_seq, 0),
-    'cards_open', coalesce(v_r.cards_open, false), 'ends_at', v_r.ends_at, 'time_up', v_up,
+    'cards_open', v_open, 'memorize_ends_at', v_r.memorize_ends_at, 'ends_at', v_r.ends_at, 'time_up', v_up,
     'pick', v_pickj, 'slots', v_slots,
     'server_now_ms', (extract(epoch from clock_timestamp()) * 1000)::bigint);
 end $$;
@@ -749,9 +813,12 @@ begin
   if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
   return jsonb_build_object(
     'config', public.gamble_config_json(),
-    'posts', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'location', p.location, 'is_open', p.is_open)
+    -- semua pos rally yang punya penjaga (kandidat pos Remember Card) dan penandanya; hanya satu yang `is_remember_card`
+    'posts', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'location', p.location, 'is_open', p.is_open,
+                                                           'is_remember_card', p.is_remember_card, 'has_guard', p.guard_id is not null)
                                          order by p.name)
-                         from posts p where p.kind = 'judi'), '[]'::jsonb),
+                         from posts p where p.kind = 'rally'), '[]'::jsonb),
+    'remember_card_post_id', (select p.id from posts p where p.is_remember_card),
     'rounds', coalesce((
       select jsonb_agg(public.gamble_round_json(x.id) || jsonb_build_object('post_name', x.post_name) order by x.created_at desc)
         from (select r.id, r.created_at, p.name as post_name
@@ -770,38 +837,48 @@ end $$;
 
 -- Tanda tangan lama (5 argumen) diganti; argumen baru opsional (null = pertahankan nilai sekarang).
 drop function if exists public.admin_gamble_save_config(int, int, int, bigint, bigint);
+drop function if exists public.admin_gamble_save_config(int, int, int, bigint, bigint, text, int);
 create or replace function public.admin_gamble_save_config(
   p_target_benar int, p_step_bps int, p_max_bps int, p_min_bid bigint, p_max_bid bigint,
-  p_mode text default null, p_card_duration_sec int default null
+  p_mode text default null, p_card_duration_sec int default null,
+  p_max_players int default null, p_memorize_sec int default null
 ) returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare
   v_mode text;
   v_dur  int;
+  v_pl   int;
+  v_mem  int;
 begin
   if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
   if p_target_benar is null or p_step_bps is null or p_max_bps is null or p_min_bid is null or p_max_bid is null then
     raise exception 'invalid_input';
   end if;
-  select coalesce(p_mode, c.mode), coalesce(p_card_duration_sec, c.card_duration_sec) into v_mode, v_dur from gamble_config c where c.id;
+  select coalesce(p_mode, c.mode), coalesce(p_card_duration_sec, c.card_duration_sec),
+         coalesce(p_max_players, c.max_players), coalesce(p_memorize_sec, c.memorize_sec)
+    into v_mode, v_dur, v_pl, v_mem from gamble_config c where c.id;
   if p_target_benar not between 1 and 100 or p_step_bps not between 1 and 10000
      or p_target_benar * p_step_bps > 10000                 -- persen kembali pada 0 benar tidak boleh negatif
      or p_max_bps not between 10000 and 1000000
      or p_min_bid < 1 or p_max_bid < p_min_bid or p_max_bid > 1000000000000
      or v_mode not in ('manual', 'cards') or v_dur not between 10 and 3600
+     or v_pl not between 1 and 52 or v_mem not between 5 and 600
      or (v_mode = 'cards' and p_target_benar > 26)          -- 52 kartu = 26 pasangan
   then
     raise exception 'config_invalid';
   end if;
   update gamble_config
      set target_benar = p_target_benar, step_bps = p_step_bps, max_bps = p_max_bps,
-         min_bid = p_min_bid, max_bid = p_max_bid, mode = v_mode, card_duration_sec = v_dur, updated_at = now()
+         min_bid = p_min_bid, max_bid = p_max_bid, mode = v_mode, card_duration_sec = v_dur,
+         max_players = v_pl, memorize_sec = v_mem, updated_at = now()
    where id;
+  perform public.remember_card_sync_open();
   insert into audit_log (actor_id, action, payload)
   values (auth.uid(), 'gamble_config_saved',
           jsonb_build_object('target_benar', p_target_benar, 'step_bps', p_step_bps, 'max_bps', p_max_bps,
-                             'min_bid', p_min_bid, 'max_bid', p_max_bid, 'mode', v_mode, 'card_duration_sec', v_dur));
+                             'min_bid', p_min_bid, 'max_bid', p_max_bid, 'mode', v_mode, 'card_duration_sec', v_dur,
+                             'max_players', v_pl, 'memorize_sec', v_mem));
   return public.gamble_config_json();
 end $$;
 
@@ -921,6 +998,187 @@ begin
   return p_state;
 end $$;
 
+-- ============================================================ 4b. pos Remember Card: penunjukan, ketersediaan otomatis ============================================================
+-- Ketersediaan pos terpilih OTOMATIS: Tersedia bila game open/paused, tidak ada ronde berjalan, dan peserta lobi masih di bawah `max_players`
+-- ("pos penuh atau permainan sedang dimulai" = Tidak tersedia). Hanya menulis bila nilainya berubah; update `posts` memicu sinyal realtime `posts`.
+create or replace function public.remember_card_sync_open()
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_post  public.posts;
+  v_state game_state;
+  v_round public.gamble_rounds;
+  v_has   boolean;
+  v_open  boolean;
+begin
+  select * into v_post from posts where is_remember_card;
+  if not found then return; end if;
+  select state into v_state from game_settings;
+  select * into v_round from gamble_rounds where post_id = v_post.id and status in ('lobby', 'running') limit 1;
+  v_has := found;
+  v_open := v_state in ('open', 'paused')
+            and (not v_has or (v_round.status = 'lobby'
+                               and (select count(*) from gamble_entries e where e.round_id = v_round.id and e.status = 'active') < v_round.max_players));
+  if v_post.is_open is distinct from v_open then
+    update posts set is_open = v_open where id = v_post.id;
+  end if;
+end $$;
+
+create or replace function public.remember_card_sync_trg()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  perform public.remember_card_sync_open();
+  return null;
+end $$;
+
+drop trigger if exists remember_card_sync_rounds on public.gamble_rounds;
+create trigger remember_card_sync_rounds after insert or update or delete on public.gamble_rounds
+  for each statement execute function public.remember_card_sync_trg();
+drop trigger if exists remember_card_sync_entries on public.gamble_entries;
+create trigger remember_card_sync_entries after insert or update or delete on public.gamble_entries
+  for each statement execute function public.remember_card_sync_trg();
+drop trigger if exists remember_card_sync_game on public.game_settings;
+create trigger remember_card_sync_game after update on public.game_settings
+  for each statement execute function public.remember_card_sync_trg();
+
+-- Tunjuk pos Remember Card (null = lepas). Hanya SATU pos: menunjuk pos lain menggeser penanda. Hanya pos `rally` yang punya penjaga. Ditolak
+-- (`remember_card_busy`) bila di pos terpilih saat ini masih ada ronde belum selesai atau hasil belum diambil.
+create or replace function public.admin_set_remember_card_post(p_post_id uuid default null)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_new public.posts;
+  v_old public.posts;
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  if p_post_id is not null then
+    select * into v_new from posts where id = p_post_id for update;
+    if not found then raise exception 'post_not_found'; end if;
+    if v_new.kind <> 'rally' or v_new.guard_id is null then raise exception 'invalid_input'; end if;
+  end if;
+
+  select * into v_old from posts where is_remember_card for update;
+  if found and v_old.id is distinct from p_post_id then
+    if exists (select 1 from gamble_rounds where post_id = v_old.id and status in ('lobby', 'running'))
+       or exists (select 1 from gamble_entries e join gamble_rounds r on r.id = e.round_id
+                   where r.post_id = v_old.id and e.status = 'settled' and e.claimed_at is null) then
+      raise exception 'remember_card_busy';
+    end if;
+    update posts set is_remember_card = false where id = v_old.id;
+  end if;
+  if p_post_id is not null then update posts set is_remember_card = true where id = p_post_id; end if;
+
+  insert into audit_log (actor_id, action, payload)
+  values (auth.uid(), 'remember_card_post_set', jsonb_build_object('post_id', p_post_id, 'from', v_old.id));
+  perform public.remember_card_sync_open();
+  return jsonb_build_object('post_id', p_post_id);
+end $$;
+
+-- Saklar manual ditolak untuk pos Remember Card (otomatis), pola yang sama dengan lomba. Selebihnya sama dengan versi sebelumnya.
+create or replace function public.guard_set_post_open(p_open boolean)
+returns boolean
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_post  public.posts;
+  v_state game_state;
+begin
+  if app_role() is distinct from 'guard' then raise exception 'forbidden'; end if;
+  if p_open is null then raise exception 'invalid_argument'; end if;
+
+  select * into v_post from posts where guard_id = v_uid for update;
+  if not found then raise exception 'forbidden'; end if;
+  if v_post.is_remember_card then raise exception 'not_applicable'; end if;   -- ketersediaan Remember Card otomatis
+
+  select state into v_state from game_settings;
+  if v_state = 'finished' then raise exception 'game_not_active'; end if;
+
+  if v_post.is_open is distinct from p_open then
+    update posts set is_open = p_open where id = v_post.id;
+    insert into audit_log (actor_id, action, payload)
+    values (v_uid, 'guard_set_post_open', jsonb_build_object('post_id', v_post.id, 'is_open', p_open));
+  end if;
+  return p_open;
+end $$;
+
+create or replace function public.admin_set_post_open(p_post_id uuid, p_open boolean)
+returns boolean
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_before boolean;
+  v_kind   text;
+  v_rc     boolean;
+  v_state  game_state;
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  if p_post_id is null or p_open is null then raise exception 'invalid_input'; end if;
+
+  select state into v_state from game_settings;
+  if v_state = 'finished' then raise exception 'game_not_active'; end if;   -- sama dengan guard_set_post_open
+
+  select is_open, kind, is_remember_card into v_before, v_kind, v_rc from posts where id = p_post_id for update;
+  if not found then raise exception 'post_not_found'; end if;
+  if v_kind = 'lomba' or v_rc then raise exception 'not_applicable'; end if;   -- lomba tanpa saklar; Remember Card otomatis
+
+  if v_before is distinct from p_open then
+    update posts set is_open = p_open where id = p_post_id;
+    insert into audit_log (actor_id, action, payload)
+    values (auth.uid(), 'set_post_open', jsonb_build_object('post_id', p_post_id, 'is_open', p_open, 'by', 'admin'));
+  end if;
+  return p_open;
+end $$;
+
+-- Pos hanya `rally` (dijaga guard) atau `lomba` (dijaga PIC); jenis `judi` sudah dihapus (Remember Card = penanda pada pos rally).
+create or replace function public.admin_upsert_post(
+  p_post_id uuid, p_name text, p_location text, p_guard_id uuid, p_kind text default 'rally'
+) returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_id   uuid;
+  v_kind text := coalesce(p_kind, 'rally');
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  if p_name is null or btrim(p_name) = '' or p_location is null or btrim(p_location) = '' or p_guard_id is null
+     or v_kind not in ('rally', 'lomba') then
+    raise exception 'invalid_input';
+  end if;
+  perform 1 from profiles where id = p_guard_id and role = (case v_kind when 'lomba' then 'pic' else 'guard' end)::app_role;
+  if not found then raise exception 'guard_invalid'; end if;
+  if exists (select 1 from posts where guard_id = p_guard_id and id is distinct from p_post_id) then
+    raise exception 'guard_invalid';                -- akun itu sudah memegang pos/lomba lain
+  end if;
+
+  if p_post_id is null then
+    insert into posts (name, location, guard_id, is_open, kind)
+    values (btrim(p_name), btrim(p_location), p_guard_id, false, v_kind)
+    returning id into v_id;
+    insert into audit_log (actor_id, action, payload)
+    values (auth.uid(), 'upsert_post', jsonb_build_object('post_id', v_id, 'created', true, 'name', btrim(p_name),
+                                                           'guard_id', p_guard_id, 'kind', v_kind));
+  else
+    perform 1 from posts where id = p_post_id for update;
+    if not found then raise exception 'post_not_found'; end if;
+    -- pos Remember Card tidak boleh diubah menjadi lomba (penandanya hanya untuk pos rally)
+    if v_kind = 'lomba' and exists (select 1 from posts where id = p_post_id and is_remember_card) then
+      raise exception 'invalid_input';
+    end if;
+    update posts set name = btrim(p_name), location = btrim(p_location), guard_id = p_guard_id, kind = v_kind
+     where id = p_post_id;
+    v_id := p_post_id;
+    insert into audit_log (actor_id, action, payload)
+    values (auth.uid(), 'upsert_post', jsonb_build_object('post_id', v_id, 'created', false, 'name', btrim(p_name),
+                                                           'guard_id', p_guard_id, 'kind', v_kind));
+  end if;
+  return v_id;
+end $$;
+
 -- ============================================================ 5. sinyal realtime ============================================================
 -- Seperti trigger classmeet_notify_* lain: hanya SINYAL ("ada yang berubah"), tanpa data kartu. Layar mengambil keadaan lewat gamble_display.
 create or replace function public.classmeet_notify_gamble()
@@ -959,16 +1217,23 @@ revoke all on function public.gamble_join(uuid, uuid, bigint) from public, anon;
 revoke all on function public.gamble_start(uuid) from public, anon;
 revoke all on function public.gamble_adjust(uuid, uuid, uuid, int) from public, anon;
 revoke all on function public.gamble_shuffle(uuid) from public, anon;
-revoke all on function public.gamble_set_cards_open(uuid, boolean) from public, anon;
+revoke all on function public.gamble_start_memorize(uuid) from public, anon;
 revoke all on function public.gamble_pick(uuid, uuid, uuid, int, int) from public, anon;
 revoke all on function public.gamble_undo_pick(uuid, uuid) from public, anon;
 revoke all on function public.gamble_claim(uuid, uuid) from public, anon;
+revoke all on function public.admin_set_remember_card_post(uuid) from public, anon;
+revoke all on function public.remember_card_sync_open() from public, anon, authenticated;
+revoke all on function public.remember_card_sync_trg() from public, anon, authenticated;
+revoke all on function public.guard_set_post_open(boolean) from public, anon;
+revoke all on function public.admin_set_post_open(uuid, boolean) from public, anon;
+revoke all on function public.admin_upsert_post(uuid, text, text, uuid, text) from public, anon;
+revoke all on function public.gamble_my_post() from public, anon, authenticated;
 revoke all on function public.gamble_set_first(uuid, uuid) from public, anon;
 revoke all on function public.gamble_set_turn(uuid, uuid) from public, anon;
 revoke all on function public.gamble_next_team(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.gamble_display(uuid) from public, anon;
 revoke all on function public.admin_gamble_get() from public, anon;
-revoke all on function public.admin_gamble_save_config(int, int, int, bigint, bigint, text, int) from public, anon;
+revoke all on function public.admin_gamble_save_config(int, int, int, bigint, bigint, text, int, int, int) from public, anon;
 revoke all on function public.admin_gamble_claim(uuid, uuid) from public, anon;
 revoke all on function public.admin_set_game_state(game_state) from public, anon;
 
@@ -977,15 +1242,19 @@ grant execute on function public.gamble_join(uuid, uuid, bigint) to authenticate
 grant execute on function public.gamble_start(uuid) to authenticated;
 grant execute on function public.gamble_adjust(uuid, uuid, uuid, int) to authenticated;
 grant execute on function public.gamble_shuffle(uuid) to authenticated;
-grant execute on function public.gamble_set_cards_open(uuid, boolean) to authenticated;
+grant execute on function public.gamble_start_memorize(uuid) to authenticated;
 grant execute on function public.gamble_pick(uuid, uuid, uuid, int, int) to authenticated;
 grant execute on function public.gamble_undo_pick(uuid, uuid) to authenticated;
 grant execute on function public.gamble_claim(uuid, uuid) to authenticated;
+grant execute on function public.admin_set_remember_card_post(uuid) to authenticated;
+grant execute on function public.guard_set_post_open(boolean) to authenticated;
+grant execute on function public.admin_set_post_open(uuid, boolean) to authenticated;
+grant execute on function public.admin_upsert_post(uuid, text, text, uuid, text) to authenticated;
 grant execute on function public.gamble_set_first(uuid, uuid) to authenticated;
 grant execute on function public.gamble_set_turn(uuid, uuid) to authenticated;
 grant execute on function public.gamble_display(uuid) to authenticated;
 grant execute on function public.admin_gamble_get() to authenticated;
-grant execute on function public.admin_gamble_save_config(int, int, int, bigint, bigint, text, int) to authenticated;
+grant execute on function public.admin_gamble_save_config(int, int, int, bigint, bigint, text, int, int, int) to authenticated;
 grant execute on function public.admin_gamble_claim(uuid, uuid) to authenticated;
 grant execute on function public.admin_set_game_state(game_state) to authenticated;
 

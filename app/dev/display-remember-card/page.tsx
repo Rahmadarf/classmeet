@@ -5,7 +5,7 @@ import { PREVIEW_STATES, buildPreviewDisplay, type PreviewState } from "@/lib/ju
 import { QueryProvider } from "@/lib/query/provider";
 import { ShuffleDriver } from "./driver";
 
-// Pratinjau layar kartu dengan data contoh (hanya pengembangan, tanpa database): /dev/display-judi?state=running
+// Pratinjau layar kartu dengan data contoh (hanya pengembangan, tanpa database): /dev/display-remember-card?state=running
 // &auto=shuffle: tiap 6 dtk meniru penjaga menekan Acak (tiap kocokan ketiga = ronde baru).
 // state: idle | lobby (lobi kosong = menunggu) | joined (lobi berisi) | memorize | running | pick | pick-pair | timeup | ended; &pairs=5 (jumlah pasangan terpasang).
 export default function DevDisplayJudi({

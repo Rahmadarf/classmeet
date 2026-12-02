@@ -1,5 +1,5 @@
 /**
- * Gerak kartu pada layar `/display/judi` (murni, tanpa React): kunci-kunci (keyframe) per kartu untuk dua animasi.
+ * Gerak kartu pada layar `/display/remember-card` (murni, tanpa React): kunci-kunci (keyframe) per kartu untuk dua animasi.
  *   burst : kocokan SATU kali tepat sesudah penjaga menekan Acak (kartu terkumpul di tengah, bergetar, kembali).
  *   loop  : animasi menunggu yang berulang selama belum ada tim: kartu menumpuk, terbelah dua tumpukan, saling menyisip
  *           (riffle), dipotong, menyatu, lalu menyebar kembali ke grid.

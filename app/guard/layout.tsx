@@ -31,8 +31,8 @@ async function Shell({ children }: { children: React.ReactNode }) {
       <GuardShell
         name={profile?.display_name || profile?.username || "Penjaga"}
         postLabel={label ?? "Penjaga"}
-        scanHref={post?.kind === "judi" ? "/guard/judi" : "/guard/scan"}
-        scanLabel={post?.kind === "judi" ? "Taruhan" : "Pindai"}
+        scanHref={post?.rememberCard ? "/guard/remember-card" : "/guard/scan"}
+        scanLabel={post?.rememberCard ? "Remember Card" : "Pindai"}
       >
         {children}
       </GuardShell>

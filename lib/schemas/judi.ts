@@ -38,8 +38,6 @@ export const undoPickSchema = z.object({ requestId: requestIdSchema, roundId: uu
 /** Tim pertama (lobi) dan pemindahan giliran (ronde berjalan). */
 export const teamTurnSchema = z.object({ roundId: uuidSchema, teamId: uuidSchema });
 
-export const cardsOpenSchema = z.object({ roundId: uuidSchema, open: z.boolean() });
-
 /** Pencairan: tim memindai kartunya untuk menerima hasil. */
 export const claimSchema = z.object({ requestId: requestIdSchema, teamId: uuidSchema });
 
@@ -55,7 +53,12 @@ export const configSchema = z.object({
   maxBid: z.number().int().safe().min(1).max(1_000_000_000_000),
   mode: z.enum(["manual", "cards"]),
   cardDurationSec: z.number().int().min(10).max(3600),
+  maxPlayers: z.number().int().min(1).max(52),
+  memorizeSec: z.number().int().min(5).max(600),
 });
+
+/** Tunjuk pos Remember Card (admin): `postId` null = lepas penunjukan. */
+export const rememberCardPostSchema = z.object({ postId: uuidSchema.nullable() });
 
 export const voidRoundSchema = z.object({
   roundId: uuidSchema,

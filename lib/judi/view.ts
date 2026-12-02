@@ -23,6 +23,9 @@ export type JudiConfig = {
   /** Mode ronde baru dan lamanya ronde kartu (detik); disalin ke ronde saat dibuat. */
   mode: JudiMode;
   cardDurationSec: number;
+  /** Maksimal peserta lobi per ronde (pos otomatis Tidak tersedia bila penuh) dan lama Waktu Mengingat (detik). */
+  maxPlayers: number;
+  memorizeSec: number;
 };
 
 export type JudiRoundStatus = "lobby" | "running" | "settled" | "void";
@@ -65,6 +68,11 @@ export type JudiRound = {
   shuffleSeq: number;
   /** Kartu sudah diacak (52 slot terisi). */
   cardsReady: boolean;
+  /** Waktu Mengingat: kartu terbuka sampai `memorizeEndsAt` lalu menutup otomatis. Dijalankan SEKALI per kocokan; Mulai ronde menunggu sampai selesai. */
+  memorizeSec: number;
+  memorizeEndsAt: string | null;
+  memorizeDone: boolean;
+  maxPlayers: number;
   /** Tim yang menebak pertama (pemenang suit), dipilih penjaga di lobi; null bila belum dipilih. */
   firstTeamId: string | null;
   /** Tim yang sedang mendapat giliran menebak (ronde kartu berjalan); berputar menurut daftar peserta. */
@@ -122,7 +130,9 @@ export type AdminJudiRound = JudiRound & { postName: string };
 
 export type AdminJudi = {
   config: JudiConfig;
-  posts: { id: string; name: string; location: string; isOpen: boolean }[];
+  /** Semua pos rally dengan penjaga (kandidat pos Remember Card); hanya satu yang `isRememberCard`. */
+  posts: { id: string; name: string; location: string; isOpen: boolean; isRememberCard: boolean; hasGuard: boolean }[];
+  rememberCardPostId: string | null;
   rounds: AdminJudiRound[];
   totals: {
     roundsSettled: number;
@@ -176,6 +186,9 @@ export function percentTable(
 export const MAX_CARD_TARGET = 26;
 export const CARD_DURATION_MIN = 10;
 export const CARD_DURATION_MAX = 3600;
+export const MAX_PLAYERS_MAX = 52;
+export const MEMORIZE_MIN = 5;
+export const MEMORIZE_MAX = 600;
 
 /** Pesan galat untuk form konfigurasi admin (cermin pemeriksaan `admin_gamble_save_config`), atau null bila sah. */
 export function configProblem(c: {
@@ -186,8 +199,17 @@ export function configProblem(c: {
   maxBid: number;
   mode?: JudiMode;
   cardDurationSec?: number;
+  maxPlayers?: number;
+  memorizeSec?: number;
 }): string | null {
-  const ints = [c.targetBenar, c.stepBps, c.maxBps, c.minBid, c.maxBid, ...(c.cardDurationSec === undefined ? [] : [c.cardDurationSec])];
+  const ints = [
+    c.targetBenar,
+    c.stepBps,
+    c.maxBps,
+    c.minBid,
+    c.maxBid,
+    ...[c.cardDurationSec, c.maxPlayers, c.memorizeSec].filter((n): n is number => n !== undefined),
+  ];
   if (!ints.every((n) => Number.isSafeInteger(n))) return "Isi semua kolom dengan angka bulat.";
   if (c.targetBenar < 1 || c.targetBenar > 100) return "Target benar 1 sampai 100.";
   if (c.mode === "cards" && c.targetBenar > MAX_CARD_TARGET)
@@ -201,6 +223,10 @@ export function configProblem(c: {
   if (c.maxBid > 1_000_000_000_000) return "Bid maksimal terlalu besar.";
   if (c.cardDurationSec !== undefined && (c.cardDurationSec < CARD_DURATION_MIN || c.cardDurationSec > CARD_DURATION_MAX))
     return `Durasi ronde kartu ${CARD_DURATION_MIN} sampai ${CARD_DURATION_MAX} detik.`;
+  if (c.maxPlayers !== undefined && (c.maxPlayers < 1 || c.maxPlayers > MAX_PLAYERS_MAX))
+    return `Maksimal pemain 1 sampai ${MAX_PLAYERS_MAX}.`;
+  if (c.memorizeSec !== undefined && (c.memorizeSec < MEMORIZE_MIN || c.memorizeSec > MEMORIZE_MAX))
+    return `Waktu mengingat ${MEMORIZE_MIN} sampai ${MEMORIZE_MAX} detik.`;
   return null;
 }
 
@@ -276,7 +302,10 @@ export type JudiDisplay = {
   teams: number;
   /** Naik tiap kocokan; layar memutar animasi mengocok saat pasangan (roundId, shuffleSeq) berubah. */
   shuffleSeq: number;
+  /** Waktu Mengingat sedang berjalan: semua wajah terlihat. */
   cardsOpen: boolean;
+  /** Batas waktu mengingat (kartu menutup otomatis); null di luar fase itu. */
+  memorizeEndsAt: string | null;
   endsAt: string | null;
   timeUp: boolean;
   /** Tebakan terakhir selama beberapa detik (id baru memicu animasi buka). */
@@ -299,4 +328,15 @@ export function isNewShuffle(
  */
 export function isAttract(d: Pick<JudiDisplay, "phase" | "teams">): boolean {
   return d.phase === "idle" || (d.phase === "lobby" && d.teams === 0);
+}
+
+/**
+ * Kartu terbuka karena Waktu Mengingat? Dihitung dari jam server supaya kartu menutup TEPAT saat waktunya habis di layar, tanpa menunggu
+ * polling berikutnya. `memorizeEndsAt` kosong = tidak sedang mengingat.
+ */
+export function isMemorizing(memorizeEndsAt: string | null, serverNowMs: number, fetchedAtMs: number, nowMs: number): boolean {
+  if (!memorizeEndsAt) return false;
+  const end = Date.parse(memorizeEndsAt);
+  if (!Number.isFinite(end)) return false;
+  return end > serverNowMs + (nowMs - fetchedAtMs);
 }

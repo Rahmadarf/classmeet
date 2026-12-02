@@ -15,6 +15,8 @@ export function JudiClock({
   fetchedAt,
   className,
   compact = false,
+  caption = "sisa waktu",
+  overCaption = "Waktu habis, tebakan ditutup",
 }: {
   endsAt: string | null;
   serverNowMs: number;
@@ -22,6 +24,9 @@ export function JudiClock({
   className?: string;
   /** Satu baris kecil (angka + keterangan sebaris), untuk bilah di atas papan nomor. */
   compact?: boolean;
+  /** Keterangan di samping angka dan saat habis (bawaan untuk jam ronde; Waktu Mengingat memakai teks sendiri). */
+  caption?: string;
+  overCaption?: string;
 }) {
   const now = useTick(250);
   const ms = remainingMs(endsAt, serverNowMs, fetchedAt, now ?? fetchedAt);
@@ -52,9 +57,7 @@ export function JudiClock({
         >
           {formatClock(ms)}
         </p>
-        <p className="text-ink-muted text-sm font-medium">
-          {over ? "Waktu habis, tebakan ditutup" : "sisa waktu"}
-        </p>
+        <p className="text-ink-muted text-sm font-medium">{over ? overCaption : caption}</p>
       </div>
     </div>
   );

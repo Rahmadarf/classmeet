@@ -69,19 +69,25 @@ const MESSAGES: Record<string, string> = {
     "Challenge ini sudah dikerjakan tim (ada solve, percobaan, hint dibuka, atau perintah terminal), jadi tidak bisa dihapus. Arsipkan saja.",
   requires_cycle:
     "Prasyarat saling bergantung (berputar). Pilih prasyarat yang tidak bergantung pada challenge ini.",
-  // Pos judi (scripts/sql/judi.sql). `insufficient_cash`, `invalid_amount`, `team_not_found`, `game_not_active` dipakai bersama.
-  not_judi_post: "Pos ini bukan pos judi.",
+  // Remember Card (scripts/sql/judi.sql). `insufficient_cash`, `invalid_amount`, `team_not_found`, `game_not_active` dipakai bersama.
+  not_judi_post: "Pos ini bukan pos Remember Card.",
   round_not_found: "Ronde tidak ditemukan. Muat ulang halaman.",
   round_not_lobby: "Ronde sudah dimulai atau selesai, jadi daftar peserta tidak bisa diubah.",
   round_not_running: "Ronde belum berjalan atau sudah selesai.",
   round_empty: "Belum ada tim yang ikut. Tambahkan minimal satu tim.",
-  team_in_round: "Tim ini sudah ikut ronde taruhan yang belum selesai.",
+  team_in_round: "Tim ini sudah ikut ronde Remember Card yang belum selesai.",
   bid_out_of_range: "Bid di luar batas minimal/maksimal pos ini.",
   entry_not_found: "Tim ini tidak ikut ronde tersebut.",
   correct_below_zero: "Jumlah benar tidak bisa kurang dari 0.",
   config_invalid:
     "Aturan tidak valid: target × kenaikan per benar maksimal 100%, batas atas minimal 100%, bid maksimal tidak boleh di bawah minimal, durasi 10 sampai 3600 detik, dan target mode kartu maksimal 26.",
-  // Pos judi: tebak kartu dan pencairan (scripts/sql/judi-cards.sql).
+  // Remember Card: tebak kartu dan pencairan (scripts/sql/judi-cards.sql).
+  round_full: "Pos penuh: maksimal pemain per ronde sudah tercapai.",
+  memorize_required: "Jalankan Waktu Mengingat dulu sebelum memulai.",
+  memorizing: "Waktu Mengingat masih berjalan. Tunggu sampai kartu menutup.",
+  memorize_used: "Waktu Mengingat sudah dipakai untuk susunan ini. Acak ulang untuk mengulang.",
+  remember_card_busy:
+    "Pos Remember Card masih punya ronde yang belum selesai atau hasil yang belum diambil. Selesaikan dan cairkan dulu.",
   not_your_turn: "Bukan giliran tim ini. Giliran sudah pindah; muat ulang bila tampilannya belum berubah.",
   first_team_required: "Pilih tim yang menebak pertama (pemenang suit) sebelum memulai.",
   cards_not_shuffled: "Kartu belum diacak. Tekan Acak dulu.",
@@ -92,7 +98,7 @@ const MESSAGES: Record<string, string> = {
   nothing_to_undo: "Belum ada pasangan yang bisa dibatalkan.",
   nothing_to_claim: "Tidak ada hasil yang bisa diambil tim ini di pos ini.",
   gamble_unclaimed:
-    "Masih ada hasil pos judi yang belum diambil tim. Minta tim memindai kartunya, atau cairkan paksa dari halaman Pos Judi, lalu selesaikan game.",
+    "Masih ada hasil Remember Card yang belum diambil tim. Minta tim memindai kartunya, atau cairkan paksa dari halaman Remember Card, lalu selesaikan game.",
 };
 
 export const GENERIC_ERROR = "Terjadi kesalahan, coba lagi.";

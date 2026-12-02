@@ -5,6 +5,7 @@ import {
   configProblem,
   formatPercent,
   isAttract,
+  isMemorizing,
   isNewShuffle,
   payoutFor,
   pctBps,
@@ -86,6 +87,14 @@ describe("configProblem", () => {
     expect(configProblem({ ...big, mode: "manual" })).toBeNull();
     expect(configProblem({ ...ok, targetBenar: 26, stepBps: 300, mode: "cards" })).toBeNull();
   });
+  it("maksimal pemain 1 sampai 52 dan waktu mengingat 5 sampai 600 detik", () => {
+    expect(configProblem({ ...ok, mode: "cards", maxPlayers: 0 })).toMatch(/Maksimal pemain/);
+    expect(configProblem({ ...ok, mode: "cards", maxPlayers: 53 })).toMatch(/Maksimal pemain/);
+    expect(configProblem({ ...ok, mode: "cards", maxPlayers: 4, memorizeSec: 4 })).toMatch(/Waktu mengingat/);
+    expect(configProblem({ ...ok, mode: "cards", maxPlayers: 4, memorizeSec: 601 })).toMatch(/Waktu mengingat/);
+    expect(configProblem({ ...ok, mode: "cards", maxPlayers: 4, memorizeSec: 30 })).toBeNull();
+    expect(configProblem({ ...ok, mode: "cards", maxPlayers: 2.5 })).toMatch(/angka bulat/);
+  });
   it("durasi ronde kartu 10 sampai 3600 detik", () => {
     expect(configProblem({ ...ok, mode: "cards", cardDurationSec: 9 })).toMatch(/Durasi/);
     expect(configProblem({ ...ok, mode: "cards", cardDurationSec: 3601 })).toMatch(/Durasi/);
@@ -127,6 +136,10 @@ const round = (): JudiRound => ({
   cardsOpen: false,
   shuffleSeq: 0,
   cardsReady: false,
+  memorizeSec: 30,
+  memorizeEndsAt: null,
+  memorizeDone: false,
+  maxPlayers: 4,
   firstTeamId: null,
   turnTeamId: null,
   matched: [],
@@ -198,5 +211,19 @@ describe("isAttract (mode menunggu layar)", () => {
     expect(isAttract({ phase: "lobby", teams: 1 })).toBe(false);
     expect(isAttract({ phase: "running", teams: 3 })).toBe(false);
     expect(isAttract({ phase: "ended", teams: 0 })).toBe(false);
+  });
+});
+
+describe("isMemorizing (kartu menutup tepat saat Waktu Mengingat habis)", () => {
+  const end = "2026-12-02T10:00:30.000Z";
+  const serverNow = Date.parse("2026-12-02T10:00:00.000Z");
+  it("terbuka selama belum lewat batas, menurut jam server", () => {
+    expect(isMemorizing(end, serverNow, 1_000, 1_000)).toBe(true); // baru diambil: sisa 30 dtk
+    expect(isMemorizing(end, serverNow, 1_000, 30_999)).toBe(true); // 29,999 dtk berlalu
+    expect(isMemorizing(end, serverNow, 1_000, 31_000)).toBe(false); // tepat 30 dtk: tertutup
+  });
+  it("tanpa batas waktu atau batas rusak = tidak sedang mengingat", () => {
+    expect(isMemorizing(null, serverNow, 0, 0)).toBe(false);
+    expect(isMemorizing("bukan-tanggal", serverNow, 0, 0)).toBe(false);
   });
 });

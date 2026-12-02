@@ -10,7 +10,7 @@ import { formatClock, remainingMs } from "@/lib/judi/cards";
 import { fetchJudiDisplay, mapDisplay } from "@/lib/judi/data";
 import { createJudiSounds, type JudiSounds, type SoundState } from "@/lib/judi/sounds";
 import { LOOP_SECONDS, burstKeyframes, loopKeyframes, waveDelay } from "@/lib/judi/shuffle-motion";
-import { isAttract, isNewShuffle, type JudiDisplay } from "@/lib/judi/view";
+import { isAttract, isMemorizing, isNewShuffle, type JudiDisplay } from "@/lib/judi/view";
 import { qk } from "@/lib/query/keys";
 import { must, pollOptions, seedMaybe } from "@/lib/query/options";
 import { useRealtime } from "@/lib/query/use-realtime";
@@ -36,11 +36,11 @@ const cellX = (i: number) => LEFT + (i % COLS) * (CARD_W + GAP_X);
 const cellY = (i: number) => TOP + Math.floor(i / COLS) * (CARD_H + GAP_Y);
 
 /**
- * Layar publik kartu `/display/judi` (peran display; hanya baca): 52 kartu saja, tanpa judul, skor, tombol, atau nama tim. Satu-satunya
+ * Layar publik kartu `/display/remember-card` (peran display; hanya baca): 52 kartu saja, tanpa judul, skor, tombol, atau nama tim. Satu-satunya
  * teks selain nomor kartu adalah sisa waktu kecil di bawah tengah selama ronde berjalan. Semuanya ditentukan server (`gamble_display`):
  *   menunggu     : belum ada tim (tanpa ronde, atau lobi kosong): animasi kartu diacak berulang
  *   lobi + tim   : kartu tertutup rapi, tanpa nomor      mengocok  : animasi satu kali (kocokan baru)
- *   menghafal    : semua terbuka (penjaga menekan Buka)   berjalan  : tertutup bernomor 1..52
+ *   mengingat    : semua terbuka selama Waktu Mengingat, lalu menutup otomatis (jam kecil menghitung mundur)   berjalan : tertutup bernomor 1..52
  *   tebakan      : dua kartu terbuka sebentar, lalu menutup lagi bila salah
  *   pasangan     : tetap terbuka, dipudarkan             habis/selesai : semua terbuka
  * Wajah kartu tidak pernah sampai ke browser kecuali memang boleh terlihat. `live=false`: pratinjau dari data contoh.
@@ -109,6 +109,24 @@ export function JudiCardsScreen({
     [],
   );
 
+  // Waktu Mengingat: server mengirim wajah kartu selama fase ini. Di klien, kartu ditutup TEPAT saat waktunya habis (tanpa menunggu polling),
+  // lalu data diambil ulang agar wajah kartu benar-benar hilang dari browser.
+  const memorizeEndsAt = display.phase === "lobby" ? display.memorizeEndsAt : null;
+  const memTick = useTick(250, Boolean(memorizeEndsAt));
+  const memNow = memTick ?? fetchedAt;
+  const memorizing = isMemorizing(memorizeEndsAt, display.serverNowMs, fetchedAt, memNow);
+  const memorizeMs = memorizing ? remainingMs(memorizeEndsAt, display.serverNowMs, fetchedAt, memNow) : null;
+  const memorizeOver = Boolean(memorizeEndsAt) && !memorizing;
+  const slotsView = useMemo(
+    () =>
+      memorizeOver ? display.slots.map((s) => (s.card === null ? s : { ...s, card: null })) : display.slots,
+    [display.slots, memorizeOver],
+  );
+  useEffect(() => {
+    if (!memorizeOver || !live) return;
+    void queryClient.invalidateQueries({ queryKey: key });
+  }, [memorizeOver, live, queryClient, key]);
+
   // ---------- suara ----------
   // Peramban menahan suara sampai ada interaksi: gestur pertama (klik/tekan tombol/sentuh) di halaman ini membukanya. Sebelum itu semua
   // panggilan diam saja. Mesin layar yang ingin otomatis bisa menjalankan Chrome dengan `--autoplay-policy=no-user-gesture-required`.
@@ -133,7 +151,7 @@ export function JudiCardsScreen({
   }, []);
 
   // Flip: bunyi tiap kali ada kartu yang berganti terbuka/tertutup (satu kartu = satu "fwip"; banyak sekaligus = rentetan singkat).
-  const openBits = display.slots.map((s) => (s.card !== null ? "1" : "0")).join("");
+  const openBits = slotsView.map((s) => (s.card !== null ? "1" : "0")).join("");
   const prevBits = useRef<string | null>(null);
   useEffect(() => {
     const prev = prevBits.current;
@@ -167,7 +185,7 @@ export function JudiCardsScreen({
     <ScaledStage>
       <CardDefs />
       <div className="relative h-full w-full">
-        {display.slots.map((s, i) => {
+        {slotsView.map((s, i) => {
           const card = (
             <PlayingCard
               card={s.card}
@@ -211,6 +229,17 @@ export function JudiCardsScreen({
           );
         })}
 
+        {memorizeMs !== null ? (
+          <p
+            role="timer"
+            aria-label="Sisa waktu mengingat"
+            className="text-ink-muted tnum absolute inset-x-0 text-center font-mono text-[30px] font-semibold"
+            style={{ bottom: 36 }}
+          >
+            {formatClock(memorizeMs)}
+          </p>
+        ) : null}
+
         {ms !== null ? (
           <p
             role="timer"
@@ -227,7 +256,7 @@ export function JudiCardsScreen({
             {`fase: ${display.phase}  mode: ${motionMode}
 ronde: ${display.roundId?.slice(0, 8) ?? "-"}  tim: ${display.teams}
 shuffle_seq: ${display.shuffleSeq}  kocokan terdeteksi: ${shuffleToken}
-terbuka: ${display.cardsOpen ? "ya" : "tidak"}  waktu habis: ${display.timeUp ? "ya" : "tidak"}
+terbuka: ${display.cardsOpen ? "ya" : "tidak"}  mengingat: ${memorizing ? "ya" : "tidak"}  waktu habis: ${display.timeUp ? "ya" : "tidak"}
 suara: ${soundState === "ready" ? "aktif" : soundState === "locked" ? "terkunci (klik halaman sekali)" : "tidak didukung"}
 data: ${live ? "hidup" : "contoh"}  umur data: ${fetchedAt && debugNow ? Math.round((debugNow - fetchedAt) / 1000) : "-"}s`}
           </pre>

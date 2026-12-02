@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/team/submit", destination: "/submit", permanent: false },
       { source: "/team/submit/:contest(scratch|website)", destination: "/submit/:contest", permanent: false },
+      // Fitur kartu dinamai Remember Card (slug remember-card): alamat lama dialihkan supaya tautan dan layar yang sudah terpasang tidak mati.
+      { source: "/guard/judi", destination: "/guard/remember-card", permanent: false },
+      { source: "/admin/judi", destination: "/admin/remember-card", permanent: false },
+      { source: "/display/judi", destination: "/display/remember-card", permanent: false },
+      { source: "/dev/display-judi", destination: "/dev/display-remember-card", permanent: false },
     ];
   },
   cacheComponents: true,

@@ -4,12 +4,20 @@ import type { Database } from "@/lib/supabase/database.types";
 type Db = SupabaseClient<Database>;
 
 /** Pos milik penjaga (satu penjaga = satu pos; `posts.guard_id`). */
-export type MyPost = { id: string; name: string; location: string; open: boolean; kind: "rally" | "lomba" | "judi" };
+export type MyPost = {
+  id: string;
+  name: string;
+  location: string;
+  open: boolean;
+  kind: "rally" | "lomba";
+  /** Pos yang ditunjuk admin sebagai pos Remember Card (satu-satunya): penjaganya memakai halaman Remember Card, ketersediaannya otomatis. */
+  rememberCard: boolean;
+};
 
 export async function fetchMyPost(supabase: Db, guardId: string): Promise<MyPost | null> {
   const { data, error } = await supabase
     .from("posts")
-    .select("id,name,location,is_open,kind")
+    .select("id,name,location,is_open,kind,is_remember_card")
     .eq("guard_id", guardId)
     .maybeSingle();
   if (error || !data) return null;
@@ -18,7 +26,8 @@ export async function fetchMyPost(supabase: Db, guardId: string): Promise<MyPost
     name: data.name,
     location: data.location,
     open: data.is_open,
-    kind: data.kind === "judi" ? "judi" : data.kind === "lomba" ? "lomba" : "rally",
+    kind: data.kind === "lomba" ? "lomba" : "rally",
+    rememberCard: data.is_remember_card === true,
   };
 }
 

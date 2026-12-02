@@ -9,7 +9,7 @@ import { formatRupiah } from "@/lib/money";
 export type BidTeam = { requestId: string; teamId: string; name: string; cash: number };
 
 /**
- * Lembar bid (di atas layar taruhan): nama tim, SALDO tim saat QR terbaca (agar tim melihatnya dan menentukan bid),
+ * Lembar bid (di atas layar Remember Card): nama tim, SALDO tim saat QR terbaca (agar tim melihatnya dan menentukan bid),
  * kolom bid, dan pratinjau hasil menurut jumlah benar untuk bid itu. "Ikutkan" memotong saldo tim seketika (lobi
  * masih bisa dibatalkan lewat "Keluarkan"). Batas bid dan saldo hanya pesan lebih cepat; database yang memutuskan.
  */

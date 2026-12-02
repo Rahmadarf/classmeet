@@ -724,6 +724,7 @@ export type Database = {
           guard_id: string
           id: string
           is_open: boolean
+          is_remember_card: boolean
           kind: string
           location: string
           name: string
@@ -733,6 +734,7 @@ export type Database = {
           guard_id: string
           id?: string
           is_open?: boolean
+          is_remember_card?: boolean
           kind?: string
           location: string
           name: string
@@ -742,6 +744,7 @@ export type Database = {
           guard_id?: string
           id?: string
           is_open?: boolean
+          is_remember_card?: boolean
           kind?: string
           location?: string
           name?: string
@@ -1659,10 +1662,13 @@ export type Database = {
         Returns: undefined
       }
       admin_gamble_get: { Args: never; Returns: Json }
+      admin_set_remember_card_post: { Args: { p_post_id?: string }; Returns: Json }
       admin_gamble_claim: { Args: { p_round_id?: string; p_team_id?: string }; Returns: Json }
       admin_gamble_save_config: {
         Args: {
           p_card_duration_sec?: number
+          p_max_players?: number
+          p_memorize_sec?: number
           p_max_bid: number
           p_max_bps: number
           p_min_bid: number
@@ -1687,7 +1693,7 @@ export type Database = {
         Args: { p_request_id: string; p_round_id: string; p_slot_a: number; p_slot_b: number; p_team_id: string }
         Returns: Json
       }
-      gamble_set_cards_open: { Args: { p_open: boolean; p_round_id: string }; Returns: Json }
+      gamble_start_memorize: { Args: { p_round_id: string }; Returns: Json }
       gamble_set_first: { Args: { p_round_id: string; p_team_id: string }; Returns: Json }
       gamble_set_turn: { Args: { p_round_id: string; p_team_id: string }; Returns: Json }
       gamble_shuffle: { Args: { p_round_id: string }; Returns: Json }

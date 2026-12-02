@@ -28,8 +28,8 @@ async function Content() {
     fetchGame(supabase),
   ]);
 
-  // Pos judi tidak memberi hadiah lewat pindai: halaman taruhannya sendiri.
-  if (post?.kind === "judi") redirect("/guard/judi");
+  // Pos Remember Card (satu-satunya pos rally yang ditunjuk admin) tidak memberi hadiah lewat pindai: halamannya sendiri.
+  if (post?.rememberCard) redirect("/guard/remember-card");
 
   if (!guardId || !post || !game) {
     return (

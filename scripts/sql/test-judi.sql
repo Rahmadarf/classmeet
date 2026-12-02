@@ -74,11 +74,14 @@ begin
 
   -- ---- pos judi dan konfigurasi ----
   perform pg_temp.as_user(v_admin);
-  v_post_j  := public.admin_upsert_post(null, 'Pos 92 · Uji Judi', 'Lapangan B', c_g1, 'judi');
+  -- pos Remember Card = SATU pos rally terpilih; penanda yang sungguhan dilepas di transaksi ini saja (di-ROLLBACK)
+  update posts set is_remember_card = false where is_remember_card;
+  v_post_j  := public.admin_upsert_post(null, 'Pos 92 · Uji Judi', 'Lapangan B', c_g1, 'rally');
   v_post_r  := public.admin_upsert_post(null, 'Pos 93 · Uji Rally', 'Lapangan C', c_g2, 'rally');
-  v_post_j2 := public.admin_upsert_post(null, 'Pos 94 · Uji Judi 2', 'Lapangan D', c_g3, 'judi');
-  perform pg_temp.ok((select kind from posts where id = v_post_j) = 'judi', 'pos judi tersimpan dengan jenis judi');
-  perform pg_temp.expect_err(format($q$select public.admin_upsert_post(null, 'Pos 95 · X', 'L', %L, 'judi')$q$, c_pic), 'guard_invalid');
+  v_post_j2 := public.admin_upsert_post(null, 'Pos 94 · Uji Judi 2', 'Lapangan D', c_g3, 'rally');
+  perform public.admin_set_remember_card_post(v_post_j);
+  perform pg_temp.ok((select kind from posts where id = v_post_j) = 'rally' and (select is_remember_card from posts where id = v_post_j), 'pos Remember Card tersimpan sebagai pos rally yang ditunjuk');
+  perform pg_temp.expect_err(format($q$select public.admin_upsert_post(null, 'Pos 95 · X', 'L', %L, 'rally')$q$, c_pic), 'guard_invalid');
 
   perform pg_temp.expect_err($q$select public.admin_gamble_save_config(11, 1000, 30000, 10000, 500000)$q$, 'config_invalid');
   perform pg_temp.expect_err($q$select public.admin_gamble_save_config(5, 1000, 9000, 10000, 500000)$q$, 'config_invalid');
@@ -121,9 +124,9 @@ begin
   perform public.gamble_join(v_req2, c_t2, 50000);
   perform pg_temp.ok(pg_temp.cash(c_t2) = 50000, 'tim 2 memasang 50rb');
 
-  -- tim yang sudah aktif di ronde pos lain ditolak
+  -- penjaga pos rally biasa (bukan pos Remember Card) tidak bisa ikut taruhan: memakai halaman penjaga biasa
   perform pg_temp.as_user(c_g3);
-  perform pg_temp.expect_err(format($q$select public.gamble_join(gen_random_uuid(), %L, 20000)$q$, c_t1), 'team_in_round');
+  perform pg_temp.expect_err(format($q$select public.gamble_join(gen_random_uuid(), %L, 20000)$q$, c_t1), 'not_judi_post');
 
   -- keluar saat lobi
   perform pg_temp.as_user(c_g1);
@@ -141,7 +144,7 @@ begin
   perform pg_temp.expect_err(format($q$select public.gamble_settle(%L)$q$, v_round), 'round_not_running');
   -- penjaga pos lain tak bisa menyentuh ronde ini
   perform pg_temp.as_user(c_g3);
-  perform pg_temp.expect_err(format($q$select public.gamble_start(%L)$q$, v_round), 'round_not_found');
+  perform pg_temp.expect_err(format($q$select public.gamble_start(%L)$q$, v_round), 'not_judi_post');
   perform pg_temp.as_user(c_g1);
 
   -- ---- Mulai ----
@@ -185,7 +188,7 @@ begin
 
   -- ---- Selesai ----
   perform pg_temp.as_user(c_g3);
-  perform pg_temp.expect_err(format($q$select public.gamble_settle(%L)$q$, v_round), 'round_not_found');
+  perform pg_temp.expect_err(format($q$select public.gamble_settle(%L)$q$, v_round), 'not_judi_post');
   perform pg_temp.as_user(c_g1);
   perform pg_temp.set_state('finished');
   perform pg_temp.expect_err(format($q$select public.gamble_settle(%L)$q$, v_round), 'game_not_active');

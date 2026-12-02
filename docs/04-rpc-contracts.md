@@ -53,13 +53,14 @@ Urutan blok `sql` pada dokumen ini adalah urutan eksekusi migrasi, setelah semua
 | `admin_gamble_get()` | admin | SQL + uji | Aturan, pos judi, 50 ronde terakhir dengan peserta, ringkasan |
 | `admin_gamble_save_config(target_benar, step_bps, max_bps, min_bid, max_bid, mode?, card_duration_sec?)` | admin | SQL + uji | Simpan aturan (berlaku untuk ronde baru); mode `cards`/`manual` dan durasi 10..3600 dtk opsional (null = tetap); `config_invalid` bila target × step > 100%, durasi di luar batas, atau target > 26 di mode kartu |
 | `gamble_shuffle(round_id)` | guard (pos judi) | SQL + uji | Acak 52 kartu (hanya lobi, mode kartu); kartu tertutup; `shuffle_seq`+1; audit `gamble_cards_shuffled` |
-| `gamble_set_cards_open(round_id, open)` | guard (pos judi) | SQL + uji | Buka/tutup semua kartu untuk menghafal; hanya lobi setelah diacak |
+| `gamble_start_memorize(round_id)` | guard (pos Remember Card) | SQL + uji | Waktu Mengingat: kartu terbuka `memorize_sec` detik (`memorize_ends_at`), lalu menutup otomatis; hanya lobi mode kartu setelah diacak, sekali per kocokan (`memorize_used`). Menggantikan `gamble_set_cards_open` (dihapus) |
+| `admin_set_remember_card_post(post_id)` | admin | SQL + uji | Tunjuk pos rally yang menjadi pos Remember Card (null = lepas); maksimal satu; `remember_card_busy` bila pos terpilih masih punya ronde/hasil belum diambil; audit `remember_card_post_set` |
 | `gamble_pick(request_id, round_id, team_id, slot_a, slot_b)` | guard (pos judi) | SQL + uji | Tebak sepasang kartu: benar → poin +1 otomatis dan kartu terkunci; salah → tanpa akibat. **Hanya tim yang sedang giliran** (`not_your_turn`); giliran selalu pindah ke tim di bawahnya (berputar). Mengembalikan `{pair, round}`; idempoten; `card_taken`, `same_card`, `round_time_up` |
 | `gamble_set_first(round_id, team_id)` | guard (pos judi) | SQL + uji | Pilih tim yang menebak pertama (pemenang suit); hanya lobi mode kartu; tim harus ikut; idempoten; audit `gamble_first_team_set` |
 | `gamble_set_turn(round_id, team_id)` | guard (pos judi) | SQL + uji | Pindahkan giliran menebak ke tim lain (koreksi); hanya saat ronde kartu berjalan; audit `gamble_turn_set` |
 | `gamble_undo_pick(request_id, round_id)` | guard (pos judi) | SQL + uji | Batalkan pasangan benar terakhir (kartu bebas, poin −1); `nothing_to_undo` |
 | `gamble_claim(request_id, team_id)` | guard (pos judi) | SQL + uji | Pencairan: kreditkan semua hasil belum diambil milik tim di pos ini; hanya game open/paused; idempoten; `nothing_to_claim` |
-| `gamble_display(post_id?)` | display, admin, guard | SQL + uji | Keadaan layar kartu (aplikasi memanggilnya tanpa `post_id`: hanya ada satu pos judi): fase, `round_id`, `teams` (jumlah peserta, angka saja), 52 slot (wajah hanya bila boleh terlihat), tebakan terakhir, `ends_at`, `server_now_ms`; tanpa saldo/bid/nama tim |
+| `gamble_display(post_id?)` | display, admin, guard | SQL + uji | Keadaan layar kartu (aplikasi memanggilnya tanpa `post_id`: hanya ada satu pos Remember Card), `memorize_ends_at`: fase, `round_id`, `teams` (jumlah peserta, angka saja), 52 slot (wajah hanya bila boleh terlihat), tebakan terakhir, `ends_at`, `server_now_ms`; tanpa saldo/bid/nama tim |
 | `admin_gamble_claim(round_id?, team_id?)` | admin | SQL + uji | Cairkan paksa hasil belum diambil (satu tim, satu ronde, atau semua); boleh di status game apa pun; `nothing_to_claim` |
 | `admin_gamble_void_round(round_id, reason)` | admin | SQL + uji | Batalkan ronde belum selesai; semua bid kembali penuh; alasan wajib |
 | `admin_gamble_settle_round(round_id)` | admin | SQL + uji | Selesaikan paksa ronde berjalan (boleh di status game apa pun) |
@@ -993,7 +994,12 @@ Pemeriksaan peran di dalam setiap fungsi tetap wajib; hak `execute` hanya lapisa
 | `hold_cap_exceeded` | Melebihi batas pegang per aset per tim | "Melebihi batas kepemilikan per aset untuk satu tim." |
 | `asset_suspended` | Aset sedang disuspensi | "Aset ini sedang disuspensi sementara. Beli dan jual belum bisa dilakukan." |
 | `request_id_conflict` | `request_id` dipakai untuk aksi berbeda | "Permintaan bentrok, muat ulang halaman." |
-| `not_judi_post` | Pos penjaga bukan berjenis judi | "Pos ini bukan pos judi." |
+| `not_judi_post` | Pos penjaga bukan pos Remember Card | "Pos ini bukan pos Remember Card." |
+| `round_full` | Peserta lobi sudah mencapai maks. pemain | lihat `lib/errors.ts` |
+| `memorize_required` | Mulai ronde sebelum Waktu Mengingat dijalankan | lihat `lib/errors.ts` |
+| `memorizing` | Mulai ronde saat Waktu Mengingat masih berjalan | lihat `lib/errors.ts` |
+| `memorize_used` | Waktu Mengingat sudah dipakai untuk kocokan ini (Acak ulang untuk mengulang) | lihat `lib/errors.ts` |
+| `remember_card_busy` | Mengganti pos Remember Card saat masih ada ronde/hasil belum diambil | lihat `lib/errors.ts` |
 | `round_not_found` | Ronde tidak ada atau bukan milik pos ini | "Ronde tidak ditemukan. Muat ulang halaman." |
 | `round_not_lobby` | Ronde sudah dimulai atau selesai | "Ronde sudah dimulai atau selesai, jadi daftar peserta tidak bisa diubah." |
 | `round_not_running` | Ronde belum berjalan atau sudah selesai | "Ronde belum berjalan atau sudah selesai." |

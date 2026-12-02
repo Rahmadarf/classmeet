@@ -33,7 +33,7 @@ const NAV = [
   { href: "/admin/teams", label: "Tim", icon: <Users /> },
   { href: "/admin/participants", label: "Peserta", icon: <UserRound /> },
   { href: "/admin/posts", label: "Pos", icon: <MapPin /> },
-  { href: "/admin/judi", label: "Pos Judi", icon: <Dices /> },
+  { href: "/admin/remember-card", label: "Remember Card", icon: <Dices /> },
   { href: "/admin/submissions", label: "Kiriman", icon: <Inbox /> },
   { href: "/admin/ctf", label: "CTF", icon: <Flag /> },
   { href: "/admin/settings", label: "Pengaturan", icon: <Settings /> },

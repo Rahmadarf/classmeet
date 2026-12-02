@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { cn } from "@/lib/utils";
 
 /**
- * Cangkang penjaga (ponsel; docs/07 §0.1; halaman taruhan pos judi memakai lebar laptop, dua kolom): bilah atas tetap dengan tombol menu (☰) di kiri + logo, dan laci dari kiri
+ * Cangkang penjaga (ponsel; docs/07 §0.1; halaman Remember Card memakai lebar laptop, dua kolom): bilah atas tetap dengan tombol menu (☰) di kiri + logo, dan laci dari kiri
  * berisi menu (hanya "Pindai") serta kartu akun dengan tombol Keluar. Target sentuh ≥ 44 px.
  */
 export function GuardShell({
@@ -29,13 +29,13 @@ export function GuardShell({
   subtitle?: string;
   /** Tujuan menu "Pindai" (halaman pindai peran ini). */
   scanHref?: string;
-  /** Teks menu utama; pos judi memakai "Taruhan". */
+  /** Teks menu utama; pos Remember Card memakai "Remember Card". */
   scanLabel?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   // Pos judi dipegang dengan laptop (webcam + keyboard): isi dilebarkan untuk dua kolom. Halaman penjaga lain tetap selebar ponsel.
-  const wide = usePathname().startsWith("/guard/judi");
+  const wide = usePathname().startsWith("/guard/remember-card");
   return (
     <div className="bg-page flex min-h-dvh flex-col">
       <header className="border-line bg-sidebar shadow-card sticky top-0 z-30 flex items-center gap-3 border-b px-5 py-3.5">

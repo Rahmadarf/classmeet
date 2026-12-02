@@ -50,6 +50,8 @@ export function mapConfig(j: Json | undefined): JudiConfig {
     baseBps: int(o.base_bps),
     mode: MODES.find((m) => m === o.mode) ?? "cards",
     cardDurationSec: int(o.card_duration_sec),
+    maxPlayers: int(o.max_players),
+    memorizeSec: int(o.memorize_sec),
   };
 }
 
@@ -92,6 +94,10 @@ export function mapRound(j: Json | null | undefined): JudiRound | null {
     cardsOpen: bool(o.cards_open),
     shuffleSeq: int(o.shuffle_seq),
     cardsReady: bool(o.cards_ready),
+    memorizeSec: int(o.memorize_sec),
+    memorizeEndsAt: strOrNull(o.memorize_ends_at),
+    memorizeDone: bool(o.memorize_done),
+    maxPlayers: int(o.max_players),
     firstTeamId: strOrNull(o.first_team_id),
     turnTeamId: strOrNull(o.turn_team_id),
     matched: arr(o.matched).map((m) => ({ slot: int(m.slot), teamId: str(m.team_id) })),
@@ -103,6 +109,11 @@ const mapPost = (v: unknown) => {
   const p = obj(v);
   return { id: str(p.id), name: str(p.name), location: str(p.location), isOpen: p.is_open === true };
 };
+const mapAdminPost = (v: unknown) => ({
+  ...mapPost(v),
+  isRememberCard: obj(v).is_remember_card === true,
+  hasGuard: obj(v).has_guard === true,
+});
 
 export function mapBoard(j: Json): JudiBoard {
   const o = obj(j);
@@ -140,7 +151,8 @@ export function mapAdmin(j: Json): AdminJudi {
   const t = obj(o.totals);
   return {
     config: mapConfig(o.config as Json),
-    posts: arr(o.posts).map(mapPost),
+    posts: arr(o.posts).map(mapAdminPost),
+    rememberCardPostId: strOrNull(o.remember_card_post_id),
     rounds: arr(o.rounds).flatMap((r): AdminJudiRound[] => {
       const round = mapRound(r as Json);
       return round ? [{ ...round, postName: str(r.post_name) }] : [];
@@ -203,6 +215,7 @@ export function mapDisplay(j: Json): JudiDisplay {
     mode: MODES.find((m) => m === o.mode) ?? "cards",
     shuffleSeq: int(o.shuffle_seq),
     cardsOpen: bool(o.cards_open),
+    memorizeEndsAt: strOrNull(o.memorize_ends_at),
     endsAt: strOrNull(o.ends_at),
     timeUp: bool(o.time_up),
     pick,

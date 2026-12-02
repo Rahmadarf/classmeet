@@ -1,7 +1,7 @@
 "use client";
 
 import type { IDetectedBarcode } from "@yudiel/react-qr-scanner";
-import { AlertCircle, Eye, EyeOff, Minus, Plus, Shuffle, Undo2 } from "lucide-react";
+import { AlertCircle, Brain, Minus, Plus, Shuffle, Undo2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,14 +12,14 @@ import {
   joinRound,
   leaveRound,
   pickCards,
-  setCardsOpen,
   setFirstTeam,
   setTurn,
   settleRound,
   shuffleCards,
+  startMemorize,
   startRound,
   undoPick,
-} from "@/app/guard/judi/actions";
+} from "@/app/guard/remember-card/actions";
 import { ClaimResult, SettlementBoard } from "@/components/guard/judi-claim";
 import { JudiBidSheet, type BidTeam } from "@/components/guard/judi-bid-sheet";
 import { JudiCamera } from "@/components/guard/judi-camera";
@@ -33,6 +33,7 @@ import { splitPostName } from "@/lib/guard/data";
 import { fetchJudiBoard } from "@/lib/judi/data";
 import {
   formatPercent,
+  isMemorizing,
   netOf,
   roundTotals,
   unclaimedTotal,
@@ -56,9 +57,9 @@ import type { ActionResult } from "@/lib/schemas/common";
 import { cn } from "@/lib/utils";
 
 /**
- * Halaman taruhan penjaga pos judi di LAPTOP (scripts/sql/judi.sql + judi-cards.sql, docs/23-pos-judi.md). Dua kolom: kiri kamera
+ * Halaman Remember Card untuk penjaga pos terpilih di LAPTOP (scripts/sql/judi.sql + judi-cards.sql, docs/23-pos-judi.md; pos rally yang ditunjuk admin). Dua kolom: kiri kamera
  * webcam dan panel tim aktif; kanan keadaan ronde. Keadaan satu halaman:
- *   lobi      : pindai kartu tim → nama + saldo → bid → "Ikutkan" (saldo terpotong). Mode kartu: Acak → Buka/Tutup (menghafal) → Mulai.
+ *   lobi      : pindai kartu tim → nama + saldo → bid → "Ikutkan" (saldo terpotong). Mode kartu: Acak → Mulai Waktu Mengingat (kartu terbuka lalu menutup otomatis) → Mulai.
  *   berjalan  : mode kartu: pindai kartu tim (atau klik namanya) → ketik dua nomor → Tebak; pasangan benar menambah poin OTOMATIS.
  *               mode manual: tombol + / − per tim. "Selesai" hanya MENETAPKAN hasil; saldo belum berubah.
  *   pencairan : tiap tim memindai kartunya lagi; saldo masuk saat itu (`gamble_claim`). Hasil yang belum diambil tetap tersimpan.
@@ -78,10 +79,10 @@ const MAX_NET_RETRY = 2;
 
 const MSG_UNKNOWN = "Kartu tidak dikenali. Coba lagi atau minta bantuan panitia.";
 const MSG_NETWORK = "Koneksi bermasalah. Coba lagi sebentar lagi.";
-const MSG_NOT_PLAYABLE = "Game belum berjalan, jadi taruhan dan pencairan belum bisa dipakai.";
+const MSG_NOT_PLAYABLE = "Game belum berjalan, jadi bid dan pencairan belum bisa dipakai.";
 
 const BANNER: Partial<Record<GameState, string>> = {
-  setup: "Game belum dimulai. Tim belum bisa ikut taruhan.",
+  setup: "Game belum dimulai. Tim belum bisa ikut Remember Card.",
   finished:
     "Game sudah selesai. Ronde baru dan pencairan tidak bisa dibuat; yang menggantung diselesaikan panitia.",
 };
@@ -377,9 +378,9 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
     if (!round) return;
     void act(() => shuffleCards({ roundId: round.id }));
   };
-  const toggleOpen = () => {
+  const beginMemorize = () => {
     if (!round) return;
-    void act(() => setCardsOpen({ roundId: round.id, open: !round.cardsOpen }));
+    void act(() => startMemorize({ roundId: round.id }));
   };
   const start = async () => {
     if (!round) return;
@@ -541,16 +542,29 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
     return () => window.removeEventListener("keydown", h);
   }, []);
 
+  // Waktu Mengingat: kartu terbuka sampai `memorizeEndsAt`, lalu menutup sendiri. Dihitung dari jam server supaya tombol Mulai terbuka tepat
+  // saat waktunya habis tanpa menunggu polling.
+  const memorizeTick = useTick(500, Boolean(lobby && cardsMode && round?.memorizeEndsAt));
+  const memorizing = Boolean(
+    lobby &&
+    cardsMode &&
+    isMemorizing(round?.memorizeEndsAt ?? null, board.serverNowMs, fetchedAt, memorizeTick ?? fetchedAt),
+  );
+  const memorizeStarted = Boolean(round?.memorizeEndsAt);
+  const maxPlayers = round?.maxPlayers ?? board.config.maxPlayers;
+
   const startBlock =
     !lobby || entries.length === 0
       ? null
       : cardsMode && !round.cardsReady
         ? "Tekan Acak dulu untuk mengocok kartu."
-        : cardsMode && round.cardsOpen
-          ? "Tutup kartu dulu sebelum memulai."
-          : cardsMode && !firstTeam && entries.length > 1
-            ? "Pilih tim yang menebak pertama (pemenang suit) di daftar peserta."
-            : null;
+        : cardsMode && !memorizeStarted
+          ? "Jalankan Waktu Mengingat dulu (tombol Mulai Waktu Mengingat)."
+          : cardsMode && memorizing
+            ? "Waktu Mengingat masih berjalan. Mulai terbuka saat kartu menutup."
+            : cardsMode && !firstTeam && entries.length > 1
+              ? "Pilih tim yang menebak pertama (pemenang suit) di daftar peserta."
+              : null;
 
   const cameraHint = resolving
     ? "Membaca kartu…"
@@ -592,12 +606,24 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
           {label ? (
             <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">{label}</p>
           ) : null}
-          <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-tight">Taruhan</h1>
+          <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-tight">Remember Card</h1>
           <p className="text-ink-muted mt-1 text-lg font-medium">{number ? `${label} · ${title}` : title}</p>
         </div>
-        <p className="rounded-control bg-tint text-brand-text px-3 py-1.5 text-sm font-semibold">
-          {mode === "cards" ? `Mode kartu · ${formatClock(durationSec * 1000)}` : "Mode manual (+ / −)"}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Ketersediaan pos ini otomatis (tanpa saklar): Tersedia selama ada tempat dan belum dimulai */}
+          <p
+            className={cn(
+              "rounded-control px-3 py-1.5 text-sm font-semibold",
+              board.post.isOpen ? "bg-ok/15 text-ok-text" : "bg-bad/15 text-bad-text",
+            )}
+          >
+            Pos {board.post.isOpen ? "Tersedia" : "Tidak tersedia"} · {entries.length}/{maxPlayers} pemain ·
+            otomatis
+          </p>
+          <p className="rounded-control bg-tint text-brand-text px-3 py-1.5 text-sm font-semibold">
+            {mode === "cards" ? `Mode kartu · ${formatClock(durationSec * 1000)}` : "Mode manual (+ / −)"}
+          </p>
+        </div>
       </div>
 
       {BANNER[state] ? (
@@ -790,31 +816,45 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="text-ink text-lg font-bold">Kartu</h3>
                       <p className="text-ink-muted text-sm font-semibold">
-                        {!round.cardsReady ? "Belum diacak" : round.cardsOpen ? "Terbuka" : "Tertutup"}
+                        {!round.cardsReady
+                          ? "Belum diacak"
+                          : memorizing
+                            ? "Waktu Mengingat berjalan"
+                            : memorizeStarted
+                              ? "Mengingat selesai, kartu tertutup"
+                              : "Tertutup, siap mengingat"}
                       </p>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
-                      <Button size="lg" variant="secondary" disabled={busy} onClick={shuffle}>
+                      <Button size="lg" variant="secondary" disabled={busy || memorizing} onClick={shuffle}>
                         <Shuffle className="size-5" aria-hidden />
                         {round.cardsReady ? "Acak ulang" : "Acak"}
                       </Button>
                       <Button
                         size="lg"
                         variant="secondary"
-                        disabled={busy || !round.cardsReady}
-                        onClick={toggleOpen}
+                        disabled={busy || !round.cardsReady || memorizeStarted}
+                        onClick={beginMemorize}
                       >
-                        {round.cardsOpen ? (
-                          <EyeOff className="size-5" aria-hidden />
-                        ) : (
-                          <Eye className="size-5" aria-hidden />
-                        )}
-                        {round.cardsOpen ? "Tutup kartu" : "Buka kartu"}
+                        <Brain className="size-5" aria-hidden />
+                        Mulai Waktu Mengingat
                       </Button>
                     </div>
+                    {memorizing && round.memorizeEndsAt ? (
+                      <JudiClock
+                        compact
+                        endsAt={round.memorizeEndsAt}
+                        serverNowMs={board.serverNowMs}
+                        fetchedAt={fetchedAt}
+                        caption="waktu mengingat"
+                        overCaption="selesai, kartu menutup"
+                      />
+                    ) : null}
                     <p className="text-ink-muted text-sm">
-                      Acak, lalu buka kartu agar tim bisa menghafal, tutup lagi, dan Mulai. Waktu ronde{" "}
-                      {formatClock((round.durationSec ?? 0) * 1000)} berjalan saat Mulai.
+                      Acak, lalu Mulai Waktu Mengingat: semua kartu terbuka selama{" "}
+                      {formatClock(round.memorizeSec * 1000)} agar tim mengingat, lalu menutup sendiri.
+                      Setelah itu Mulai. Waktu ronde {formatClock((round.durationSec ?? 0) * 1000)} berjalan
+                      saat Mulai.
                     </p>
                   </div>
                 ) : null}

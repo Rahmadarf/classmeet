@@ -1,5 +1,5 @@
 /**
- * Suara layar kartu `/display/judi`, disintesis dengan Web Audio (tanpa berkas audio, jadi tidak ada yang perlu diunduh atau dicetak):
+ * Suara layar kartu `/display/remember-card`, disintesis dengan Web Audio (tanpa berkas audio, jadi tidak ada yang perlu diunduh atau dicetak):
  *   flip  : "fwip" pendek kartu dibalik (derau disaring + ketukan rendah). Banyak kartu sekaligus (mis. Buka kartu) = rentetan singkat.
  *   check : dua nada naik yang cerah ("ting-ting") saat pasangan benar. Tebakan salah TIDAK bersuara (selain bunyi flip kartunya).
  * Peramban menahan suara sebelum ada interaksi pengguna: `unlock()` dipanggil dari gestur pertama (klik/tekan tombol) di halaman layar.

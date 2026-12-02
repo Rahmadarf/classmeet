@@ -7,11 +7,11 @@ import { PageHeader } from "@/components/shell/page-header";
 import { fetchAdminJudi } from "@/lib/judi/data";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Pos Judi" };
+export const metadata: Metadata = { title: "Remember Card" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<ListSkeleton title="Pos Judi" />}>
+    <Suspense fallback={<ListSkeleton title="Remember Card" />}>
       <Content />
     </Suspense>
   );
@@ -25,14 +25,14 @@ async function Content() {
     <>
       <PageHeader
         eyebrow="Stasiun aktivitas"
-        title="Pos Judi"
-        subtitle="Aturan taruhan (target benar, kenaikan per benar, batas bid) dan riwayat ronde."
+        title="Remember Card"
+        subtitle="Pos Remember Card, aturan permainan (bid, hasil, waktu, maks. pemain, waktu mengingat), dan riwayat ronde."
       />
       {page ? (
         <JudiAdmin initial={page} />
       ) : (
         <p role="alert" className="text-bad-text text-lg font-medium">
-          Data pos judi belum bisa dimuat. Pastikan scripts/sql/judi.sql sudah dimuat, lalu muat ulang halaman ini.
+          Data Remember Card belum bisa dimuat. Pastikan scripts/sql/judi.sql dan judi-cards.sql sudah dimuat, lalu muat ulang halaman ini.
         </p>
       )}
     </>
