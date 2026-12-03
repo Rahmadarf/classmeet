@@ -72,6 +72,7 @@ export function categoryOf(action: string): AuditCategory {
       "create_guard",
       "create_pic",
       "update_post",
+      "update_pic_name",
       "reset_post_password",
       "delete_post",
     ].includes(action)
@@ -154,6 +155,8 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       ].filter(Boolean);
       return `Pos diubah: ${parts.join(", ")}`;
     }
+    case "update_pic_name":
+      return `Nama PIC ${post}: ${p.from ? str(p.from) : "(kosong)"} → ${str(p.to)}`;
     case "reset_post_password":
       return `Kata sandi akun ${post} diatur ulang`;
     case "create_guard":

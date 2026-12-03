@@ -26,6 +26,7 @@ export function PostCreateDialog({
   const [kind, setKind] = useState<"rally" | "lomba">("rally");
   const [gameName, setGameName] = useState("");
   const [location, setLocation] = useState("");
+  const [picName, setPicName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,20 +40,28 @@ export function PostCreateDialog({
       setKind("rally");
       setGameName("");
       setLocation("");
+      setPicName("");
       setPassword("");
       setError(null);
       setCreated(null);
     }, 200);
   };
 
-  const valid = gameName.trim().length >= 2 && location.trim().length >= 2 && password.length >= 8;
+  const picOk = picName.trim() === "" || picName.trim().length >= 2;
+  const valid = gameName.trim().length >= 2 && location.trim().length >= 2 && picOk && password.length >= 8;
 
   const submit = async () => {
     if (busy || !valid) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await createPost({ kind, gameName, location, password });
+      const res = await createPost({
+        kind,
+        gameName,
+        location,
+        picName: picName.trim() || undefined,
+        password,
+      });
       if (res.ok) setCreated(res.data);
       else setError(res.message);
     } catch {
@@ -151,6 +160,18 @@ export function PostCreateDialog({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="mis. Lapangan Basket"
+              className={field}
+            />
+            <label htmlFor={`${uid}-pic`} className="text-ink-muted text-lg font-medium">
+              Nama {who} <span className="text-base font-normal">(boleh dikosongkan)</span>
+            </label>
+            <input
+              id={`${uid}-pic`}
+              autoComplete="off"
+              maxLength={60}
+              value={picName}
+              onChange={(e) => setPicName(e.target.value)}
+              placeholder="mis. Budi Santoso"
               className={field}
             />
             <label htmlFor={`${uid}-sandi`} className="text-ink-muted text-lg font-medium">

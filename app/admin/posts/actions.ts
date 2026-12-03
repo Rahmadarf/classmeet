@@ -113,7 +113,7 @@ export async function createPost(input: unknown): Promise<ActionResult<NewPost>>
     id: guardId,
     username: guardUsername,
     role: isLomba ? "pic" : "guard",
-    display_name: isLomba ? `PIC Lomba ${postNo}` : `Penjaga Pos ${postNo}`,
+    display_name: parsed.data.picName || (isLomba ? `PIC Lomba ${postNo}` : `Penjaga Pos ${postNo}`),
   });
   if (profile.error) {
     await rollback();
@@ -139,7 +139,12 @@ export async function createPost(input: unknown): Promise<ActionResult<NewPost>>
   await svc.from("audit_log").insert({
     actor_id: adminId,
     action: isLomba ? "create_pic" : "create_guard",
-    payload: { guard_id: guardId, username: guardUsername, post_id: postId },
+    payload: {
+      guard_id: guardId,
+      username: guardUsername,
+      post_id: postId,
+      ...(parsed.data.picName ? { pic_name: parsed.data.picName } : {}),
+    },
   });
   return { ok: true, data: { postId, name, guardUsername, kind } };
 }
@@ -154,14 +159,14 @@ export async function updatePost(input: unknown): Promise<ActionResult<{ name: s
   if (!parsed.success)
     return {
       ok: false,
-      message: "Nama game dan lokasi 2+ huruf.",
+      message: "Nama game dan lokasi 2+ huruf; nama PIC 2+ huruf bila diisi.",
       code: "invalid_input",
       retryable: false,
     };
   const supabase = await createClient();
   const { data: current } = await supabase
     .from("posts")
-    .select("name")
+    .select("name,guard_id")
     .eq("id", parsed.data.postId)
     .maybeSingle();
   if (!current)
@@ -178,6 +183,48 @@ export async function updatePost(input: unknown): Promise<ActionResult<{ name: s
     if (!mapped.code && !mapped.retryable)
       console.error("[admin_update_post] galat tak terduga:", error.message);
     return { ok: false, ...mapped };
+  }
+  // Nama PIC/penjaga = `profiles.display_name` akun pos. Tulis lewat service role setelah admin dipastikan (klien tidak punya hak ubah profil).
+  const picName = parsed.data.picName;
+  if (picName && current.guard_id) {
+    const adminId = await requireAdmin(supabase);
+    if (!adminId) return { ok: false, message: "Hanya admin.", code: "forbidden", retryable: false };
+    let svc: ReturnType<typeof createServiceClient>;
+    try {
+      svc = createServiceClient();
+    } catch (e) {
+      if (e instanceof ServiceKeyMissing)
+        return {
+          ok: false,
+          message:
+            "Nama dan lokasi tersimpan, tetapi nama PIC belum: kunci layanan server (SUPABASE_SERVICE_ROLE_KEY di .env.local) belum diatur.",
+          code: "service_key_missing",
+          retryable: false,
+        };
+      throw e;
+    }
+    const { data: before } = await svc
+      .from("profiles")
+      .select("display_name")
+      .eq("id", current.guard_id)
+      .maybeSingle();
+    if (before?.display_name !== picName) {
+      const upd = await svc.from("profiles").update({ display_name: picName }).eq("id", current.guard_id);
+      if (upd.error) {
+        console.error("[updatePost] ubah nama PIC gagal:", upd.error.message);
+        return { ok: false, message: "Nama PIC gagal disimpan.", code: null, retryable: true };
+      }
+      await svc.from("audit_log").insert({
+        actor_id: adminId,
+        action: "update_pic_name",
+        payload: {
+          post_id: parsed.data.postId,
+          guard_id: current.guard_id,
+          from: before?.display_name ?? null,
+          to: picName,
+        },
+      });
+    }
   }
   return { ok: true, data: { name } };
 }

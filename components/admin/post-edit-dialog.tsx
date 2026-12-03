@@ -49,6 +49,7 @@ function EditForm({
   const label = post.number ? `${isLomba ? "Lomba" : "Pos"} ${post.number}` : null;
   const [gameName, setGameName] = useState(post.title);
   const [location, setLocation] = useState(post.location);
+  const [picName, setPicName] = useState(post.picName ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,15 +57,23 @@ function EditForm({
   const [pwBusy, setPwBusy] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
 
-  const valid = gameName.trim().length >= 2 && location.trim().length >= 2;
-  const changed = gameName.trim() !== post.title || location.trim() !== post.location;
+  const picTrim = picName.trim();
+  const picChanged = picTrim !== (post.picName ?? "");
+  const valid =
+    gameName.trim().length >= 2 && location.trim().length >= 2 && (!picChanged || picTrim.length >= 2);
+  const changed = gameName.trim() !== post.title || location.trim() !== post.location || picChanged;
 
   const submit = async () => {
     if (busy || !valid || !changed) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await updatePost({ postId: post.id, gameName, location });
+      const res = await updatePost({
+        postId: post.id,
+        gameName,
+        location,
+        picName: picChanged ? picTrim : undefined,
+      });
       if (res.ok) onSaved("post", res.data.name);
       else setError(res.message);
     } catch {
@@ -107,7 +116,7 @@ function EditForm({
         </DialogTitle>
         <DialogDescription className="text-ink-muted text-base">
           {label ? <strong className="text-ink">{label}</strong> : "Pos ini"} tetap bernomor sama dan dijaga
-          akun yang sama. Yang berubah hanya nama dan lokasi.
+          akun yang sama. Yang berubah hanya nama, lokasi, dan nama {who}.
         </DialogDescription>
         <label htmlFor={`${uid}-game`} className="text-ink-muted text-lg font-medium">
           {isLomba ? "Nama lomba" : "Nama game"}
@@ -130,6 +139,18 @@ function EditForm({
           maxLength={80}
           value={location}
           onChange={(e) => setLocation(e.target.value)}
+          className={field}
+        />
+        <label htmlFor={`${uid}-pic`} className="text-ink-muted text-lg font-medium">
+          Nama {who}
+        </label>
+        <input
+          id={`${uid}-pic`}
+          autoComplete="off"
+          maxLength={60}
+          value={picName}
+          onChange={(e) => setPicName(e.target.value)}
+          placeholder="mis. Budi Santoso"
           className={field}
         />
         {error ? (
@@ -156,8 +177,8 @@ function EditForm({
       >
         <p className="text-ink text-lg font-semibold">Atur ulang kata sandi {who}</p>
         <p className="text-ink-muted text-base">
-          Akun: <strong className="text-ink">{post.guard}</strong>. Kata sandi lama langsung tidak berlaku
-          untuk masuk berikutnya; yang sedang masuk tetap sampai keluar.
+          Akun: <strong className="text-ink">{post.guardUsername}</strong>. Kata sandi lama langsung tidak
+          berlaku untuk masuk berikutnya; yang sedang masuk tetap sampai keluar.
         </p>
         <label htmlFor={`${uid}-sandi`} className="text-ink-muted text-base font-medium">
           Kata sandi baru (minimal 8 karakter)

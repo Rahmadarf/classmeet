@@ -297,6 +297,14 @@ describe("ubah tim dan pos", () => {
     ]);
     expect(categoryOf("update_post")).toBe("pos");
   });
+  it("ubah nama PIC tercatat dengan nama lama dan baru", () => {
+    const [r] = buildAuditRows(
+      [row("update_pic_name", { post_id: "p1", guard_id: "g1", from: null, to: "Budi" }, "ad")],
+      lookup,
+    );
+    expect(r.category).toBe("pos");
+    expect(r.summary).toBe("Nama PIC Pos 3 · Merakit: (kosong) → Budi");
+  });
   it("reset kata sandi pos tidak memuat kata sandi", () => {
     const [r] = buildAuditRows([row("reset_post_password", { post_id: "p1", guard_id: "g1" }, "ad")], lookup);
     expect(r.category).toBe("pos");

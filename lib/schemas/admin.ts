@@ -122,6 +122,8 @@ export const createPostSchema = z.object({
   kind: z.enum(["rally", "lomba"]).default("rally"),
   gameName: z.string().trim().min(2).max(60),
   location: z.string().trim().min(2).max(80),
+  /** Nama PIC/penjaga yang bertanggung jawab (tampil di daftar pos); kosong = nama bawaan ("Penjaga Pos N" / "PIC Lomba N"). */
+  picName: z.string().trim().max(60).optional(),
   password: z.string().min(8).max(72),
 });
 
@@ -130,6 +132,8 @@ export const updatePostSchema = z.object({
   postId: uuidSchema,
   gameName: z.string().trim().min(2).max(60),
   location: z.string().trim().min(2).max(80),
+  /** Nama PIC/penjaga baru; undefined = tidak diubah. Minimal 2 huruf bila diisi. */
+  picName: z.string().trim().min(2).max(60).optional(),
 });
 
 /** Atur ulang kata sandi akun penjaga/PIC sebuah pos (hanya admin, lewat service role). */

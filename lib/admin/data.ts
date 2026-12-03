@@ -234,7 +234,12 @@ export type AdminPost = {
   number: string | null;
   title: string;
   location: string;
+  /** Nama PIC/penjaga yang tampil (nama tampilan akun, atau username bila kosong). */
   guard: string;
+  /** Nama tampilan akun PIC/penjaga apa adanya (untuk form ubah); null bila belum ada. */
+  picName: string | null;
+  /** Username akun masuk (`guardN` / `picN`). */
+  guardUsername: string;
   total: number;
   open: boolean;
   /** `rally` = pos dengan penjaga; `lomba` = lomba dengan PIC (tanpa saklar buka/tutup). */
@@ -252,6 +257,7 @@ export async function fetchPostsPage(supabase: Db): Promise<AdminPost[] | null> 
   const totals = new Map<string, number>();
   for (const p of payouts.data) totals.set(p.post_id, (totals.get(p.post_id) ?? 0) + p.amount);
   const guards = Object.fromEntries(dir.profiles.map((p) => [p.id, nameOf(p)]));
+  const profilesById = new Map(dir.profiles.map((p) => [p.id, p]));
   return dir.posts
     .map((p) => ({
       id: p.id,
@@ -259,6 +265,8 @@ export async function fetchPostsPage(supabase: Db): Promise<AdminPost[] | null> 
       title: postTitle(p.name),
       location: p.location,
       guard: p.guard_id ? (guards[p.guard_id] ?? "—") : "—",
+      picName: (p.guard_id && profilesById.get(p.guard_id)?.display_name) || null,
+      guardUsername: (p.guard_id && profilesById.get(p.guard_id)?.username) || "—",
       total: totals.get(p.id) ?? 0,
       open: p.is_open,
       kind: p.kind === "lomba" ? ("lomba" as const) : ("rally" as const),
