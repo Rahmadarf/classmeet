@@ -109,8 +109,8 @@ export function SettlementBoard({
             const net = netOf(e);
             const done = e.claimedAt !== null;
             return (
-              <li key={e.teamId} className="flex items-center justify-between gap-3 text-base">
-                <span className="text-ink min-w-0 truncate font-semibold">
+              <li key={e.teamId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-base">
+                <span className="text-ink min-w-0 flex-1 basis-40 font-semibold break-words">
                   {e.teamName} <span className="text-ink-muted font-medium">· {e.correctCount} benar</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
@@ -144,9 +144,9 @@ export function SettlementBoard({
             {olderPending.map((u) => (
               <li
                 key={`${u.roundId}-${u.teamId}`}
-                className="flex items-center justify-between gap-3 text-base"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-base"
               >
-                <span className="text-ink min-w-0 truncate font-semibold">{u.teamName}</span>
+                <span className="text-ink min-w-0 flex-1 basis-40 font-semibold break-words">{u.teamName}</span>
                 <span className="text-accent-text bg-accent/15 shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold">
                   Menunggu scan
                 </span>

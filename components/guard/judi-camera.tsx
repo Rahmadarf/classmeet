@@ -18,39 +18,25 @@ const Scanner = dynamic(
   { ssr: false },
 );
 
-const CAMERA_KEY = "classmeet.judi.camera";
 const MSG_CAMERA = "Kamera tidak bisa dipakai. Izinkan kamera untuk halaman ini, atau hubungi panitia.";
 
-/** Daftar kamera video; label baru terisi sesudah izin kamera diberikan, jadi dibaca ulang beberapa kali. */
-function useVideoDevices(enabled: boolean): MediaDeviceInfo[] {
-  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+/**
+ * Ponsel/tablet (penunjuk sentuh) memakai kamera BELAKANG supaya QR kartu mudah diarahkan; laptop memakai webcam depan.
+ * Dipilih otomatis, tanpa tombol pilihan; dibaca di browser setelah terpasang (server tidak tahu jenis perangkat).
+ */
+function useRearCamera(): boolean | null {
+  const [rear, setRear] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!enabled || typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) return;
-    let off = false;
-    const load = async () => {
-      try {
-        const all = await navigator.mediaDevices.enumerateDevices();
-        if (!off) setDevices(all.filter((d) => d.kind === "videoinput"));
-      } catch {
-        // izin belum ada atau tidak tersedia: daftar tetap kosong
-      }
-    };
-    void load();
-    const timers = [window.setTimeout(load, 1500), window.setTimeout(load, 4000)];
-    navigator.mediaDevices.addEventListener?.("devicechange", load);
-    return () => {
-      off = true;
-      timers.forEach((t) => window.clearTimeout(t));
-      navigator.mediaDevices.removeEventListener?.("devicechange", load);
-    };
-  }, [enabled]);
-  return devices;
+    const id = window.setTimeout(() => setRear(window.matchMedia("(pointer: coarse)").matches), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  return rear;
 }
 
 /**
- * Pratinjau kamera laptop untuk memindai QR kartu tim. Memakai kamera DEPAN (webcam) dan mencerminkan tampilannya supaya wajar bagi
- * tim yang berdiri di depan laptop (pembacaan QR tidak terpengaruh pencerminan). Bila laptop punya lebih dari satu kamera,
- * penjaga bisa memilih; pilihannya diingat di peramban ini. `hint` = tulisan di bawah pratinjau.
+ * Pratinjau kamera untuk memindai QR kartu tim. Kamera dipilih otomatis (tanpa tombol pilihan): laptop memakai kamera DEPAN (webcam) dan
+ * mencerminkan tampilannya supaya wajar bagi tim yang berdiri di depan laptop (pembacaan QR tidak terpengaruh pencerminan); ponsel memakai
+ * kamera BELAKANG tanpa pencerminan. `hint` = tulisan di bawah pratinjau.
  */
 export function JudiCamera({
   onScan,
@@ -63,28 +49,9 @@ export function JudiCamera({
   paused?: boolean;
 }) {
   const [error, setError] = useState<IScannerError | null>(null);
-  const [deviceId, setDeviceId] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      return window.localStorage.getItem(CAMERA_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  const devices = useVideoDevices(!error);
-  const known = deviceId !== "" && devices.some((d) => d.deviceId === deviceId);
-  const activeId = known || devices.length === 0 ? deviceId : "";
-
-  const choose = (id: string) => {
-    setDeviceId(id);
-    setError(null);
-    try {
-      if (id) window.localStorage.setItem(CAMERA_KEY, id);
-      else window.localStorage.removeItem(CAMERA_KEY);
-    } catch {
-      // penyimpanan penuh atau diblokir: pilihan hanya berlaku sementara
-    }
-  };
+  // Naik tiap "Coba kamera lagi": memasang ulang pemindai.
+  const [attempt, setAttempt] = useState(0);
+  const rear = useRearCamera();
 
   return (
     <div className="flex flex-col gap-2">
@@ -93,9 +60,9 @@ export function JudiCamera({
         aria-label="Pratinjau kamera"
         className="rounded-panel bg-card shadow-card border-cyan-text relative aspect-[4/3] w-full overflow-hidden border-[3px]"
       >
-        {!error ? (
+        {!error && rear !== null ? (
           <Scanner
-            key={activeId || "default"}
+            key={`${rear ? "rear" : "front"}-${attempt}`}
             onScan={onScan}
             onError={setError}
             paused={paused}
@@ -103,50 +70,36 @@ export function JudiCamera({
             allowMultiple
             scanDelay={250}
             sound={false}
-            constraints={activeId ? { deviceId: { exact: activeId } } : { facingMode: "user" }}
+            constraints={{ facingMode: rear ? "environment" : "user" }}
             components={{ finder: false, torch: false, onOff: false, zoom: false }}
             styles={{
               container: { width: "100%", height: "100%", aspectRatio: "auto" },
-              video: { objectFit: "cover", transform: "scaleX(-1)" },
+              video: { objectFit: "cover", transform: rear ? "none" : "scaleX(-1)" },
             }}
           />
-        ) : (
+        ) : error ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
             <CameraOff className="text-bad-text size-12" aria-hidden />
             <p className="text-ink-muted text-base font-medium">{MSG_CAMERA}</p>
           </div>
-        )}
+        ) : null}
         {!error ? (
           <p
             role="status"
-            className="bg-card/90 text-ink-muted absolute inset-x-4 bottom-4 rounded-full px-4 py-2 text-center text-base font-medium"
+            className="bg-card/90 text-ink-muted absolute inset-x-3 bottom-3 rounded-full px-3 py-1.5 text-center text-sm font-medium sm:inset-x-4 sm:bottom-4 sm:px-4 sm:py-2 sm:text-base"
           >
             {hint}
           </p>
         ) : null}
       </div>
-      {devices.length > 1 ? (
-        <label className="text-ink-muted flex items-center gap-2 text-sm font-medium">
-          Kamera
-          <select
-            value={activeId}
-            onChange={(e) => choose(e.target.value)}
-            className="rounded-control border-line bg-field text-ink min-h-9 min-w-0 flex-1 border px-2 text-sm"
-          >
-            <option value="">Otomatis (kamera depan)</option>
-            {devices.map((d, i) => (
-              <option key={d.deviceId || i} value={d.deviceId}>
-                {d.label || `Kamera ${i + 1}`}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
       {error ? (
         <button
           type="button"
-          onClick={() => choose("")}
-          className="text-brand-text self-start text-sm font-semibold underline"
+          onClick={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+          className="text-brand-text min-h-11 self-start text-base font-semibold underline"
         >
           Coba kamera lagi
         </button>

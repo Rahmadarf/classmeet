@@ -267,7 +267,7 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
             const turn = r.entries.find((e) => e.teamId === r.turnTeamId);
             showMessage(
               r.turnTeamId === teamId
-                ? `Giliran ${name}: klik dua kartu lalu Enter.`
+                ? `Giliran ${name}: pilih dua kartu lalu tekan Tebak.`
                 : `Bukan giliran ${name}. Giliran sekarang: ${turn?.teamName ?? "belum ditentukan"}.`,
             );
           } else if (b.unclaimed.some((u) => u.teamId === teamId)) {
@@ -599,6 +599,68 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
     </>
   );
 
+  const clockBar =
+    playLayout && round ? (
+      <div className="flex items-center justify-between gap-3 px-1">
+        <JudiClock compact endsAt={round.endsAt} serverNowMs={board.serverNowMs} fetchedAt={fetchedAt} />
+        <p className="text-ink-muted tnum text-sm font-medium">
+          <span className="text-ink text-[20px] font-bold">{pairsFound}</span> / {PAIR_COUNT} pasangan
+        </p>
+      </div>
+    ) : null;
+  const teamsBlock =
+    playLayout && round ? (
+      <section aria-label="Tim peserta" className="flex flex-col gap-3">
+        <h2 className="text-ink text-xl font-bold">Tim · {entries.length}</h2>
+        <ul className="flex flex-col gap-3">
+          {entries.map((e) => (
+            <CardsRow
+              key={e.teamId}
+              entry={e}
+              target={round.targetBenar}
+              turn={turnTeam?.teamId === e.teamId}
+              disabled={timeUp || busy}
+              onSelect={() => {
+                if (turnTeam?.teamId === e.teamId) return;
+                setTurnTarget({ teamId: e.teamId, name: e.teamName });
+                setConfirm("turn");
+              }}
+            />
+          ))}
+        </ul>
+      </section>
+    ) : null;
+  const pickBlock = (
+    <>
+      <PickOutcomeBanner outcome={outcome} />
+      <PickPanel
+        team={turnTeam ? { teamId: turnTeam.teamId, name: turnTeam.teamName } : null}
+        nextName={nextTeam?.teamName ?? null}
+        selected={selected}
+        busy={busy}
+        disabled={timeUp || !playable}
+        onSubmit={submitSelected}
+      />
+    </>
+  );
+  const undoButton = (
+    <Button variant="secondary" size="md" disabled={busy || pairsFound === 0} onClick={() => setConfirm("undo")}>
+      <Undo2 className="size-5" aria-hidden />
+      Batalkan pasangan terakhir
+    </Button>
+  );
+  const boardCard = (
+    <div className="rounded-panel bg-card shadow-card flex flex-col gap-3 px-3 py-4 sm:px-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-ink text-lg font-bold">Papan nomor</h3>
+        <p className="text-ink-muted text-right text-sm font-medium">
+          {turnTeam ? "Pilih dua kartu, lalu Tebak" : "Giliran belum ditentukan"}
+        </p>
+      </div>
+      <SlotBoard taken={matchedSlots} selected={selected} disabled={timeUp || !turnTeam} onPick={fillSlot} />
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -606,21 +668,21 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
           {label ? (
             <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">{label}</p>
           ) : null}
-          <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-tight">Remember Card</h1>
-          <p className="text-ink-muted mt-1 text-lg font-medium">{number ? `${label} · ${title}` : title}</p>
+          <h1 className="text-ink text-[28px] leading-[1.15] font-bold tracking-tight sm:text-[32px]">Remember Card</h1>
+          <p className="text-ink-muted mt-1 hidden text-lg font-medium sm:block">{number ? `${label} · ${title}` : title}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Ketersediaan pos ini otomatis (tanpa saklar): Tersedia selama ada tempat dan belum dimulai */}
           <p
             className={cn(
-              "rounded-control px-3 py-1.5 text-sm font-semibold",
+              "rounded-control px-2.5 py-1 text-sm font-semibold sm:px-3 sm:py-1.5",
               board.post.isOpen ? "bg-ok/15 text-ok-text" : "bg-bad/15 text-bad-text",
             )}
           >
             Pos {board.post.isOpen ? "Tersedia" : "Tidak tersedia"} · {entries.length}/{maxPlayers} pemain ·
             otomatis
           </p>
-          <p className="rounded-control bg-tint text-brand-text px-3 py-1.5 text-sm font-semibold">
+          <p className="rounded-control bg-tint text-brand-text px-2.5 py-1 text-sm font-semibold sm:px-3 sm:py-1.5">
             {mode === "cards" ? `Mode kartu · ${formatClock(durationSec * 1000)}` : "Mode manual (+ / −)"}
           </p>
         </div>
@@ -651,81 +713,35 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
       ) : null}
 
       {playLayout ? (
-        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,5fr)] lg:items-start lg:gap-5">
-          {/* kolom 1: jam, daftar tim (giliran tersorot), Selesai */}
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3 px-1">
-              <JudiClock
-                compact
-                endsAt={round.endsAt}
-                serverNowMs={board.serverNowMs}
-                fetchedAt={fetchedAt}
-              />
-              <p className="text-ink-muted tnum text-sm font-medium">
-                <span className="text-ink text-[20px] font-bold">{pairsFound}</span> / {PAIR_COUNT} pasangan
-              </p>
-            </div>
+        <>
+          {/* Ponsel (di bawah lg): satu kolom berurutan menurut kebutuhan penjaga: jam, panel tebakan (menempel di bawah bilah atas supaya
+              nomor terpilih dan tombol Tebak tetap terlihat saat papan nomor digulir), papan nomor, lalu daftar tim dan Selesai. */}
+          <div className="flex flex-col gap-4 lg:hidden">
+            {clockBar}
             {claim ? <ClaimResult claim={claim} onClose={() => setClaim(null)} /> : null}
-            <section aria-label="Tim peserta" className="flex flex-col gap-3">
-              <h2 className="text-ink text-xl font-bold">Tim · {entries.length}</h2>
-              <ul className="flex flex-col gap-3">
-                {entries.map((e) => (
-                  <CardsRow
-                    key={e.teamId}
-                    entry={e}
-                    target={round.targetBenar}
-                    turn={turnTeam?.teamId === e.teamId}
-                    disabled={timeUp || busy}
-                    onSelect={() => {
-                      if (turnTeam?.teamId === e.teamId) return;
-                      setTurnTarget({ teamId: e.teamId, name: e.teamName });
-                      setConfirm("turn");
-                    }}
-                  />
-                ))}
-              </ul>
-            </section>
+            <div className="border-line bg-page sticky top-[73px] z-20 -mx-5 flex flex-col gap-2 border-b px-5 py-2">
+              {pickBlock}
+            </div>
+            {boardCard}
+            {undoButton}
+            {teamsBlock}
             {finishBlock}
           </div>
-
-          {/* kolom 2: giliran menebak (ringkas) */}
-          <div className="flex flex-col gap-3">
-            <PickOutcomeBanner outcome={outcome} />
-            <PickPanel
-              team={turnTeam ? { teamId: turnTeam.teamId, name: turnTeam.teamName } : null}
-              nextName={nextTeam?.teamName ?? null}
-              selected={selected}
-              busy={busy}
-              disabled={timeUp || !playable}
-              onSubmit={submitSelected}
-            />
-            <Button
-              variant="secondary"
-              size="md"
-              disabled={busy || pairsFound === 0}
-              onClick={() => setConfirm("undo")}
-            >
-              <Undo2 className="size-5" aria-hidden />
-              Batalkan pasangan terakhir
-            </Button>
-          </div>
-
-          {/* kolom 3: papan nomor (seluruhnya terlihat tanpa menggulir) */}
-          <div className="rounded-panel bg-card shadow-card flex flex-col gap-3 px-4 py-4">
-            <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-ink text-lg font-bold">Papan nomor</h3>
-              <p className="text-ink-muted text-sm font-medium">
-                {turnTeam ? "Klik dua kartu, lalu Enter" : "Giliran belum ditentukan"}
-              </p>
+          {/* Laptop (lg ke atas): tiga kolom (tim | giliran menebak | papan nomor), seluruhnya terlihat tanpa menggulir. */}
+          <div className="hidden lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,5fr)] lg:items-start lg:gap-5">
+            <div className="flex flex-col gap-3">
+              {clockBar}
+              {claim ? <ClaimResult claim={claim} onClose={() => setClaim(null)} /> : null}
+              {teamsBlock}
+              {finishBlock}
             </div>
-            <SlotBoard
-              taken={matchedSlots}
-              selected={selected}
-              disabled={timeUp || !turnTeam}
-              onPick={fillSlot}
-            />
+            <div className="flex flex-col gap-3">
+              {pickBlock}
+              {undoButton}
+            </div>
+            {boardCard}
           </div>
-        </div>
+        </>
       ) : (
         <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-6">
           {/* ---------------- kiri: kamera (bukan saat berjalan), hasil pencairan, daftar tim ---------------- */}
@@ -776,13 +792,13 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
                       <li
                         key={e.teamId}
                         className={cn(
-                          "rounded-panel bg-card shadow-card flex items-center gap-3 border-2 px-4 py-3",
+                          "rounded-panel bg-card shadow-card flex flex-wrap items-center gap-x-3 gap-y-2 border-2 px-4 py-3",
                           cardsMode && firstTeam?.teamId === e.teamId
                             ? "border-cyan-text"
                             : "border-transparent",
                         )}
                       >
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 basis-40">
                           <p className="text-ink truncate text-lg font-semibold">{e.teamName}</p>
                           <p className="money text-ink-muted text-base font-medium">
                             Bid {formatRupiah(e.amount)}
@@ -793,19 +809,28 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
                             </p>
                           ) : null}
                         </div>
-                        {cardsMode && entries.length > 1 && firstTeam?.teamId !== e.teamId ? (
+                        <div className="flex w-full gap-2 sm:w-auto">
+                          {cardsMode && entries.length > 1 && firstTeam?.teamId !== e.teamId ? (
+                            <Button
+                              variant="secondary"
+                              size="md"
+                              className="flex-1 sm:flex-none"
+                              disabled={busy}
+                              onClick={() => chooseFirst(e.teamId)}
+                            >
+                              Jadikan pertama
+                            </Button>
+                          ) : null}
                           <Button
                             variant="secondary"
                             size="md"
+                            className="flex-1 sm:flex-none"
                             disabled={busy}
-                            onClick={() => chooseFirst(e.teamId)}
+                            onClick={() => leave(e.teamId)}
                           >
-                            Jadikan pertama
+                            Keluarkan
                           </Button>
-                        ) : null}
-                        <Button variant="secondary" size="md" disabled={busy} onClick={() => leave(e.teamId)}>
-                          Keluarkan
-                        </Button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -825,7 +850,7 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
                               : "Tertutup, siap mengingat"}
                       </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                       <Button size="lg" variant="secondary" disabled={busy || memorizing} onClick={shuffle}>
                         <Shuffle className="size-5" aria-hidden />
                         {round.cardsReady ? "Acak ulang" : "Acak"}
@@ -1043,15 +1068,15 @@ function CardsRow({
         aria-current={turn ? "step" : undefined}
         onClick={onSelect}
         className={cn(
-          "rounded-panel bg-card shadow-card flex w-full items-center gap-4 border-2 px-4 py-3 text-left transition-colors disabled:opacity-60",
+          "rounded-panel bg-card shadow-card flex w-full items-center gap-3 border-2 px-3 py-3 text-left transition-colors disabled:opacity-60 sm:gap-4 sm:px-4",
           turn ? "border-cyan-text" : "hover:bg-soft border-transparent",
         )}
       >
         <div className="min-w-0 flex-1">
-          <p className="text-ink flex items-center gap-2 truncate text-lg font-semibold">
-            {entry.teamName}
+          <p className="text-ink flex items-center gap-2 text-lg font-semibold">
+            <span className="min-w-0 truncate">{entry.teamName}</span>
             {turn ? (
-              <span className="bg-primary text-on-primary rounded-full px-2.5 py-0.5 text-xs font-bold">
+              <span className="bg-primary text-on-primary shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold">
                 GILIRAN
               </span>
             ) : null}

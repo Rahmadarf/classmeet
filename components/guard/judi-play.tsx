@@ -9,8 +9,8 @@ export type ActiveTeam = { teamId: string; name: string };
 export type PickOutcome = { teamName: string; pair: boolean; a: number; b: number; nextName: string | null };
 
 /**
- * Tebakan kartu untuk SATU tim aktif (dipilih dengan memindai kartunya atau mengeklik namanya). Tanpa kolom isian: penjaga mengeklik
- * dua kartu di papan nomor lalu menekan **Enter** (tombol Tebak melakukan hal yang sama). Mengeklik kartu ketiga mengganti kartu
+ * Tebakan kartu untuk SATU tim aktif (dipilih dengan memindai kartunya atau mengeklik namanya). Tanpa kolom isian: penjaga memilih
+ * dua kartu di papan nomor lalu menekan **Tebak** atau Enter di laptop. Mengeklik kartu ketiga mengganti kartu
  * KEDUA dan mempertahankan yang pertama; mengeklik kartu yang sudah terpilih membatalkannya. Enter dan Esc ditangani `JudiBoardView`.
  * Database tetap penegak aturan (waktu, kartu terpasang, tim ikut ronde).
  */
@@ -44,24 +44,21 @@ export function PickPanel({
   return (
     <section
       aria-label={`Tebakan ${team.name}`}
-      className="rounded-panel bg-card shadow-card border-cyan-text flex flex-col gap-2 border-2 px-3 py-3"
+      className="rounded-panel bg-card shadow-card border-cyan-text flex flex-col gap-2 border-2 px-3 py-2.5 lg:py-3"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-brand-text text-[11px] font-semibold tracking-[0.12em] uppercase">
-            Giliran menebak
-          </p>
-          <p className="text-ink truncate text-xl leading-tight font-bold">{team.name}</p>
-          {nextName ? <p className="text-ink-muted text-sm font-medium">Berikutnya: {nextName}</p> : null}
-        </div>
+      <div className="min-w-0">
+        <p className="text-brand-text text-[11px] font-semibold tracking-[0.12em] uppercase">Giliran menebak</p>
+        <p className="text-ink truncate text-xl leading-tight font-bold">{team.name}</p>
+        {nextName ? <p className="text-ink-muted truncate text-sm font-medium">Berikutnya: {nextName}</p> : null}
       </div>
 
-      <div className="flex items-center justify-center gap-3" aria-live="polite">
+      {/* Dua nomor terpilih dan tombol Tebak dalam satu baris: tetap terlihat di ponsel saat papan nomor digulir. */}
+      <div className="flex items-center gap-2.5" aria-live="polite">
         {[0, 1].map((i) => (
           <span
             key={i}
             className={cn(
-              "tnum grid h-14 w-12 place-items-center rounded-[8px] border-2 text-[24px] font-bold",
+              "tnum grid h-12 w-12 shrink-0 place-items-center rounded-[8px] border-2 text-[22px] font-bold",
               selected[i] !== undefined
                 ? "border-cyan-text bg-primary text-on-primary"
                 : "border-line text-ink-muted/50 border-dashed",
@@ -70,25 +67,24 @@ export function PickPanel({
             {selected[i] ?? "?"}
           </span>
         ))}
+        <Button
+          size="md"
+          disabled={!ready || disabled}
+          loading={busy}
+          onClick={onSubmit}
+          className="min-h-12 flex-1 font-bold"
+        >
+          Tebak
+        </Button>
       </div>
 
-      <p className={cn("text-center text-sm font-medium", ready ? "text-ink" : "text-ink-muted")}>
+      <p className={cn("hidden text-sm font-medium lg:block", ready ? "text-ink" : "text-ink-muted")}>
         {ready
-          ? "Tekan Enter untuk menebak, atau klik kartu lain untuk mengganti kartu kedua."
+          ? "Tekan Tebak (atau Enter). Pilih kartu lain untuk mengganti kartu kedua."
           : selected.length === 1
-            ? "Klik satu kartu lagi di papan nomor."
-            : "Klik dua kartu di papan nomor."}
+            ? "Pilih satu kartu lagi di papan nomor."
+            : "Pilih dua kartu di papan nomor."}
       </p>
-      <Button
-        size="md"
-        block
-        disabled={!ready || disabled}
-        loading={busy}
-        onClick={onSubmit}
-        className="font-bold"
-      >
-        Tebak (Enter)
-      </Button>
     </section>
   );
 }
@@ -100,7 +96,7 @@ export function PickOutcomeBanner({ outcome }: { outcome: PickOutcome | null }) 
     <div
       role="status"
       className={cn(
-        "rounded-panel flex items-center gap-3 border-2 px-4 py-3",
+        "rounded-panel flex items-center gap-3 border-2 px-3 py-2 lg:px-4 lg:py-3",
         outcome.pair ? "border-ok-text bg-ok/12" : "border-line bg-card",
       )}
     >
@@ -109,9 +105,9 @@ export function PickOutcomeBanner({ outcome }: { outcome: PickOutcome | null }) 
       ) : (
         <X className="text-ink-muted size-6 shrink-0" aria-hidden />
       )}
-      <p className="text-ink min-w-0 text-lg font-semibold">
+      <p className="text-ink min-w-0 text-base font-semibold lg:text-lg">
         {outcome.pair ? "Pair! +1" : "Bukan pair"}
-        <span className="text-ink-muted ml-2 text-base font-medium">
+        <span className="text-ink-muted ml-2 text-sm font-medium lg:text-base">
           {outcome.teamName} · {outcome.a} &amp; {outcome.b}
           {outcome.nextName ? ` · giliran ${outcome.nextName}` : ""}
         </span>
@@ -121,7 +117,7 @@ export function PickOutcomeBanner({ outcome }: { outcome: PickOutcome | null }) 
 }
 
 /**
- * Papan nomor 1..52 (13 × 4), hanya angka (tanpa wajah kartu). Kartu yang sudah terpasang dipudarkan dan tidak bisa diklik;
+ * Papan nomor 1..52 (laptop 13 × 4; ponsel 6 kolom supaya tiap nomor cukup besar untuk jari), hanya angka (tanpa wajah kartu). Kartu yang sudah terpasang dipudarkan dan tidak bisa diklik;
  * nomor yang terpilih diberi warna. Aturan klik: `toggleSlot` di lib/judi/cards.ts.
  */
 export function SlotBoard({
@@ -139,7 +135,7 @@ export function SlotBoard({
     <div
       role="group"
       aria-label="Papan nomor kartu"
-      className="grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1"
+      className="grid grid-cols-6 gap-1.5 sm:grid-cols-9 lg:grid-cols-[repeat(13,minmax(0,1fr))] lg:gap-1"
     >
       {Array.from({ length: SLOT_COUNT }, (_, i) => i + 1).map((n) => {
         const isTaken = taken.has(n);
@@ -155,7 +151,7 @@ export function SlotBoard({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onPick(n)}
             className={cn(
-              "tnum rounded-control grid aspect-[4/5] place-items-center text-base font-bold transition-colors",
+              "tnum rounded-control grid aspect-[5/4] place-items-center text-lg font-bold transition-colors lg:aspect-[4/5] lg:text-base",
               isTaken
                 ? "bg-tint text-ink-muted/60 line-through"
                 : isSel
