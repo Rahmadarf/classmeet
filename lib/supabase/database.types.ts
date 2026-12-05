@@ -1705,6 +1705,7 @@ export type Database = {
       futsal_card_remove: { Args: { p_card: number }; Returns: undefined }
       futsal_roster: { Args: { p_match?: string; p_team: string }; Returns: Json }
       futsal_matches_list: { Args: never; Returns: Json }
+      futsal_teams: { Args: never; Returns: Json }
       futsal_standings: { Args: never; Returns: Json }
       futsal_sanctions: { Args: never; Returns: Json }
       futsal_cards_summary: { Args: never; Returns: Json }

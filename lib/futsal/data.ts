@@ -5,10 +5,11 @@ import {
   mapPlayerCards,
   mapRoster,
   mapStandings,
+  mapTeamOptions,
   rankGroups,
   type FutsalBoard,
   type RosterPlayer,
-  type TeamRef,
+  type TeamOption,
 } from "./standings";
 import { mapSanctions, type TeamSanction } from "./sanctions";
 
@@ -39,11 +40,11 @@ export async function fetchFutsalRoster(supabase: Db, teamId: string, matchId: s
   return mapRoster(data);
 }
 
-/** Daftar tim untuk pemilih lawan di dialog Tambah pertandingan (admin; RLS `teams` terbuka untuk admin). Urut nama, angka dihargai. */
-export async function fetchFutsalTeams(supabase: Db): Promise<TeamRef[] | null> {
-  const { data, error } = await supabase.from("teams").select("id,name");
-  if (error || !data) return null;
-  return data.map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name, "id", { numeric: true }));
+/** Daftar tim + grupnya untuk pemilih lawan di dialog Tambah pertandingan (admin dan PIC lewat `futsal_teams`; PIC tidak bisa membaca tabel `teams`). */
+export async function fetchFutsalTeams(supabase: Db): Promise<TeamOption[] | null> {
+  const { data, error } = await supabase.rpc("futsal_teams");
+  if (error || !Array.isArray(data)) return null;
+  return mapTeamOptions(data);
 }
 
 /** Sanksi uang per tim dari kartu (admin saja; `futsal_sanctions`). null bila gagal dimuat atau bukan admin. */

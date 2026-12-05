@@ -2,10 +2,10 @@
 
 import { mapRpcError } from "@/lib/errors";
 import type { ActionResult } from "@/lib/schemas/common";
-import { coinOrderSchema, createMatchSchema, importScheduleSchema, matchIdSchema } from "@/lib/schemas/futsal";
+import { coinOrderSchema, importScheduleSchema, matchIdSchema } from "@/lib/schemas/futsal";
 import { createClient } from "@/lib/supabase/server";
 
-/** Aksi khusus admin atas pertandingan futsal (buat, hapus, buka ulang). Peran ditegakkan fungsi SQL `admin_futsal_*`. */
+/** Aksi khusus admin atas pertandingan futsal (buka ulang, impor jadwal, lempar koin, reset). Peran ditegakkan fungsi SQL `admin_futsal_*`. Buat/hapus jadwal ada di lib/futsal/actions.ts (admin dan PIC). */
 
 const INVALID: ActionResult<never> = { ok: false, message: "Input tidak valid.", code: "invalid_input", retryable: false };
 
@@ -17,31 +17,6 @@ async function run(label: string, call: () => PromiseLike<{ error: { message: st
     return { ok: false, ...mapped };
   }
   return { ok: true, data: undefined };
-}
-
-export async function createMatch(input: unknown): Promise<ActionResult> {
-  const parsed = createMatchSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  const supabase = await createClient();
-  return run("admin_futsal_match_create", () =>
-    supabase.rpc("admin_futsal_match_create", {
-      p_team_a: parsed.data.teamA,
-      p_team_b: parsed.data.teamB,
-      p_kickoff: parsed.data.kickoffAt ?? null,
-      p_label: parsed.data.label ?? null,
-      p_phase: parsed.data.phase ?? "group",
-      p_grp: parsed.data.grp ?? null,
-      p_match_no: parsed.data.matchNo ?? null,
-      p_slot: parsed.data.slot ?? null,
-    }),
-  );
-}
-
-export async function deleteMatch(input: unknown): Promise<ActionResult> {
-  const parsed = matchIdSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  const supabase = await createClient();
-  return run("admin_futsal_match_delete", () => supabase.rpc("admin_futsal_match_delete", { p_match: parsed.data.matchId }));
 }
 
 export async function reopenMatch(input: unknown): Promise<ActionResult> {

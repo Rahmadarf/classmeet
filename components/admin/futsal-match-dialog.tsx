@@ -1,16 +1,16 @@
 "use client";
 
 import { useId, useState } from "react";
-import { createMatch } from "@/app/admin/futsal/actions";
+import { createMatch } from "@/lib/futsal/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import type { TeamRef } from "@/lib/futsal/standings";
+import type { TeamOption } from "@/lib/futsal/standings";
 
 const field =
   "rounded-control border-line bg-field text-ink min-h-12 w-full border px-4 text-lg focus:border-brand-text disabled:opacity-60";
 
 /**
- * Tambah pertandingan manual: dua tim berbeda (dari tabel Tim), tahap (fase grup, semifinal, juara 3, final), grup A/B untuk fase grup, nomor dan jam sesi
+ * Tambah pertandingan manual (admin dan PIC): dua tim berbeda (dari tabel Tim), tahap (fase grup, semifinal, juara 3, final), grup A/B untuk fase grup, nomor dan jam sesi
  * opsional, serta label opsional. Semifinal dan final dibuat di sini sesudah fase grup selesai (timnya baru diketahui); fase grup biasanya masuk lewat Impor jadwal.
  */
 export function FutsalMatchDialog({
@@ -20,7 +20,7 @@ export function FutsalMatchDialog({
   onDone,
 }: {
   open: boolean;
-  teams: TeamRef[];
+  teams: TeamOption[];
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
 }) {
@@ -30,7 +30,8 @@ export function FutsalMatchDialog({
   const [label, setLabel] = useState("");
   const [kickoff, setKickoff] = useState("");
   const [phase, setPhase] = useState<"group" | "semifinal" | "third" | "final">("group");
-  const [grp, setGrp] = useState("");
+  // "auto" = ikut grup tim (bila kedua tim sudah satu grup); "" = tanpa grup; "A".."D" = paksa grup (database menolak tim yang sudah di grup lain)
+  const [grp, setGrp] = useState("auto");
   const [matchNo, setMatchNo] = useState("");
   const [slot, setSlot] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,7 @@ export function FutsalMatchDialog({
       setLabel("");
       setKickoff("");
       setPhase("group");
-      setGrp("");
+      setGrp("auto");
       setMatchNo("");
       setSlot("");
       setError(null);
@@ -53,6 +54,9 @@ export function FutsalMatchDialog({
   };
 
   const noOk = matchNo === "" || (/^\d{1,5}$/.test(matchNo) && Number(matchNo) >= 1);
+  const gA = teams.find((t) => t.id === teamA)?.grp ?? null;
+  const gB = teams.find((t) => t.id === teamB)?.grp ?? null;
+  const autoGrp = gA !== null && gA === gB ? gA : null;
   const valid = teamA !== "" && teamB !== "" && teamA !== teamB && label.trim().length <= 40 && slot.trim().length <= 20 && noOk;
 
   const submit = async () => {
@@ -66,7 +70,7 @@ export function FutsalMatchDialog({
         label: label.trim() || null,
         kickoffAt: kickoff ? new Date(kickoff).toISOString() : null,
         phase,
-        grp: phase === "group" && grp !== "" ? grp : null,
+        grp: phase === "group" ? (grp === "auto" ? autoGrp : grp === "" ? null : grp) : null,
         matchNo: matchNo === "" ? null : Number(matchNo),
         slot: slot.trim() === "" ? null : slot.trim(),
       });
@@ -87,6 +91,7 @@ export function FutsalMatchDialog({
     teams.map((t) => (
       <option key={t.id} value={t.id} disabled={t.id === exclude}>
         {t.name}
+        {t.grp ? ` (Grup ${t.grp})` : ""}
       </option>
     ));
 
@@ -98,28 +103,6 @@ export function FutsalMatchDialog({
           Pilih dua tim. Pertandingan baru berstatus Terjadwal; admin atau PIC menekan Mulai saat kick-off.
         </DialogDescription>
         <div className="mt-4 flex flex-col gap-4">
-          <label htmlFor={`${uid}-p`} className="flex flex-col gap-1.5">
-            <span className="text-ink text-base font-semibold">Tahap</span>
-            <select id={`${uid}-p`} className={field} value={phase} onChange={(e) => setPhase(e.target.value as typeof phase)} disabled={busy}>
-              <option value="group">Fase grup</option>
-              <option value="semifinal">Semifinal</option>
-              <option value="third">Perebutan Juara 3</option>
-              <option value="final">Final</option>
-            </select>
-          </label>
-          {phase === "group" ? (
-            <label htmlFor={`${uid}-g`} className="flex flex-col gap-1.5">
-              <span className="text-ink text-base font-semibold">Grup</span>
-              <select id={`${uid}-g`} className={field} value={grp} onChange={(e) => setGrp(e.target.value)} disabled={busy}>
-                <option value="">Tanpa grup</option>
-                {["A", "B", "C", "D"].map((g) => (
-                  <option key={g} value={g}>
-                    Grup {g}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
           <label htmlFor={`${uid}-a`} className="flex flex-col gap-1.5">
             <span className="text-ink text-base font-semibold">Tim A</span>
             <select id={`${uid}-a`} className={field} value={teamA} onChange={(e) => setTeamA(e.target.value)} disabled={busy}>
@@ -134,6 +117,29 @@ export function FutsalMatchDialog({
               {options(teamA)}
             </select>
           </label>
+          <label htmlFor={`${uid}-p`} className="flex flex-col gap-1.5">
+            <span className="text-ink text-base font-semibold">Tahap</span>
+            <select id={`${uid}-p`} className={field} value={phase} onChange={(e) => setPhase(e.target.value as typeof phase)} disabled={busy}>
+              <option value="group">Fase grup</option>
+              <option value="semifinal">Semifinal</option>
+              <option value="third">Perebutan Juara 3</option>
+              <option value="final">Final</option>
+            </select>
+          </label>
+          {phase === "group" ? (
+            <label htmlFor={`${uid}-g`} className="flex flex-col gap-1.5">
+              <span className="text-ink text-base font-semibold">Grup</span>
+              <select id={`${uid}-g`} className={field} value={grp} onChange={(e) => setGrp(e.target.value)} disabled={busy}>
+                <option value="auto">{autoGrp ? `Otomatis (Grup ${autoGrp})` : "Otomatis (ikut grup tim)"}</option>
+                <option value="">Tanpa grup</option>
+                {["A", "B", "C", "D"].map((g) => (
+                  <option key={g} value={g}>
+                    Grup {g}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label htmlFor={`${uid}-l`} className="flex flex-col gap-1.5">
             <span className="text-ink text-base font-semibold">Label (opsional)</span>
             <input

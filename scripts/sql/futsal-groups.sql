@@ -29,6 +29,9 @@
 --   * PEMUTIHAN: di pertandingan final semua kartu dan skorsing sebelumnya tidak dihitung (kuning mulai dari nol, tidak ada skorsing). Di final merah tetap
 --     mengeluarkan pemain. Denda uang dari tahap sebelum final tetap berlaku (hanya kartu dan skorsingnya yang diputihkan).
 --   * Kuning pertama tidak boleh dihapus selama merah turunannya masih ada (`remove_red_first`): hapus merahnya dulu.
+-- PIC (akun `pic`) juga boleh MENAMBAH jadwal pertandingan sendiri di /pic/futsal (`admin_futsal_match_create`, walau namanya berawalan admin_) dan menghapus
+--   pertandingan yang BELUM mulai (`admin_futsal_match_delete`). Menghapus yang sudah live/selesai, membuka ulang, impor jadwal, lempar koin, sanksi, dan reset tetap
+--   admin saja. `futsal_teams()` (admin/PIC) memberi daftar tim + grupnya untuk pemilih tim (PIC tidak bisa membaca tabel `teams`).
 -- Reset: `admin_futsal_reset()` (admin saja) menghapus SEMUA pertandingan, kartu, keanggotaan grup, dan urutan lempar koin futsal (mis. sesudah uji coba, sebelum
 --   hari-H); tim dan daftar pemain (`teams`, `team_members`) tidak tersentuh. Setelah itu impor jadwal lagi. Audit mencatat jumlah yang dihapus.
 -- Kode galat baru: group_conflict, wo_mismatch, invalid_phase, member_suspended, remove_red_first.
@@ -127,7 +130,7 @@ language plpgsql security definer set search_path = public
 as $$
 declare v_label text := nullif(btrim(coalesce(p_label, '')), ''); v_slot text := nullif(btrim(coalesce(p_slot, '')), ''); v_id uuid;
 begin
-  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  perform futsal_require_editor();   -- admin atau PIC
   if p_team_a is null or p_team_b is null or p_team_a = p_team_b then raise exception 'invalid_input'; end if;
   if v_label is not null and char_length(v_label) > 40 then raise exception 'invalid_input'; end if;
   if v_slot is not null and char_length(v_slot) > 20 then raise exception 'invalid_input'; end if;
@@ -254,9 +257,11 @@ language plpgsql security definer set search_path = public
 as $$
 declare v futsal_matches;
 begin
-  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  perform futsal_require_editor();   -- admin atau PIC
   select * into v from futsal_matches where id = p_match for update;
   if not found then raise exception 'match_not_found'; end if;
+  -- PIC hanya boleh menghapus pertandingan yang belum mulai; admin boleh status apa pun
+  if app_role() is distinct from 'admin' and v.status <> 'scheduled' then raise exception 'match_not_scheduled'; end if;
   delete from futsal_matches where id = p_match;
   insert into audit_log (actor_id, action, payload)
     values (auth.uid(), 'futsal_match_delete',
@@ -495,6 +500,18 @@ begin
       from team_members m where m.team_id = p_team), '[]'::jsonb);
 end $$;
 
+-- ============================================================ 10b. daftar tim untuk pemilih (admin/PIC) ============================================================
+create or replace function public.futsal_teams()
+returns jsonb
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  perform futsal_require_editor();
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'grp', g.grp) order by t.name)
+      from teams t left join futsal_group_teams g on g.team_id = t.id), '[]'::jsonb);
+end $$;
+
 -- ============================================================ 11. reset semua pertandingan (admin) ============================================================
 create or replace function public.admin_futsal_reset()
 returns jsonb
@@ -523,7 +540,7 @@ begin
     'admin_futsal_set_coin_order(uuid, int)', 'admin_futsal_match_reopen(uuid)', 'admin_futsal_match_delete(uuid)', 'futsal_match_finish(uuid, text, text)',
     'futsal_matches_list()', 'futsal_standings()', 'futsal_sanctions()',
     'futsal_card_add(uuid, bigint, text)', 'futsal_card_remove(bigint)', 'futsal_roster(uuid, uuid)',
-    'admin_futsal_reset()'
+    'admin_futsal_reset()', 'futsal_teams()'
   ] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);

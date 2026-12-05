@@ -71,9 +71,11 @@ begin
   p2a := pg_temp.mkmember(c_t2, 'Pemain Dua A');
   p3a := pg_temp.mkmember(c_t3, 'Pemain Tiga A');
 
-  -- ---------------- hak buat/hapus: admin saja ----------------
+  -- ---------------- hak buat: admin dan PIC (tim ditolak); buka ulang/atur lain tetap admin saja ----------------
   perform pg_temp.as_user(c_pic);
-  perform pg_temp.expect_err(format('select admin_futsal_match_create(%L, %L)', c_t1, c_t2), 'forbidden');
+  perform pg_temp.expect_err(format('select admin_futsal_match_create(%L, %L)', c_t1, c_t1), 'invalid_input');
+  perform pg_temp.ok(admin_futsal_match_create(c_t1, c_t2, null, 'Dibuat PIC') is not null, 'PIC boleh menambah jadwal pertandingan');
+  delete from futsal_matches where label = 'Dibuat PIC';
   perform pg_temp.as_user(c_t1);
   perform pg_temp.expect_err(format('select admin_futsal_match_create(%L, %L)', c_t1, c_t2), 'forbidden');
   perform pg_temp.as_user(v_admin);

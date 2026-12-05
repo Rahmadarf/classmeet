@@ -191,8 +191,20 @@ begin
   -- ---------------- hapus pertandingan selesai (admin) ----------------
   perform admin_futsal_match_delete(pg_temp.match_by_no(1));
   perform pg_temp.ok(not exists (select 1 from futsal_matches where match_no = 1), 'admin bisa menghapus pertandingan yang sudah selesai');
+  -- PIC: boleh menambah jadwal dan menghapus yang BELUM mulai; yang sudah selesai tidak (admin saja)
   perform pg_temp.as_user(c_pic);
+  perform pg_temp.expect_err(format('select admin_futsal_match_delete(%L)', pg_temp.match_by_no(2)), 'match_not_scheduled');
+  v_m := admin_futsal_match_create(c_a1, c_a2, null, 'Tambahan PIC', 'group', 'A', 90, '11.00 - 11.12');
+  perform pg_temp.ok((select grp from futsal_matches where id = v_m) = 'A' and (select slot from futsal_matches where id = v_m) = '11.00 - 11.12', 'PIC menambah jadwal lengkap (grup, nomor, jam)');
+  perform pg_temp.ok((select actor_id from audit_log where action = 'futsal_match_create' order by id desc limit 1) = c_pic, 'audit mencatat PIC sebagai pembuat');
+  perform pg_temp.ok(jsonb_array_length(futsal_teams()) >= 5 and exists (select 1 from jsonb_array_elements(futsal_teams()) e where e->>'name' = 'Zz Alfa' and e->>'grp' = 'A'), 'PIC membaca daftar tim (id, nama, grup)');
+  perform admin_futsal_match_delete(v_m);
+  perform pg_temp.ok(not exists (select 1 from futsal_matches where id = v_m), 'PIC boleh menghapus pertandingan yang belum mulai');
+  perform pg_temp.as_user(c_a1);
+  perform pg_temp.expect_err(format('select admin_futsal_match_create(%L, %L)', c_a1, c_a2), 'forbidden');
+  perform pg_temp.expect_err('select futsal_teams()', 'forbidden');
   perform pg_temp.expect_err(format('select admin_futsal_match_delete(%L)', pg_temp.match_by_no(2)), 'forbidden');
+  perform pg_temp.as_user(c_pic);
 
   -- ---------------- aturan merah: kuning kedua = merah, -1 poin (fase grup saja), skorsing 1 pertandingan, pemutihan di final ----------------
   perform pg_temp.as_user(v_admin);

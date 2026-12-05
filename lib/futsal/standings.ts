@@ -31,6 +31,9 @@ export type CardKind = "yellow" | "red";
 
 export type TeamRef = { id: string; name: string };
 
+/** Tim untuk pemilih lawan: nama + grupnya (null bila belum masuk grup). */
+export type TeamOption = TeamRef & { grp: string | null };
+
 export type MatchCard = {
   id: number;
   teamId: string;
@@ -210,6 +213,16 @@ function mapSuspended(v: unknown): SuspendedPlayer[] {
     out.push({ memberId: int(o.member_id), player: typeof o.player === "string" ? o.player : "?", teamId: o.team_id });
   }
   return out;
+}
+
+export function mapTeamOptions(data: Json | null): TeamOption[] {
+  if (!Array.isArray(data)) return [];
+  const out: TeamOption[] = [];
+  for (const o of data) {
+    if (!isObj(o) || typeof o.id !== "string") continue;
+    out.push({ id: o.id, name: typeof o.name === "string" ? o.name : "?", grp: str(o.grp) });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, "id", { numeric: true }));
 }
 
 export function mapMatches(data: Json | null): FutsalMatch[] {

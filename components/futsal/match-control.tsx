@@ -3,7 +3,7 @@
 import { Minus, Plus, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { addCard, changeGoal, finishMatch, loadRoster, removeCard, startMatch } from "@/lib/futsal/actions";
+import { addCard, changeGoal, deleteMatch, finishMatch, loadRoster, removeCard, startMatch } from "@/lib/futsal/actions";
 import {
   matchTitle,
   resultFromScore,
@@ -15,6 +15,7 @@ import {
 import type { ActionResult } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 /** Pesan sukses tetap, atau dibuat dari data hasil aksi. */
@@ -49,16 +50,19 @@ const NETWORK_ERROR: ActionResult<never> = {
 export function MatchControlList({
   matches,
   onChanged,
+  canDelete = false,
 }: {
   matches: FutsalMatch[];
   onChanged: () => void;
+  /** Tampilkan "Hapus jadwal" pada pertandingan terjadwal (PIC menghapus jadwal yang salah buat; admin punya daftar sendiri). */
+  canDelete?: boolean;
 }) {
   const live = matches.filter((m) => m.status === "live");
   const scheduled = matches.filter((m) => m.status === "scheduled");
   if (live.length === 0 && scheduled.length === 0) {
     return (
       <p className="text-ink-muted text-lg" role="status">
-        Belum ada pertandingan yang berjalan atau terjadwal. Minta admin menambah pertandingan di /admin/futsal.
+        Belum ada pertandingan yang berjalan atau terjadwal. Tambahkan lewat tombol Tambah pertandingan.
       </p>
     );
   }
@@ -69,7 +73,7 @@ export function MatchControlList({
       ))}
       {/* Jadwal penuh bisa 20 pertandingan: tampilkan yang berikutnya saja (urut nomor match), sisanya cukup dihitung. */}
       {scheduled.slice(0, NEXT_SHOWN).map((m) => (
-        <ScheduledMatch key={m.id} match={m} onChanged={onChanged} />
+        <ScheduledMatch key={m.id} match={m} onChanged={onChanged} canDelete={canDelete} />
       ))}
       {scheduled.length > NEXT_SHOWN ? (
         <p className="text-ink-muted px-1 text-sm" role="status">
@@ -131,8 +135,10 @@ function SuspendedNote({ match }: { match: FutsalMatch }) {
   );
 }
 
-function ScheduledMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => void }) {
+function ScheduledMatch({ match, onChanged, canDelete }: { match: FutsalMatch; onChanged: () => void; canDelete: boolean }) {
   const { busy, run } = useRunner(onChanged);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   return (
     <article className="rounded-panel border-line bg-card shadow-card flex flex-col gap-3 border p-4">
       <MatchHeader match={match} />
@@ -156,6 +162,43 @@ function ScheduledMatch({ match, onChanged }: { match: FutsalMatch; onChanged: (
       >
         Mulai pertandingan
       </Button>
+      {canDelete ? (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteError(null);
+              setConfirmDelete(true);
+            }}
+            className="text-bad-text min-h-11 self-start text-base font-semibold underline"
+          >
+            Hapus jadwal ini
+          </button>
+          <ConfirmDialog
+            open={confirmDelete}
+            onOpenChange={(o) => {
+              if (!o) setConfirmDelete(false);
+            }}
+            title="Hapus jadwal pertandingan?"
+            description={
+              <>
+                {match.teamA.name} vs {match.teamB.name} dihapus dari jadwal. Hanya bisa untuk pertandingan yang belum dimulai.
+              </>
+            }
+            confirmLabel="Hapus"
+            tone="danger"
+            loading={busy}
+            error={deleteError}
+            onConfirm={() =>
+              void (async () => {
+                const ok = await run(() => deleteMatch({ matchId: match.id }), "Jadwal dihapus.");
+                if (ok) setConfirmDelete(false);
+                else setDeleteError("Gagal menghapus. Muat ulang halaman lalu coba lagi.");
+              })()
+            }
+          />
+        </>
+      ) : null}
     </article>
   );
 }

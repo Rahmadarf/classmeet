@@ -7,6 +7,7 @@ import {
   mapPlayerCards,
   mapRoster,
   mapStandings,
+  mapTeamOptions,
   matchTitle,
   pointsFor,
   rankGroups,
@@ -216,5 +217,15 @@ describe("rankGroups dan bantuan klasemen grup", () => {
       { id: 1, name: "Budi", isCaptain: false, suspended: true, yellows: 1 },
       { id: 2, name: "Sari", isCaptain: false, suspended: false, yellows: 0 },
     ]);
+  });
+});
+
+describe("mapTeamOptions", () => {
+  it("memetakan tim + grup, urut nama (angka dihargai), dan melewati baris rusak", () => {
+    expect(mapTeamOptions([{ id: "b", name: "Tim 10", grp: null }, { id: "a", name: "Tim 2", grp: "A" }, { name: "tanpa id" }, "x"])).toEqual([
+      { id: "a", name: "Tim 2", grp: "A" },
+      { id: "b", name: "Tim 10", grp: null },
+    ]);
+    expect(mapTeamOptions(null)).toEqual([]);
   });
 });

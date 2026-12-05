@@ -3,7 +3,8 @@
 import { Coins, Eraser, FileUp, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { deleteMatch, reopenMatch, resetFutsal, setCoinOrder } from "@/app/admin/futsal/actions";
+import { reopenMatch, resetFutsal, setCoinOrder } from "@/app/admin/futsal/actions";
+import { deleteMatch } from "@/lib/futsal/actions";
 import { FutsalImportDialog } from "@/components/admin/futsal-import-dialog";
 import { FutsalMatchDialog } from "@/components/admin/futsal-match-dialog";
 import { MatchControlList } from "@/components/futsal/match-control";
@@ -22,7 +23,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { fetchFutsalSanctions } from "@/lib/futsal/data";
 import { SANCTION_FIRST_YELLOW, SANCTION_RED, SANCTION_SECOND_YELLOW, FUTSAL_PRIZES, type TeamSanction } from "@/lib/futsal/sanctions";
-import { coinTossGroups, groupTitle, matchTitle, type FutsalBoard, type FutsalMatch, type TeamRef } from "@/lib/futsal/standings";
+import { coinTossGroups, groupTitle, matchTitle, type FutsalBoard, type FutsalMatch, type TeamOption } from "@/lib/futsal/standings";
 import type { ActionResult } from "@/lib/schemas/common";
 
 /**
@@ -36,7 +37,7 @@ export function FutsalAdminBoard({
   initialSanctions,
 }: {
   initial: FutsalBoard;
-  teams: TeamRef[];
+  teams: TeamOption[];
   initialSanctions: TeamSanction[];
 }) {
   const { data: board, stale, refresh: refreshBoard } = useFutsalBoard("admin-futsal", initial);

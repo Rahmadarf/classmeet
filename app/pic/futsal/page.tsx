@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PicFutsalBoard } from "@/components/futsal/pic-futsal-board";
 import { Skeleton } from "@/components/states";
-import { fetchFutsalBoard } from "@/lib/futsal/data";
+import { fetchFutsalBoard, fetchFutsalTeams } from "@/lib/futsal/data";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Futsal" };
@@ -19,7 +19,7 @@ export default function PicFutsalPage() {
 async function Content() {
   await connection();
   const supabase = await createClient();
-  const board = await fetchFutsalBoard(supabase);
+  const [board, teams] = await Promise.all([fetchFutsalBoard(supabase), fetchFutsalTeams(supabase)]);
   if (!board) {
     return (
       <>
@@ -30,5 +30,5 @@ async function Content() {
       </>
     );
   }
-  return <PicFutsalBoard initial={board} />;
+  return <PicFutsalBoard initial={board} teams={teams ?? []} />;
 }

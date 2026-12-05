@@ -3,6 +3,7 @@
 import { mapRpcError } from "@/lib/errors";
 import {
   addCardSchema,
+  createMatchSchema,
   finishMatchSchema,
   goalSchema,
   matchIdSchema,
@@ -93,4 +94,31 @@ export async function loadRoster(input: unknown): Promise<ActionResult<RosterPla
   const roster = await fetchFutsalRoster(supabase, parsed.data.teamId, parsed.data.matchId ?? null);
   if (!roster) return { ok: false, message: "Daftar pemain belum bisa dimuat. Coba lagi.", code: null, retryable: true };
   return { ok: true, data: roster };
+}
+
+// ---- jadwal: admin dan PIC (`admin_futsal_match_create/delete` mengizinkan keduanya; PIC hanya menghapus yang belum mulai) ----
+
+export async function createMatch(input: unknown): Promise<ActionResult> {
+  const parsed = createMatchSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  return run("admin_futsal_match_create", () =>
+    supabase.rpc("admin_futsal_match_create", {
+      p_team_a: parsed.data.teamA,
+      p_team_b: parsed.data.teamB,
+      p_kickoff: parsed.data.kickoffAt ?? null,
+      p_label: parsed.data.label ?? null,
+      p_phase: parsed.data.phase ?? "group",
+      p_grp: parsed.data.grp ?? null,
+      p_match_no: parsed.data.matchNo ?? null,
+      p_slot: parsed.data.slot ?? null,
+    }),
+  );
+}
+
+export async function deleteMatch(input: unknown): Promise<ActionResult> {
+  const parsed = matchIdSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const supabase = await createClient();
+  return run("admin_futsal_match_delete", () => supabase.rpc("admin_futsal_match_delete", { p_match: parsed.data.matchId }));
 }
