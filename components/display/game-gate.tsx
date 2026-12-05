@@ -35,16 +35,19 @@ const STATE_OF_POSE: Record<MascotPose, Game["state"]> = {
 export function DisplayGate({
   initialState,
   previewPose = null,
+  skipSetupCover = false,
   children,
 }: {
   initialState: Game["state"] | null;
   previewPose?: MascotPose | null;
+  /** Layar lomba yang tidak bergantung pada game trading (futsal): tidak ditutup cover "Game belum dimulai". */
+  skipSetupCover?: boolean;
   children: ReactNode;
 }) {
-  // Penyedia cache untuk semua layar publik di bawahnya (peringkat, pasar, berita, pos).
+  // Penyedia cache untuk semua layar publik di bawahnya (peringkat, pasar, berita, pos, futsal).
   return (
     <QueryProvider>
-      <GateInner initialState={initialState} previewPose={previewPose}>
+      <GateInner initialState={initialState} previewPose={previewPose} skipSetupCover={skipSetupCover}>
         {children}
       </GateInner>
     </QueryProvider>
@@ -54,16 +57,20 @@ export function DisplayGate({
 function GateInner({
   initialState,
   previewPose,
+  skipSetupCover,
   children,
 }: {
   initialState: Game["state"] | null;
   previewPose: MascotPose | null;
+  skipSetupCover: boolean;
   children: ReactNode;
 }) {
   const supabase = useMemo(() => createClient(), []);
   // Data awal hanya berupa status (bukan seluruh `Game`), jadi dipakai sebagai cadangan sampai pengambilan pertama.
   const q = useQuery({ ...gameQuery(supabase), ...pollOptions(POLL_MS), select: (g) => g.state });
-  const state = previewPose ? STATE_OF_POSE[previewPose] : (q.data ?? initialState);
+  const gameState = previewPose ? STATE_OF_POSE[previewPose] : (q.data ?? initialState);
+  // Layar lomba (futsal) tidak ditutup cover setup dan tidak menampilkan maskot game: state dianggap tidak ada.
+  const state = skipSetupCover && previewPose === null ? null : gameState;
   const pose = previewPose ?? (state ? poseForGameState(state) : null);
   const reduced = useReducedMotion() ?? false;
 

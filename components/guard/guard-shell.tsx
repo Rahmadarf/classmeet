@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, ScanLine } from "lucide-react";
+import { Menu, ScanLine, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -20,6 +20,7 @@ export function GuardShell({
   subtitle = "Penjaga",
   scanHref = "/guard/scan",
   scanLabel = "Pindai",
+  futsalHref,
   children,
 }: {
   name: string;
@@ -31,11 +32,15 @@ export function GuardShell({
   scanHref?: string;
   /** Teks menu utama; pos Remember Card memakai "Remember Card". */
   scanLabel?: string;
+  /** Tautan menu Futsal (hanya PIC lomba: /pic/futsal). */
+  futsalHref?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   // Pos judi dipegang dengan laptop (webcam + keyboard): isi dilebarkan untuk dua kolom. Halaman penjaga lain tetap selebar ponsel.
-  const wide = usePathname().startsWith("/guard/remember-card");
+  const pathname = usePathname();
+  const wide = pathname.startsWith("/guard/remember-card");
+  const onFutsal = futsalHref !== undefined && pathname.startsWith(futsalHref);
   return (
     <div className="bg-page flex min-h-dvh flex-col">
       <header className="border-line bg-sidebar shadow-card sticky top-0 z-30 flex items-center gap-3 border-b px-5 py-3.5">
@@ -67,13 +72,30 @@ export function GuardShell({
           <nav aria-label="Navigasi" className="flex-1">
             <Link
               href={scanHref}
-              aria-current="page"
+              aria-current={onFutsal ? undefined : "page"}
               onClick={() => setOpen(false)}
-              className="rounded-row bg-nav-active text-brand-text flex min-h-12 items-center gap-3 px-4 text-lg font-semibold"
+              className={cn(
+                "rounded-row flex min-h-12 items-center gap-3 px-4 text-lg font-semibold",
+                onFutsal ? "text-ink-muted hover:bg-tint" : "bg-nav-active text-brand-text",
+              )}
             >
               <ScanLine className="size-5" aria-hidden />
               {scanLabel}
             </Link>
+            {futsalHref ? (
+              <Link
+                href={futsalHref}
+                aria-current={onFutsal ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "rounded-row mt-1 flex min-h-12 items-center gap-3 px-4 text-lg font-semibold",
+                  onFutsal ? "bg-nav-active text-brand-text" : "text-ink-muted hover:bg-tint",
+                )}
+              >
+                <Trophy className="size-5" aria-hidden />
+                Futsal
+              </Link>
+            ) : null}
           </nav>
           <AccountCard name={name} roleLabel={postLabel}>
             <AdminSignOut />

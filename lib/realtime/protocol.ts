@@ -15,8 +15,11 @@ export const WS_PATH = "/ws";
 /**
  * `gamble` = sinyal pos judi (gamble_rounds, gamble_cards, gamble_picks; scripts/sql/judi-cards.sql): layar kartu mengambil ulang
  * keadaan lewat `gamble_display`. Payload tidak pernah memuat data kartu, bid, atau saldo.
+ *
+ * `futsal` = sinyal klasemen futsal (futsal_matches, futsal_cards; scripts/sql/futsal.sql): papan admin/PIC dan layar mengambil ulang lewat
+ * `futsal_matches_list`, `futsal_standings`, dan `futsal_cards_summary`. Payload tidak memuat skor atau nama pemain.
  */
-export const TABLES = ["assets", "news_feed", "game_settings", "posts", "payouts", "gamble"] as const;
+export const TABLES = ["assets", "news_feed", "game_settings", "posts", "payouts", "gamble", "futsal"] as const;
 export type RealtimeTable = (typeof TABLES)[number];
 export type DbEvent = "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE";
 export type SubEvent = "INSERT" | "UPDATE" | "DELETE" | "*";

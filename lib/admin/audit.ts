@@ -26,6 +26,7 @@ export type AuditCategory =
   | "kiriman"
   | "ctf"
   | "judi"
+  | "futsal"
   | "perangkat"
   | "lainnya";
 
@@ -40,6 +41,7 @@ export const FILTERS: { key: "semua" | AuditCategory; label: string }[] = [
   { key: "kiriman", label: "Kiriman" },
   { key: "ctf", label: "CTF" },
   { key: "judi", label: "Remember Card" },
+  { key: "futsal", label: "Futsal" },
   { key: "perangkat", label: "Perangkat" },
 ];
 
@@ -112,6 +114,7 @@ export function categoryOf(action: string): AuditCategory {
   if (action === "submission_sent" || action === "submission_toggled") return "kiriman";
   if (action.startsWith("ctf_")) return "ctf";
   if (action.startsWith("gamble_")) return "judi";
+  if (action.startsWith("futsal_") || action.startsWith("admin_futsal_")) return "futsal";
   if (action.startsWith("kiosk_") || action === "set_qr_paste") return "perangkat";
   return "lainnya";
 }
@@ -137,6 +140,7 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
   const p = row.payload;
   const team = lookup.teams[str(p.team_id)] ?? "tim";
   const post = lookup.posts[str(p.post_id)] ?? "pos";
+  const duel = `${lookup.teams[str(p.team_a)] ?? "tim A"} vs ${lookup.teams[str(p.team_b)] ?? "tim B"}`;
   switch (row.action) {
     case "payout_awarded":
       return `${team} ${signed(num(p.amount))} dari ${post}`;
@@ -314,6 +318,27 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       return `Hasil Remember Card diambil · ${str(p.team_id) ? team : `${num(p.teams) || 1} tim`}, ${formatRupiah(num(p.total))}${str(p.by) === "admin" ? " (dicairkan paksa admin)" : " (scan tim)"}`;
     case "gamble_round_voided":
       return `Ronde Remember Card dibatalkan di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.refunded))} dikembalikan · alasan: ${str(p.reason)}`;
+    // Futsal (scripts/sql/futsal.sql). Payload hanya memuat id (tim, pertandingan, pemain), tidak pernah nama pemain.
+    case "futsal_reset":
+      return `Futsal di-reset: ${num(p.matches)} pertandingan, ${num(p.cards)} kartu, dan ${num(p.group_teams)} tim di grup dihapus`;
+    case "futsal_match_create":
+      return `Pertandingan futsal dibuat: ${duel}`;
+    case "futsal_match_delete":
+      return `Pertandingan futsal dihapus: ${duel}`;
+    case "futsal_match_start":
+      return `Pertandingan futsal dimulai: ${duel}`;
+    case "futsal_match_reopen":
+      return `Pertandingan futsal dibuka ulang untuk koreksi (${duel})`;
+    case "futsal_goal":
+      return `Futsal ${duel}: gol ${num(p.delta) > 0 ? "+1" : "−1"} untuk ${str(p.side) === "a" ? "tim A" : "tim B"} (jadi ${num(p.goals)})`;
+    case "futsal_match_finish": {
+      const result = str(p.result);
+      return `Futsal selesai ${duel} ${num(p.goals_a)}–${num(p.goals_b)} (${result === "draw" ? "seri" : result === "a" ? "tim A menang" : "tim B menang"})`;
+    }
+    case "futsal_card_add":
+      return `Futsal ${duel}: kartu ${str(p.kind) === "red" ? (p.second_yellow === true ? "merah (kuning kedua)" : "merah") : "kuning"} untuk pemain ${lookup.teams[str(p.team_id)] ?? "tim"}`;
+    case "futsal_card_remove":
+      return `Futsal ${duel}: kartu ${str(p.kind) === "red" ? "merah" : "kuning"} dihapus`;
     default:
       return row.action;
   }

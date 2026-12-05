@@ -11,6 +11,7 @@ import {
   Newspaper,
   Settings,
   SlidersHorizontal,
+  Trophy,
   UserRound,
   Users,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const NAV = [
   { href: "/admin/participants", label: "Peserta", icon: <UserRound /> },
   { href: "/admin/posts", label: "Pos", icon: <MapPin /> },
   { href: "/admin/remember-card", label: "Remember Card", icon: <Dices /> },
+  { href: "/admin/futsal", label: "Futsal", icon: <Trophy /> },
   { href: "/admin/submissions", label: "Kiriman", icon: <Inbox /> },
   { href: "/admin/ctf", label: "CTF", icon: <Flag /> },
   { href: "/admin/settings", label: "Pengaturan", icon: <Settings /> },

@@ -99,6 +99,22 @@ const MESSAGES: Record<string, string> = {
   nothing_to_claim: "Tidak ada hasil yang bisa diambil tim ini di pos ini.",
   gamble_unclaimed:
     "Masih ada hasil Remember Card yang belum diambil tim. Minta tim memindai kartunya, atau cairkan paksa dari halaman Remember Card, lalu selesaikan game.",
+  // Futsal (scripts/sql/futsal.sql). `member_not_found` dan `team_not_found` dipakai bersama di atas.
+  match_not_found: "Pertandingan tidak ditemukan. Muat ulang halaman.",
+  match_not_scheduled: "Pertandingan ini sudah dimulai atau selesai.",
+  match_not_live: "Pertandingan ini belum berjalan atau sudah selesai.",
+  match_not_finished: "Pertandingan ini belum selesai.",
+  result_mismatch: "Hasil tidak cocok dengan skor. Cek lagi skor atau pilihan menang/seri/kalah.",
+  goals_below_zero: "Gol tidak bisa kurang dari 0.",
+  member_not_in_match: "Pemain ini bukan anggota salah satu tim di pertandingan ini.",
+  member_sent_off: "Pemain ini sudah terkena kartu merah di pertandingan ini, jadi tidak bisa dikartu lagi.",
+  card_not_found: "Kartu tidak ditemukan. Muat ulang halaman.",
+  // Futsal fase grup (scripts/sql/futsal-groups.sql).
+  group_conflict: "Salah satu tim sudah ada di grup lain. Satu tim hanya boleh di satu grup.",
+  wo_mismatch: "Tim yang WO harus tim yang kalah menurut skor (juknis: skor 0–3 untuk tim WO). Cek skor atau pilihan WO.",
+  invalid_phase: "Tahap pertandingan tidak dikenal (grup, semifinal, juara 3, atau final).",
+  member_suspended: "Pemain ini skorsing (kena kartu merah di pertandingan sebelumnya) dan tidak boleh main di pertandingan ini. Pilih pemain lain.",
+  remove_red_first: "Kuning ini sudah menjadi dasar kartu merah (kuning kedua). Hapus kartu merahnya dulu.",
 };
 
 export const GENERIC_ERROR = "Terjadi kesalahan, coba lagi.";

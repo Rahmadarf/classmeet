@@ -22,6 +22,9 @@ describe("parseNotifyPayload", () => {
       nid: T2,
     });
   });
+  it("sinyal futsal diterima tanpa isi tambahan (tanpa skor atau nama pemain)", () => {
+    expect(parseNotifyPayload('{"t":"futsal","e":"UPDATE","goals":3,"player":"Budi"}')).toEqual({ t: "futsal", e: "UPDATE" });
+  });
   it("sinyal pos judi (gamble) diterima tanpa isi tambahan", () => {
     expect(parseNotifyPayload('{"t":"gamble","e":"UPDATE","card":12}')).toEqual({ t: "gamble", e: "UPDATE" });
   });
@@ -118,6 +121,7 @@ describe("canSubscribe", () => {
       expect(canSubscribe(role, T1, { id: 1, table: "posts", event: "*" })).toBe(true);
       expect(canSubscribe(role, T1, { id: 1, table: "news_feed", event: "INSERT" })).toBe(true);
       expect(canSubscribe(role, T1, { id: 1, table: "gamble", event: "*" })).toBe(true);
+      expect(canSubscribe(role, T1, { id: 1, table: "futsal", event: "*" })).toBe(true);
     }
     expect(canSubscribe("admin", T1, { id: 1, table: "posts", event: "*", teamId: T1 })).toBe(false);
   });

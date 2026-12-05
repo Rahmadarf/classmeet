@@ -26,6 +26,11 @@ export const qk = {
     /** Layar publik kartu /display/remember-card (satu pos Remember Card). */
     display: ["judi", "display"] as const,
   },
+  /** Futsal: pertandingan + klasemen + kartu (satu pengambilan) untuk admin, PIC, dan layar publik. */
+  futsal: {
+    board: ["futsal", "board"] as const,
+    roster: (teamId: string) => ["futsal", "roster", teamId] as const,
+  },
   display: {
     leaderboard: ["display", "leaderboard"] as const,
     indexHistory: ["display", "index-history"] as const,

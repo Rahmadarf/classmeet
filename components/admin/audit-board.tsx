@@ -23,6 +23,7 @@ const PILL: Record<AuditCategory, string> = {
   kiriman: "bg-cyan/16 text-cyan-text",
   ctf: "bg-accent/20 text-accent-text",
   judi: "bg-accent/20 text-accent-text",
+  futsal: "bg-ok/16 text-ok-text",
   perangkat: "bg-soft text-ink-muted",
   lainnya: "bg-soft text-ink-muted",
 };

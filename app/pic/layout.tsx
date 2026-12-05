@@ -34,6 +34,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         postLabel={label ?? "PIC Lomba"}
         subtitle="PIC Lomba"
         scanHref="/pic/scan"
+        futsalHref="/pic/futsal"
       >
         {children}
       </GuardShell>

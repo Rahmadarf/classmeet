@@ -27,6 +27,9 @@ describe("categoryOf", () => {
     expect(categoryOf("kiosk_idle_logout")).toBe("perangkat");
     expect(categoryOf("submission_sent")).toBe("kiriman");
     expect(categoryOf("submission_toggled")).toBe("kiriman");
+    expect(categoryOf("futsal_goal")).toBe("futsal");
+    expect(categoryOf("admin_futsal_match_create")).toBe("futsal");
+    expect(categoryOf("futsal_match_create")).toBe("futsal");
     expect(categoryOf("aneh")).toBe("lainnya");
     expect(categoryOf("delete_team")).toBe("koreksi");
     expect(categoryOf("delete_post")).toBe("pos");
@@ -398,5 +401,27 @@ describe("impor berita", () => {
     );
     expect(a.summary).toBe("Berita diimpor: 24 ditambah, 1 dilewati (ditandai siap)");
     expect(b.summary).toBe("Berita diimpor: 650 ditambah, 0 dilewati, 650 lama diganti");
+  });
+describe("buildAuditRows: futsal", () => {
+  const futLookup = { ...lookup, teams: { ta: "Kelas A", tb: "Kelas B" } };
+  const duelPayload = { match_id: "m1", team_a: "ta", team_b: "tb" };
+  const one = (action: string, payload: Record<string, unknown>) =>
+    buildAuditRows([row(action, { ...duelPayload, ...payload })], futLookup)[0];
+
+  it("meringkas gol, hasil, dan kartu dengan nama tim", () => {
+    expect(one("futsal_goal", { side: "a", delta: 1, goals: 3 }).summary).toBe("Futsal Kelas A vs Kelas B: gol +1 untuk tim A (jadi 3)");
+    expect(one("futsal_goal", { side: "b", delta: -1, goals: 1 }).summary).toContain("gol −1 untuk tim B");
+    expect(one("futsal_match_finish", { result: "draw", goals_a: 2, goals_b: 2 }).summary).toBe("Futsal selesai Kelas A vs Kelas B 2–2 (seri)");
+    expect(one("futsal_match_finish", { result: "b", goals_a: 0, goals_b: 1 }).summary).toContain("tim B menang");
+    expect(one("futsal_card_add", { kind: "red", team_id: "ta", member_id: 5 }).summary).toContain("kartu merah untuk pemain Kelas A");
+    expect(one("futsal_card_add", { kind: "red", second_yellow: true, team_id: "ta", member_id: 5 }).summary).toContain("merah (kuning kedua) untuk pemain Kelas A");
+    expect(one("futsal_reset", { matches: 21, cards: 3, group_teams: 10 }).summary).toBe("Futsal di-reset: 21 pertandingan, 3 kartu, dan 10 tim di grup dihapus");
+    expect(one("futsal_reset", { matches: 0 }).category).toBe("futsal");
+    expect(one("futsal_match_start", {}).summary).toBe("Pertandingan futsal dimulai: Kelas A vs Kelas B");
+    expect(one("futsal_card_add", { kind: "yellow", team_id: "ta", member_id: 5 }).category).toBe("futsal");
+  });
+  it("tidak memuat nama pemain", () => {
+    const r = one("futsal_card_add", { kind: "yellow", team_id: "ta", member_id: 5, player: "Budi" });
+    expect(r.summary).not.toContain("Budi");
   });
 });

@@ -1680,6 +1680,34 @@ export type Database = {
       }
       admin_gamble_settle_round: { Args: { p_round_id: string }; Returns: Json }
       admin_gamble_void_round: { Args: { p_reason: string; p_round_id: string }; Returns: Json }
+      admin_futsal_match_create: {
+        Args: {
+          p_grp?: string | null
+          p_kickoff?: string | null
+          p_label?: string | null
+          p_match_no?: number | null
+          p_phase?: string
+          p_slot?: string | null
+          p_team_a: string
+          p_team_b: string
+        }
+        Returns: string
+      }
+      admin_futsal_import_schedule: { Args: { p_rows: Json }; Returns: Json }
+      admin_futsal_reset: { Args: never; Returns: Json }
+      admin_futsal_set_coin_order: { Args: { p_order: number | null; p_team: string }; Returns: undefined }
+      admin_futsal_match_delete: { Args: { p_match: string }; Returns: undefined }
+      admin_futsal_match_reopen: { Args: { p_match: string }; Returns: undefined }
+      futsal_match_start: { Args: { p_match: string }; Returns: undefined }
+      futsal_goal: { Args: { p_delta: number; p_match: string; p_side: string }; Returns: Json }
+      futsal_match_finish: { Args: { p_match: string; p_result: string; p_wo?: string | null }; Returns: undefined }
+      futsal_card_add: { Args: { p_kind: string; p_match: string; p_member: number }; Returns: Json }
+      futsal_card_remove: { Args: { p_card: number }; Returns: undefined }
+      futsal_roster: { Args: { p_match?: string; p_team: string }; Returns: Json }
+      futsal_matches_list: { Args: never; Returns: Json }
+      futsal_standings: { Args: never; Returns: Json }
+      futsal_sanctions: { Args: never; Returns: Json }
+      futsal_cards_summary: { Args: never; Returns: Json }
       gamble_adjust: {
         Args: { p_delta: number; p_request_id: string; p_round_id: string; p_team_id: string }
         Returns: Json
