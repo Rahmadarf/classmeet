@@ -409,13 +409,17 @@ describe("buildAuditRows: futsal", () => {
     buildAuditRows([row(action, { ...duelPayload, ...payload })], futLookup)[0];
 
   it("meringkas gol, hasil, dan kartu dengan nama tim", () => {
-    expect(one("futsal_goal", { side: "a", delta: 1, goals: 3 }).summary).toBe("Futsal Kelas A vs Kelas B: gol +1 untuk tim A (jadi 3)");
-    expect(one("futsal_goal", { side: "b", delta: -1, goals: 1 }).summary).toContain("gol −1 untuk tim B");
+    expect(one("futsal_goal", { side: "a", delta: 1, goals: 3 }).summary).toBe("Futsal Kelas A vs Kelas B: gol +1 untuk tim Home (jadi 3)");
+    expect(one("futsal_goal", { side: "b", delta: -1, goals: 1 }).summary).toContain("gol −1 untuk tim Away");
     expect(one("futsal_match_finish", { result: "draw", goals_a: 2, goals_b: 2 }).summary).toBe("Futsal selesai Kelas A vs Kelas B 2–2 (seri)");
-    expect(one("futsal_match_finish", { result: "b", goals_a: 0, goals_b: 1 }).summary).toContain("tim B menang");
+    expect(one("futsal_match_finish", { result: "b", goals_a: 0, goals_b: 1 }).summary).toContain("Away menang");
     expect(one("futsal_card_add", { kind: "red", team_id: "ta", member_id: 5 }).summary).toContain("kartu merah untuk pemain Kelas A");
     expect(one("futsal_card_add", { kind: "red", second_yellow: true, team_id: "ta", member_id: 5 }).summary).toContain("merah (kuning kedua) untuk pemain Kelas A");
-    expect(one("futsal_reset", { matches: 21, cards: 3, group_teams: 10 }).summary).toBe("Futsal di-reset: 21 pertandingan, 3 kartu, dan 10 tim di grup dihapus");
+    expect(one("futsal_reset", { matches: 12, cards: 3, knockout: 2 }).summary).toBe("Futsal di-reset: 12 hasil pertandingan dikembalikan ke terjadwal, 3 kartu dan 2 babak gugur dihapus (jadwal dan grup tetap)");
+    expect(one("futsal_delete_all", { matches: 21, cards: 3, group_teams: 10 }).summary).toBe("Semua data futsal dihapus: 21 pertandingan, 3 kartu, dan 10 tim di grup");
+    expect(one("futsal_delete_all", { matches: 0 }).category).toBe("futsal");
+    expect(one("futsal_generate_knockout", { stage: "semifinal", created: 2 }).summary).toBe("Semifinal dibuat otomatis dari klasemen fase grup");
+    expect(one("futsal_generate_knockout", { stage: "final", created: 2 }).summary).toContain("Final dan perebutan juara 3");
     expect(one("futsal_reset", { matches: 0 }).category).toBe("futsal");
     expect(one("futsal_match_start", {}).summary).toBe("Pertandingan futsal dimulai: Kelas A vs Kelas B");
     expect(one("futsal_card_add", { kind: "yellow", team_id: "ta", member_id: 5 }).category).toBe("futsal");

@@ -3,7 +3,7 @@
 import { Minus, Plus, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { addCard, changeGoal, deleteMatch, finishMatch, loadRoster, removeCard, startMatch } from "@/lib/futsal/actions";
+import { addCard, changeGoal, finishMatch, loadRoster, removeCard, startMatch } from "@/lib/futsal/actions";
 import {
   matchTitle,
   resultFromScore,
@@ -22,10 +22,9 @@ import { cn } from "@/lib/utils";
 type Success = string | ((data: unknown) => string | undefined);
 type Run = (task: () => Promise<ActionResult<unknown>>, success?: Success) => Promise<boolean>;
 
-/** Akibat kartu merah di pertandingan ini (untuk konfirmasi dan toast): poin hanya di fase grup, skorsing kecuali di final. */
+/** Akibat kartu merah di pertandingan ini (untuk konfirmasi dan toast): skorsing kecuali di final. Kartu tidak mempengaruhi poin. */
 function redConsequence(match: Pick<FutsalMatch, "phase">): string {
   const parts: string[] = [];
-  if (match.phase === "group") parts.push("tim −1 poin (skor tidak berubah)");
   if (match.phase !== "final") parts.push("pemain tidak boleh main di pertandingan berikutnya timnya");
   else parts.push("pemain keluar dari pertandingan final");
   return parts.join("; ");
@@ -47,22 +46,14 @@ const NETWORK_ERROR: ActionResult<never> = {
  * Setiap aksi memanggil `onChanged` (ambil ulang papan) dan database menegakkan semua aturan; tombol dikunci selama aksi berjalan supaya tidak
  * tertekan dua kali.
  */
-export function MatchControlList({
-  matches,
-  onChanged,
-  canDelete = false,
-}: {
-  matches: FutsalMatch[];
-  onChanged: () => void;
-  /** Tampilkan "Hapus jadwal" pada pertandingan terjadwal (PIC menghapus jadwal yang salah buat; admin punya daftar sendiri). */
-  canDelete?: boolean;
-}) {
+export function MatchControlList({ matches, onChanged }: { matches: FutsalMatch[]; onChanged: () => void }) {
   const live = matches.filter((m) => m.status === "live");
   const scheduled = matches.filter((m) => m.status === "scheduled");
   if (live.length === 0 && scheduled.length === 0) {
     return (
       <p className="text-ink-muted text-lg" role="status">
-        Belum ada pertandingan yang berjalan atau terjadwal. Tambahkan lewat tombol Tambah pertandingan.
+        Belum ada pertandingan yang berjalan atau terjadwal. Tambahkan di halaman Jadwal (menu di kiri atas)
+        atau minta admin.
       </p>
     );
   }
@@ -73,11 +64,12 @@ export function MatchControlList({
       ))}
       {/* Jadwal penuh bisa 20 pertandingan: tampilkan yang berikutnya saja (urut nomor match), sisanya cukup dihitung. */}
       {scheduled.slice(0, NEXT_SHOWN).map((m) => (
-        <ScheduledMatch key={m.id} match={m} onChanged={onChanged} canDelete={canDelete} />
+        <ScheduledMatch key={m.id} match={m} onChanged={onChanged} />
       ))}
       {scheduled.length > NEXT_SHOWN ? (
         <p className="text-ink-muted px-1 text-sm" role="status">
-          + {scheduled.length - NEXT_SHOWN} pertandingan terjadwal lainnya. Muncul di sini setelah yang di atas dimulai.
+          + {scheduled.length - NEXT_SHOWN} pertandingan terjadwal lainnya. Muncul di sini setelah yang di
+          atas dimulai.
         </p>
       ) : null}
     </div>
@@ -111,7 +103,11 @@ function MatchHeader({ match }: { match: FutsalMatch }) {
         {match.matchNo ? `${matchTitle(match)} · #${match.matchNo}` : matchTitle(match)}
       </p>
       <Chip tone={match.status === "live" ? "ok" : "neutral"}>
-        {match.status === "live" ? "Sedang berlangsung" : match.status === "finished" ? "Selesai" : "Terjadwal"}
+        {match.status === "live"
+          ? "Sedang berlangsung"
+          : match.status === "finished"
+            ? "Selesai"
+            : "Terjadwal"}
       </Chip>
     </div>
   );
@@ -135,10 +131,8 @@ function SuspendedNote({ match }: { match: FutsalMatch }) {
   );
 }
 
-function ScheduledMatch({ match, onChanged, canDelete }: { match: FutsalMatch; onChanged: () => void; canDelete: boolean }) {
+function ScheduledMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => void }) {
   const { busy, run } = useRunner(onChanged);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   return (
     <article className="rounded-panel border-line bg-card shadow-card flex flex-col gap-3 border p-4">
       <MatchHeader match={match} />
@@ -147,11 +141,19 @@ function ScheduledMatch({ match, onChanged, canDelete }: { match: FutsalMatch; o
       </p>
       {match.slot ? <p className="text-ink-muted text-sm">Jadwal {match.slot} WIB</p> : null}
       <SuspendedNote match={match} />
-      {match.phase === "final" ? <p className="text-ink-muted text-sm">Final: pemutihan, kartu dan skorsing sebelumnya tidak dihitung.</p> : null}
+      {match.phase === "final" ? (
+        <p className="text-ink-muted text-sm">
+          Final: pemutihan, kartu dan skorsing sebelumnya tidak dihitung.
+        </p>
+      ) : null}
       {match.kickoffAt ? (
         <p className="text-ink-muted text-sm">
           Jadwal{" "}
-          {new Date(match.kickoffAt).toLocaleString("id-ID", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+          {new Date(match.kickoffAt).toLocaleString("id-ID", {
+            weekday: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
         </p>
       ) : null}
       <Button
@@ -162,43 +164,6 @@ function ScheduledMatch({ match, onChanged, canDelete }: { match: FutsalMatch; o
       >
         Mulai pertandingan
       </Button>
-      {canDelete ? (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              setDeleteError(null);
-              setConfirmDelete(true);
-            }}
-            className="text-bad-text min-h-11 self-start text-base font-semibold underline"
-          >
-            Hapus jadwal ini
-          </button>
-          <ConfirmDialog
-            open={confirmDelete}
-            onOpenChange={(o) => {
-              if (!o) setConfirmDelete(false);
-            }}
-            title="Hapus jadwal pertandingan?"
-            description={
-              <>
-                {match.teamA.name} vs {match.teamB.name} dihapus dari jadwal. Hanya bisa untuk pertandingan yang belum dimulai.
-              </>
-            }
-            confirmLabel="Hapus"
-            tone="danger"
-            loading={busy}
-            error={deleteError}
-            onConfirm={() =>
-              void (async () => {
-                const ok = await run(() => deleteMatch({ matchId: match.id }), "Jadwal dihapus.");
-                if (ok) setConfirmDelete(false);
-                else setDeleteError("Gagal menghapus. Muat ulang halaman lalu coba lagi.");
-              })()
-            }
-          />
-        </>
-      ) : null}
     </article>
   );
 }
@@ -227,6 +192,7 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
 
       <div className="grid grid-cols-2 gap-3">
         <GoalCounter
+          role="Home · rompi hijau"
           name={match.teamA.name}
           goals={match.goalsA}
           busy={busy}
@@ -234,6 +200,7 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
           onMinus={() => void goal("a", -1)}
         />
         <GoalCounter
+          role="Away · rompi merah"
           name={match.teamB.name}
           goals={match.goalsB}
           busy={busy}
@@ -268,7 +235,8 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
         </div>
         {mismatch ? (
           <p role="alert" className="text-bad-text text-sm font-medium">
-            Pilihan tidak cocok dengan skor {match.goalsA}–{match.goalsB}. Ubah skor atau pilih hasil yang sesuai.
+            Pilihan tidak cocok dengan skor {match.goalsA}–{match.goalsB}. Ubah skor atau pilih hasil yang
+            sesuai.
           </p>
         ) : (
           <p className="text-ink-muted text-sm">
@@ -284,11 +252,17 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
             onClick={() => setWoOpen((v) => !v)}
             className="text-brand-text min-h-11 self-start text-base font-semibold underline"
           >
-            {wo !== null ? `WO: ${wo === "a" ? match.teamA.name : match.teamB.name}` : woOpen ? "Tutup pilihan WO" : "Ada tim WO / surrender?"}
+            {wo !== null
+              ? `WO: ${wo === "a" ? match.teamA.name : match.teamB.name}`
+              : woOpen
+                ? "Tutup pilihan WO"
+                : "Ada tim WO / surrender?"}
           </button>
           {woOpen || wo !== null ? (
             <>
-              <p className="text-ink-muted text-sm">Kalah WO: poin −1. Isi skor 0–3 untuk tim WO dengan tombol gol.</p>
+              <p className="text-ink-muted text-sm">
+                Kalah WO: poin −1. Isi skor 0–3 untuk tim WO dengan tombol gol.
+              </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {(
                   [
@@ -304,7 +278,11 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
                     onClick={() => setWo(value)}
                     className={cn(
                       "rounded-control min-h-11 px-3 py-2 text-base leading-tight font-semibold break-words sm:px-2 sm:text-sm",
-                      wo === value ? (value === null ? "bg-primary text-on-primary" : "bg-bad-text text-on-primary") : "border-line bg-field text-ink border",
+                      wo === value
+                        ? value === null
+                          ? "bg-primary text-on-primary"
+                          : "bg-bad-text text-on-primary"
+                        : "border-line bg-field text-ink border",
                     )}
                   >
                     {label}
@@ -315,7 +293,8 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
           ) : null}
           {woMismatch ? (
             <p role="alert" className="text-bad-text text-sm font-medium">
-              Tim WO harus yang kalah menurut skor. Isi skor 0–3 untuk tim WO dengan tombol gol (skor sekarang {match.goalsA}–{match.goalsB}).
+              Tim WO harus yang kalah menurut skor. Isi skor 0–3 untuk tim WO dengan tombol gol (skor sekarang{" "}
+              {match.goalsA}–{match.goalsB}).
             </p>
           ) : null}
         </div>
@@ -324,7 +303,12 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
           block
           disabled={mismatch || woMismatch}
           loading={busy}
-          onClick={() => void run(() => finishMatch({ matchId: match.id, result, wo }), "Pertandingan selesai. Klasemen diperbarui.")}
+          onClick={() =>
+            void run(
+              () => finishMatch({ matchId: match.id, result, wo }),
+              "Pertandingan selesai. Klasemen diperbarui.",
+            )
+          }
         >
           Selesai · {match.goalsA}–{match.goalsB}
         </Button>
@@ -333,12 +317,19 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
       <section aria-label="Kartu" className="border-line flex flex-col gap-2 border-t pt-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-ink text-base font-bold">Kartu pemain</h3>
-          <Button size="md" variant="secondary" onClick={() => setCardOpen((v) => !v)} aria-expanded={cardOpen}>
+          <Button
+            size="md"
+            variant="secondary"
+            onClick={() => setCardOpen((v) => !v)}
+            aria-expanded={cardOpen}
+          >
             {cardOpen ? "Tutup" : "Tambah kartu"}
           </Button>
         </div>
         {match.phase === "final" ? (
-          <p className="text-ink-muted text-sm">Final: pemutihan. Kartu dan skorsing sebelumnya tidak dihitung; kuning mulai dari nol.</p>
+          <p className="text-ink-muted text-sm">
+            Final: pemutihan. Kartu dan skorsing sebelumnya tidak dihitung; kuning mulai dari nol.
+          </p>
         ) : null}
         {match.cards.length === 0 ? (
           <p className="text-ink-muted text-sm">Belum ada kartu.</p>
@@ -349,19 +340,24 @@ function LiveMatch({ match, onChanged }: { match: FutsalMatch; onChanged: () => 
             ))}
           </ul>
         )}
-        {cardOpen ? <AddCardPanel match={match} busy={busy} run={run} onAdded={() => setCardOpen(false)} /> : null}
+        {cardOpen ? (
+          <AddCardPanel match={match} busy={busy} run={run} onAdded={() => setCardOpen(false)} />
+        ) : null}
       </section>
     </article>
   );
 }
 
 function GoalCounter({
+  role,
   name,
   goals,
   busy,
   onPlus,
   onMinus,
 }: {
+  /** Peran tim di pertandingan ini (Home/Away), bukan grup. */
+  role: string;
   name: string;
   goals: number;
   busy: boolean;
@@ -370,8 +366,14 @@ function GoalCounter({
 }) {
   return (
     <div className="bg-field rounded-row flex min-w-0 flex-col items-center gap-2 p-2.5 sm:p-3">
-      <p className="text-ink line-clamp-2 min-h-10 text-center text-base leading-tight font-semibold break-words">{name}</p>
-      <p className="text-ink text-6xl leading-none font-bold tabular-nums" aria-label={`Gol ${name}: ${goals}`}>
+      <p className="text-ink-muted text-[12px] font-semibold tracking-[0.06em] uppercase">{role}</p>
+      <p className="text-ink line-clamp-2 min-h-10 text-center text-base leading-tight font-semibold break-words">
+        {name}
+      </p>
+      <p
+        className="text-ink text-6xl leading-none font-bold tabular-nums"
+        aria-label={`Gol ${name}: ${goals}`}
+      >
         {goals}
       </p>
       <div className="flex w-full gap-2">
@@ -385,7 +387,13 @@ function GoalCounter({
         >
           <Minus className="size-6" aria-hidden />
         </Button>
-        <Button size="lg" className="min-w-0 flex-1 px-0" disabled={busy} onClick={onPlus} aria-label={`Tambah gol ${name}`}>
+        <Button
+          size="lg"
+          className="min-w-0 flex-1 px-0"
+          disabled={busy}
+          onClick={onPlus}
+          aria-label={`Tambah gol ${name}`}
+        >
           <Plus className="size-6" aria-hidden />
         </Button>
       </div>
@@ -462,7 +470,9 @@ function AddCardPanel({
     setRoster(null);
     setError(null);
     setLoading(true);
-    const res = await loadRoster({ teamId: id, matchId: match.id }).catch((): ActionResult<RosterPlayer[]> => NETWORK_ERROR);
+    const res = await loadRoster({ teamId: id, matchId: match.id }).catch(
+      (): ActionResult<RosterPlayer[]> => NETWORK_ERROR,
+    );
     setLoading(false);
     if (res.ok) setRoster(res.data);
     else setError(res.message);
@@ -473,7 +483,8 @@ function AddCardPanel({
       () => addCard({ matchId: match.id, memberId, kind }),
       (data) => {
         const r = data as { kind?: string; secondYellow?: boolean } | null;
-        if (r?.kind === "red") return `${r.secondYellow ? "Kuning kedua → kartu MERAH" : "Kartu merah"} dicatat: ${redConsequence(match)}.`;
+        if (r?.kind === "red")
+          return `${r.secondYellow ? "Kuning kedua → kartu MERAH" : "Kartu merah"} dicatat: ${redConsequence(match)}.`;
         return "Kartu kuning dicatat.";
       },
     );
@@ -516,29 +527,55 @@ function AddCardPanel({
         </p>
       ) : null}
       {roster && roster.length === 0 ? (
-        <p className="text-ink-muted text-sm">Tim ini belum punya daftar pemain. Admin mengisinya di /admin/participants.</p>
+        <p className="text-ink-muted text-sm">
+          Tim ini belum punya daftar pemain. Admin mengisinya di /admin/participants.
+        </p>
       ) : null}
       {roster && roster.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {roster.map((p) => (
-            <li key={p.id} className={cn("bg-card rounded-row flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center", p.suspended && "opacity-70")}>
+            <li
+              key={p.id}
+              className={cn(
+                "bg-card rounded-row flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center",
+                p.suspended && "opacity-70",
+              )}
+            >
               <div className="min-w-0 flex-1">
                 <p className="text-ink text-base font-semibold break-words">
                   {p.name}
-                  {p.isCaptain ? <span className="text-ink-muted ml-1.5 text-xs font-medium">kapten</span> : null}
+                  {p.isCaptain ? (
+                    <span className="text-ink-muted ml-1.5 text-xs font-medium">kapten</span>
+                  ) : null}
                 </p>
                 {p.suspended ? (
-                  <p className="text-bad-text text-sm font-semibold">Skorsing: tidak boleh main di pertandingan ini</p>
+                  <p className="text-bad-text text-sm font-semibold">
+                    Skorsing: tidak boleh main di pertandingan ini
+                  </p>
                 ) : p.yellows >= 1 ? (
-                  <p className="text-ink-muted text-xs">Sudah {p.yellows} kuning: kuning berikutnya jadi MERAH</p>
+                  <p className="text-ink-muted text-xs">
+                    Sudah {p.yellows} kuning: kuning berikutnya jadi MERAH
+                  </p>
                 ) : null}
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex">
-                <Button size="md" variant="soft" disabled={busy || p.suspended} onClick={() => ask(p, "yellow")} aria-label={`Kartu kuning untuk ${p.name}`}>
+                <Button
+                  size="md"
+                  variant="soft"
+                  disabled={busy || p.suspended}
+                  onClick={() => ask(p, "yellow")}
+                  aria-label={`Kartu kuning untuk ${p.name}`}
+                >
                   <Square className="fill-accent text-accent size-4" aria-hidden />
                   Kuning
                 </Button>
-                <Button size="md" variant="soft" disabled={busy || p.suspended} onClick={() => ask(p, "red")} aria-label={`Kartu merah untuk ${p.name}`}>
+                <Button
+                  size="md"
+                  variant="soft"
+                  disabled={busy || p.suspended}
+                  onClick={() => ask(p, "red")}
+                  aria-label={`Kartu merah untuk ${p.name}`}
+                >
                   <Square className="fill-bad text-bad size-4" aria-hidden />
                   Merah
                 </Button>
@@ -547,22 +584,29 @@ function AddCardPanel({
           ))}
         </ul>
       ) : null}
-      {confirming ? (
-        <div role="alertdialog" aria-label="Konfirmasi kartu merah" className="border-bad-text/50 bg-card rounded-row flex flex-col gap-2 border-2 p-3">
-          <p className="text-ink text-base font-bold">
-            {confirming.kind === "yellow" ? `Kuning kedua ${confirming.player.name} → otomatis jadi kartu MERAH.` : `Kartu MERAH untuk ${confirming.player.name}?`}
-          </p>
-          <p className="text-ink-muted text-sm">Akibatnya: {redConsequence(match)}.</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" size="md" disabled={busy} onClick={() => setConfirming(null)}>
-              Batal
-            </Button>
-            <Button variant="danger" size="md" loading={busy} onClick={() => void give(confirming.player.id, confirming.kind)}>
-              Ya, catat
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      {/* Pop-up kecil (modal) di tengah layar, jadi tidak perlu menggulir ke bawah untuk mengonfirmasi. */}
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(o) => {
+          if (!o && !busy) setConfirming(null);
+        }}
+        title={confirming?.kind === "yellow" ? "Kuning kedua → kartu MERAH" : "Catat kartu MERAH?"}
+        description={
+          confirming ? (
+            <>
+              <strong className="text-ink">{confirming.player.name}</strong>
+              {confirming.kind === "yellow"
+                ? " sudah punya kuning, jadi kuning ini otomatis menjadi kartu merah."
+                : " mendapat kartu merah."}{" "}
+              Akibatnya: {redConsequence(match)}.
+            </>
+          ) : null
+        }
+        confirmLabel="Ya, catat"
+        tone="danger"
+        loading={busy}
+        onConfirm={() => confirming && void give(confirming.player.id, confirming.kind)}
+      />
     </div>
   );
 }

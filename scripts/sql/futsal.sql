@@ -7,8 +7,8 @@
 --   Admin bisa membuka ulang pertandingan selesai (`admin_futsal_match_reopen`) untuk koreksi, dan menghapus pertandingan yang belum mulai.
 -- Poin: menang 3, seri 1, kalah 0. Main/menang/seri/kalah/gol memasukkan (GM)/gol kemasukan (GK)/selisih/poin dihitung HANYA dari
 --   pertandingan finished; gol pertandingan live tampil langsung di kartu pertandingan, tetapi baru masuk klasemen saat Selesai.
--- Kartu dihitung dari semua pertandingan (live maupun selesai). Fair play = kuning x 1 + merah x 3 (makin kecil makin baik).
--- Urutan klasemen (diurutkan di sini sebagai bawaan dan di lib/futsal/standings.ts): poin -> GM (produktivitas gol) -> fair play -> nama.
+-- Kartu dihitung dari semua pertandingan (live maupun selesai). Nilai kartu (fair play) = jumlah kartu: kuning 1 + merah 1 (makin kecil makin baik; diubah dari bobot merah 3 di futsal-groups.sql).
+-- Urutan klasemen (diurutkan di sini sebagai bawaan dan di lib/futsal/standings.ts): poin -> selisih gol -> fair play -> nama (diperbarui futsal-groups.sql).
 --   Selisih gol hanya kolom informasi.
 -- Tim = tabel `teams`; pemain = `team_members`. `team_members` hanya terbaca admin (RLS), jadi PIC mengambil daftar pemain lewat `futsal_roster`
 --   (hanya id, nama, kapten). Nama pemain tampil di layar publik pada daftar kartu; audit hanya mencatat id, TIDAK PERNAH nama.
@@ -291,7 +291,7 @@ as $$
            coalesce(a.gf, 0) - coalesce(a.ga, 0) as gd,
            coalesce(a.won, 0) * 3 + coalesce(a.drawn, 0) as points,
            coalesce(c.yellow, 0) as yellow, coalesce(c.red, 0) as red,
-           coalesce(c.yellow, 0) + coalesce(c.red, 0) * 3 as fair_play
+           coalesce(c.yellow, 0) + coalesce(c.red, 0) as fair_play
       from joined j
       join teams t on t.id = j.team_id
       left join agg a on a.team_id = j.team_id
@@ -300,7 +300,7 @@ as $$
   select coalesce(jsonb_agg(jsonb_build_object(
            'team_id', team_id, 'name', name, 'played', played, 'won', won, 'drawn', drawn, 'lost', lost,
            'gf', gf, 'ga', ga, 'gd', gd, 'points', points, 'yellow', yellow, 'red', red, 'fair_play', fair_play)
-         order by points desc, gf desc, fair_play asc, name), '[]'::jsonb)
+         order by points desc, gd desc, fair_play asc, name), '[]'::jsonb)
     from rows_
 $$;
 

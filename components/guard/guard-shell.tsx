@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, ScanLine, Trophy } from "lucide-react";
+import { CalendarDays, Menu, ScanLine, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -21,6 +21,7 @@ export function GuardShell({
   scanHref = "/guard/scan",
   scanLabel = "Pindai",
   futsalHref,
+  jadwalHref,
   children,
 }: {
   name: string;
@@ -34,13 +35,18 @@ export function GuardShell({
   scanLabel?: string;
   /** Tautan menu Futsal (hanya PIC lomba: /pic/futsal). */
   futsalHref?: string;
+  /** Tautan menu Jadwal futsal (hanya PIC lomba: /pic/futsal/jadwal; menambah dan menghapus jadwal). */
+  jadwalHref?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   // Pos judi dipegang dengan laptop (webcam + keyboard): isi dilebarkan untuk dua kolom. Halaman penjaga lain tetap selebar ponsel.
   const pathname = usePathname();
   const wide = pathname.startsWith("/guard/remember-card");
-  const onFutsal = futsalHref !== undefined && pathname.startsWith(futsalHref);
+  const onJadwal = jadwalHref !== undefined && pathname.startsWith(jadwalHref);
+  // /pic/futsal/jadwal berada di bawah /pic/futsal: menu Futsal aktif hanya bila bukan halaman Jadwal.
+  const onFutsal = futsalHref !== undefined && pathname.startsWith(futsalHref) && !onJadwal;
+  const onScan = !onFutsal && !onJadwal;
   return (
     <div className="bg-page flex min-h-dvh flex-col">
       <header className="border-line bg-sidebar shadow-card sticky top-0 z-30 flex items-center gap-3 border-b px-5 py-3.5">
@@ -72,11 +78,11 @@ export function GuardShell({
           <nav aria-label="Navigasi" className="flex-1">
             <Link
               href={scanHref}
-              aria-current={onFutsal ? undefined : "page"}
+              aria-current={onScan ? "page" : undefined}
               onClick={() => setOpen(false)}
               className={cn(
                 "rounded-row flex min-h-12 items-center gap-3 px-4 text-lg font-semibold",
-                onFutsal ? "text-ink-muted hover:bg-tint" : "bg-nav-active text-brand-text",
+                onScan ? "bg-nav-active text-brand-text" : "text-ink-muted hover:bg-tint",
               )}
             >
               <ScanLine className="size-5" aria-hidden />
@@ -94,6 +100,20 @@ export function GuardShell({
               >
                 <Trophy className="size-5" aria-hidden />
                 Futsal
+              </Link>
+            ) : null}
+            {jadwalHref ? (
+              <Link
+                href={jadwalHref}
+                aria-current={onJadwal ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "rounded-row mt-1 flex min-h-12 items-center gap-3 px-4 text-lg font-semibold",
+                  onJadwal ? "bg-nav-active text-brand-text" : "text-ink-muted hover:bg-tint",
+                )}
+              >
+                <CalendarDays className="size-5" aria-hidden />
+                Jadwal
               </Link>
             ) : null}
           </nav>

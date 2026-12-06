@@ -3,8 +3,8 @@ import type { Json } from "@/lib/supabase/database.types";
 /**
  * Klasemen futsal (scripts/sql/futsal.sql + futsal-groups.sql). Database menghitung agregat (main, menang, seri, kalah, WO, gol, poin, kartu); modul ini
  * murni (tanpa jaringan): memetakan jsonb ke camelCase dan MENGURUTKAN klasemen per grup. Aturan urutan (satu-satunya tempat; juknis panitia): poin ->
- * jumlah gol memasukkan (produktivitas gol) -> kartu tersedikit (fair play) -> urutan lempar koin -> nama. Selisih gol hanya kolom informasi.
- * Poin = menang 3 + seri 1 - WO 1 - kartu merah 1 (kekalahan WO bernilai -1, bukan 0; merah di fase grup mengurangi 1 poin tim tanpa mengubah skor).
+ * selisih gol (gol masuk dikurangi gol kemasukan; "Jumlah Gol" di bracket panitia) -> kartu tersedikit (fair play) -> urutan lempar koin -> nama.
+ * Poin = menang 3 + seri 1 - WO 1 (kekalahan WO bernilai -1, bukan 0). Kartu TIDAK mempengaruhi poin (aturan 6 Des); kartu hanya masuk penentu peringkat ketiga (jumlah kartu).
  * Kartu: kuning kedua pemain yang sama otomatis menjadi merah; merah = skorsing 1 pertandingan berikutnya tim; pemutihan di final (lihat futsal-groups.sql).
  */
 
@@ -12,11 +12,9 @@ export const POINTS_WIN = 3;
 export const POINTS_DRAW = 1;
 /** Kekalahan WO/surrender: poin -1 (bukan 0). */
 export const POINTS_WO = -1;
-/** Setiap kartu merah di pertandingan fase grup: tim -1 poin (skor tetap). */
-export const POINTS_RED = -1;
-/** Bobot fair play: kuning 1, merah 3 (makin kecil makin baik). */
+/** Nilai kartu untuk penentu peringkat: tiap kartu dihitung 1, merah juga 1 (jumlah kartu; makin sedikit makin baik). */
 export const FAIR_PLAY_YELLOW = 1;
-export const FAIR_PLAY_RED = 3;
+export const FAIR_PLAY_RED = 1;
 
 export type MatchStatus = "scheduled" | "live" | "finished";
 export type MatchPhase = "group" | "semifinal" | "third" | "final";
@@ -137,14 +135,14 @@ export function pointsFor(result: MatchResult, side: "a" | "b"): number {
 const coinKey = (n: number | null) => n ?? Number.MAX_SAFE_INTEGER;
 
 /**
- * Urutkan satu tabel klasemen dan beri peringkat: poin, gol memasukkan, fair play (lebih kecil lebih baik), urutan lempar koin (kecil dahulu, kosong
+ * Urutkan satu tabel klasemen dan beri peringkat: poin, selisih gol, fair play (lebih kecil lebih baik), urutan lempar koin (kecil dahulu, kosong
  * terakhir), lalu nama. Tim yang sama persis pada keempat penentu (belum diundi koin) berbagi peringkat (1, 2, 2, 4) dan diurutkan menurut nama.
  */
 export function rankStandings(rows: readonly StandingRow[]): RankedStanding[] {
   const sorted = [...rows].sort(
     (x, y) =>
       y.points - x.points ||
-      y.gf - x.gf ||
+      y.gd - x.gd ||
       x.fairPlay - y.fairPlay ||
       coinKey(x.coinOrder) - coinKey(y.coinOrder) ||
       x.name.localeCompare(y.name, "id"),
@@ -155,7 +153,7 @@ export function rankStandings(rows: readonly StandingRow[]): RankedStanding[] {
     const tied =
       prev !== undefined &&
       prev.points === row.points &&
-      prev.gf === row.gf &&
+      prev.gd === row.gd &&
       prev.fairPlay === row.fairPlay &&
       coinKey(prev.coinOrder) === coinKey(row.coinOrder);
     out.push({ ...row, rank: tied ? out[i - 1].rank : i + 1 });
@@ -172,6 +170,13 @@ export function rankGroups(rows: readonly StandingRow[]): StandingGroup[] {
     .map(([grp, list]) => ({ grp, rows: rankStandings(list) }));
 }
 
+/** Penanda lolos semifinal per baris (urutan klasemen): posisi 1 = "first" (oranye di sheet), posisi 2 = "second" (hijau). Baru berlaku setelah ada pertandingan selesai di grup itu. */
+export type Qualifier = "first" | "second" | null;
+export function qualifiers(rows: readonly StandingRow[]): Qualifier[] {
+  const started = rows.some((r) => r.played > 0);
+  return rows.map((_, i) => (!started ? null : i === 0 ? "first" : i === 1 ? "second" : null));
+}
+
 export const groupTitle = (grp: string | null): string => (grp === null ? "Klasemen" : `Klasemen Grup ${grp}`);
 
 /** Nama tahap/grup satu pertandingan untuk kepala kartu: label bila ada, selain itu "Grup A" atau nama tahap. */
@@ -181,11 +186,11 @@ export function matchTitle(m: Pick<FutsalMatch, "label" | "phase" | "grp">): str
   return PHASE_LABEL[m.phase];
 }
 
-/** Kelompok tim yang sama persis pada poin, gol masuk, dan fair play: perlu lempar koin (di antara tim dalam satu grup). */
+/** Kelompok tim yang sama persis pada poin, selisih gol, dan fair play: perlu lempar koin (di antara tim dalam satu grup). */
 export function coinTossGroups(rows: readonly RankedStanding[]): RankedStanding[][] {
   const by = new Map<string, RankedStanding[]>();
   for (const r of rows) {
-    const key = `${r.points}|${r.gf}|${r.fairPlay}`;
+    const key = `${r.points}|${r.gd}|${r.fairPlay}`;
     by.set(key, [...(by.get(key) ?? []), r]);
   }
   return [...by.values()].filter((g) => g.length > 1);

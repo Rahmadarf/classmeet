@@ -3,7 +3,7 @@
 -- Syarat: team-members.sql, pic-lomba.sql dan futsal.sql sudah dimuat; ada minimal satu admin.
 -- Yang dibuktikan: hanya admin yang membuat/menghapus/membuka ulang pertandingan; admin dan PIC mencatat gol/kartu, tim/guard ditolak; gol hanya saat live
 -- dan tidak bisa di bawah 0; hasil harus cocok dengan skor; poin 3/1/0 dan kolom klasemen (main, M, S, K, GM, GK, selisih); gol pertandingan live belum masuk
--- klasemen; kartu per pemain (pemain tim lain ditolak, pemain kartu merah ditolak), hapus kartu; roster hanya untuk admin/PIC; urutan bawaan poin -> GM -> fair play; kuning kedua jadi merah, merah = tim -1 poin tanpa mengubah skor;
+-- klasemen; kartu per pemain (pemain tim lain ditolak, pemain kartu merah ditolak), hapus kartu; roster hanya untuk admin/PIC; urutan bawaan poin -> selisih gol -> fair play; kuning kedua jadi merah, merah = tim -1 poin tanpa mengubah skor;
 -- buka ulang menarik poin; hapus pertandingan (status apa pun, admin saja); akun login (termasuk display) bisa membaca; anon dan tabel tertutup.
 begin;
 set client_min_messages = notice;
@@ -128,8 +128,8 @@ begin
   perform pg_temp.expect_err(format('select futsal_card_add(%L, %s, %L)', m1, p2a, 'yellow'), 'member_sent_off');
   perform pg_temp.expect_err(format('select futsal_card_add(%L, %s, %L)', m1, p1a, 'yellow'), 'member_sent_off');
   perform pg_temp.ok((pg_temp.row_of(c_t1)->>'yellow')::int = 1 and (pg_temp.row_of(c_t1)->>'red')::int = 1, 'tim 1: 1 kuning + 1 merah (kuning kedua)');
-  perform pg_temp.ok((pg_temp.row_of(c_t2)->>'red')::int = 1 and (pg_temp.row_of(c_t2)->>'fair_play')::int = 3, 'merah tim 2 = 1, fair play 3');
-  perform pg_temp.ok((pg_temp.row_of(c_t1)->>'points')::int = -1 and (pg_temp.row_of(c_t2)->>'points')::int = -1, 'merah: tim -1 poin langsung (belum ada pertandingan selesai)');
+  perform pg_temp.ok((pg_temp.row_of(c_t2)->>'red')::int = 1 and (pg_temp.row_of(c_t2)->>'fair_play')::int = 1, 'merah tim 2 = 1, kartu (fair play) 1: merah dihitung 1');
+  perform pg_temp.ok((pg_temp.row_of(c_t1)->>'points')::int = 0 and (pg_temp.row_of(c_t2)->>'points')::int = 0, 'merah: poin tim TIDAK berubah (belum ada pertandingan selesai)');
   perform pg_temp.ok((select (e->>'goals_a')::int + (e->>'goals_b')::int from (select jsonb_build_object('goals_a', goals_a, 'goals_b', goals_b) e from futsal_matches where id = m1) x) = 4, 'merah tidak mengubah skor (tetap 3-1)');
   v_r := (select e from jsonb_array_elements(futsal_cards_summary()) e where (e->>'member_id')::bigint = p1a);
   perform pg_temp.ok((v_r->>'yellow')::int = 1 and (v_r->>'red')::int = 1 and v_r->>'player' = 'Pemain Satu A', 'ringkasan kartu per pemain (1 kuning + 1 merah)');
@@ -137,7 +137,7 @@ begin
   perform pg_temp.expect_err(format('select futsal_card_remove(%s)', v_card), 'remove_red_first');
   perform futsal_card_remove(v_n);
   perform futsal_card_remove(v_card);
-  perform pg_temp.ok((pg_temp.row_of(c_t1)->>'yellow')::int = 0 and (pg_temp.row_of(c_t1)->>'red')::int = 0 and (pg_temp.row_of(c_t1)->>'points')::int = 0, 'hapus merah lalu kuning: hitungan dan poin kembali');
+  perform pg_temp.ok((pg_temp.row_of(c_t1)->>'yellow')::int = 0 and (pg_temp.row_of(c_t1)->>'red')::int = 0 and (pg_temp.row_of(c_t1)->>'points')::int = 0, 'hapus merah lalu kuning: hitungan kartu kembali, poin tidak pernah berubah');
   perform pg_temp.expect_err(format('select futsal_card_remove(%s)', v_card), 'card_not_found');
   perform pg_temp.ok(jsonb_array_length(futsal_roster(c_t1)) = 2, 'PIC bisa mengambil roster tim 1 (2 pemain)');
   perform pg_temp.ok(not (futsal_roster(c_t1)->0 ? 'class_name'), 'roster tidak memuat kelas');
@@ -152,8 +152,8 @@ begin
   perform pg_temp.ok((v_r->>'played')::int = 1 and (v_r->>'won')::int = 1 and (v_r->>'points')::int = 3 and (v_r->>'gf')::int = 3 and (v_r->>'ga')::int = 1 and (v_r->>'gd')::int = 2,
                      'pemenang: main 1, menang 1, poin 3, GM 3, GK 1, selisih +2');
   v_r := pg_temp.row_of(c_t2);
-  perform pg_temp.ok((v_r->>'played')::int = 1 and (v_r->>'lost')::int = 1 and (v_r->>'points')::int = -1 and (v_r->>'gd')::int = -2,
-                     'kalah: main 1, kalah 1, poin -1 (0 - 1 merah), selisih -2');
+  perform pg_temp.ok((v_r->>'played')::int = 1 and (v_r->>'lost')::int = 1 and (v_r->>'points')::int = 0 and (v_r->>'gd')::int = -2,
+                     'kalah: main 1, kalah 1, poin 0 (merah tidak mengurangi poin), selisih -2');
 
   -- ---------------- seri 1 poin ----------------
   perform futsal_match_start(m2);
@@ -164,11 +164,11 @@ begin
   perform pg_temp.ok((v_r->>'played')::int = 2 and (v_r->>'drawn')::int = 1 and (v_r->>'points')::int = 4 and (v_r->>'gf')::int = 5, 'seri +1 poin (tim 1: 4 poin, GM 5)');
   perform pg_temp.ok((pg_temp.row_of(c_t3)->>'points')::int = 1, 'seri: lawan juga 1 poin');
 
-  -- ---------------- urutan bawaan: poin -> GM -> fair play ----------------
+  -- ---------------- urutan bawaan: poin -> selisih gol -> fair play ----------------
   perform futsal_match_start(m3);                -- tim 2 vs tim 3: tim 2 menang 1-0
   perform futsal_goal(m3, 'a', 1);
   perform futsal_match_finish(m3, 'a');
-  -- tim 1: 4 poin GM 5; tim 2: 3 poin GM 1; tim 3: 1 poin GM 2; tim 4 belum main
+  -- tim 1: 4 poin; tim 2: 3 poin; tim 3: 1 poin; tim 4 belum main
   perform pg_temp.ok(pg_temp.pos_of(c_t1) = 0 and pg_temp.pos_of(c_t2) = 1 and pg_temp.pos_of(c_t3) = 2 and pg_temp.pos_of(c_t4) = 3,
                      'urutan bawaan: tim1 (4), tim2 (3), tim3 (1), tim4 (0)');
   perform pg_temp.ok((pg_temp.row_of(c_t4)->>'played')::int = 0, 'tim yang belum main tetap tampil dengan 0');
@@ -179,7 +179,7 @@ begin
   perform pg_temp.as_user(v_admin);
   perform pg_temp.expect_err(format('select admin_futsal_match_reopen(%L)', m4), 'match_not_finished');
   perform admin_futsal_match_reopen(m3);
-  perform pg_temp.ok((pg_temp.row_of(c_t2)->>'points')::int = -1, 'buka ulang: poin pertandingan itu ditarik dari klasemen (tersisa -1 dari merah)');
+  perform pg_temp.ok((pg_temp.row_of(c_t2)->>'points')::int = 0, 'buka ulang: poin pertandingan itu ditarik dari klasemen');
   perform admin_futsal_match_delete(m4);
   perform pg_temp.ok(not exists (select 1 from futsal_matches where id = m4), 'pertandingan scheduled bisa dihapus');
   perform pg_temp.expect_err(format('select admin_futsal_match_delete(%L)', m4), 'match_not_found');

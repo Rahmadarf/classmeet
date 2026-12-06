@@ -7,8 +7,8 @@
 --   * Poin = Menang x 3 + Seri x 1 - WO x 1 (kalah biasa 0). Kolom Kalah TIDAK memuat kekalahan WO (WO dihitung di kolomnya sendiri), seperti sheet.
 --   * WO: skor diisi manual (juknis: tim WO kalah 0-3, sehingga gol kemasukannya bertambah 3); operator memilih tim yang WO saat Selesai, dan tim itu harus
 --     yang kalah menurut skor (`wo_mismatch`). Kekalahan WO = poin -1 dan kolom WO bertambah 1.
---   * Urutan peringkat (permintaan panitia): 1) poin tertinggi, 2) produktivitas = jumlah GOL MASUK terbanyak (selisih gol hanya kolom informasi),
---     3) kartu tersedikit (fair play: kuning 1, merah 3), 4) lempar koin (diisi admin lewat `admin_futsal_set_coin_order`, angka kecil = peringkat lebih baik).
+--   * Urutan peringkat (permintaan panitia): 1) poin tertinggi, 2) produktivitas = SELISIH GOL terbanyak (gol masuk - gol kemasukan; kolom "Jumlah Gol" di bracket panitia; Gol Masuk hanya kolom informasi),
+--     3) kartu tersedikit (jumlah kartu: kuning 1, merah 1), 4) lempar koin (diisi admin lewat `admin_futsal_set_coin_order`, angka kecil = peringkat lebih baik).
 --   * Hanya pertandingan tahap `group` yang masuk klasemen grup (semifinal, juara 3, dan final tidak mengubahnya), termasuk kartunya.
 -- Impor jadwal: `admin_futsal_import_schedule(p_rows)` menerima baris {no, slot, stage, home, away}; nama tim dicocokkan tanpa membedakan huruf besar/kecil
 --   dan spasi ganda. Baris dengan tim "Juara Grup A", "Kalah Semifinal 1", dst. (belum diketahui) dilewati; admin membuat semifinal/final sesudah grup selesai.
@@ -23,7 +23,8 @@
 -- Aturan kartu merah (tambahan PIC, 5 Des):
 --   * Kuning KEDUA pemain yang sama otomatis menjadi kartu MERAH (disimpan sebagai `red` dengan `from_second_yellow = true`, supaya sanksi uang kuning kedua
 --     Rp350.000 tetap terpisah dari merah langsung Rp400.000). Hitungan kuning dipisah antara "sebelum final" dan "final" (pemutihan).
---   * Merah = tim -1 poin (HANYA merah di pertandingan fase grup, karena klasemen hanya dari fase grup; skor dan gol TIDAK berubah) dan pemain SKORSING: tidak
+--   * Merah = pemain SKORSING (kartu TIDAK mempengaruhi poin tim; perubahan aturan 6 Des: sebelumnya merah di fase grup mengurangi 1 poin; skor dan gol juga tidak
+--     berubah; kartu hanya berpengaruh lewat penentu peringkat ketiga = jumlah kartu): tidak
 --     boleh main di pertandingan saat dia kena merah dan di pertandingan BERIKUTNYA timnya (urut nomor match, lalu waktu dibuat), setelah itu boleh lagi.
 --     Aplikasi hanya menolak kartu untuk pemain skorsing (`member_suspended`) dan menandainya; yang menjaga di lapangan tetap PIC/wasit.
 --   * PEMUTIHAN: di pertandingan final semua kartu dan skorsing sebelumnya tidak dihitung (kuning mulai dari nol, tidak ada skorsing). Di final merah tetap
@@ -32,9 +33,20 @@
 -- PIC (akun `pic`) juga boleh MENAMBAH jadwal pertandingan sendiri di /pic/futsal (`admin_futsal_match_create`, walau namanya berawalan admin_) dan menghapus
 --   pertandingan yang BELUM mulai (`admin_futsal_match_delete`). Menghapus yang sudah live/selesai, membuka ulang, impor jadwal, lempar koin, sanksi, dan reset tetap
 --   admin saja. `futsal_teams()` (admin/PIC) memberi daftar tim + grupnya untuk pemilih tim (PIC tidak bisa membaca tabel `teams`).
--- Reset: `admin_futsal_reset()` (admin saja) menghapus SEMUA pertandingan, kartu, keanggotaan grup, dan urutan lempar koin futsal (mis. sesudah uji coba, sebelum
---   hari-H); tim dan daftar pemain (`teams`, `team_members`) tidak tersentuh. Setelah itu impor jadwal lagi. Audit mencatat jumlah yang dihapus.
--- Kode galat baru: group_conflict, wo_mismatch, invalid_phase, member_suspended, remove_red_first.
+-- Reset: `admin_futsal_reset()` (admin saja) mengosongkan HASIL, bukan jadwal: semua pertandingan fase grup kembali `scheduled` (skor 0, tanpa WO, tanpa waktu
+--   mulai/selesai), semua kartu dihapus, urutan lempar koin dikosongkan, dan pertandingan babak gugur (semifinal, juara 3, final; timnya turunan hasil) dihapus.
+--   Jadwal (tim, nomor, jam sesi), grup A/B, tim, dan daftar pemain TIDAK dihapus (mis. sesudah uji coba, sebelum hari-H). Audit mencatat jumlahnya.
+-- Hapus semua: `admin_futsal_delete_all()` (admin saja) menghapus SEMUA pertandingan, kartu, keanggotaan grup, dan urutan lempar koin futsal (mulai dari nol; mis.
+--   mengganti jadwal total). Tim dan daftar pemain tetap. Setelah itu impor jadwal lagi. Berbeda dengan reset, jadwal ikut hilang.
+-- Bracket otomatis: `admin_futsal_generate_knockout()` (admin saja), dua langkah:
+--   1) sesudah SEMUA pertandingan fase grup selesai: buat Semifinal 1 = juara Grup A (Home) vs runner-up Grup B (Away) dan Semifinal 2 = juara Grup B (Home) vs
+--      runner-up Grup A (Away). Peringkat memakai urutan klasemen (poin, selisih gol, kartu, urutan koin); bila peringkat 1-2 atau 2-3 sama persis dan belum
+--      diundi koin, ditolak (`tie_unresolved`) sampai admin mengisi urutan koin.
+--   2) sesudah kedua semifinal selesai: buat Final (pemenang SF1 Home vs pemenang SF2 Away) dan Perebutan Juara 3 (kalah SF2 Home vs kalah SF1 Away, sesuai bracket).
+--   Nomor match/jam sesi mengikuti jadwal sheet (21, 22 pagi; 23, 24 sore) bila nomor itu masih kosong.
+--   Babak gugur harus ada pemenang: Selesai dengan hasil seri ditolak (`knockout_draw`); tambahkan gol adu penalti ke skor.
+-- Kode galat baru: group_conflict, wo_mismatch, invalid_phase, member_suspended, remove_red_first, group_not_finished, group_not_ready, tie_unresolved,
+--   knockout_exists, semifinal_not_finished, knockout_draw.
 -- Catatan: pg_safeupdate aktif, jadi tiap UPDATE/DELETE wajib memakai WHERE.
 select set_config('classmeet.system', 'on', false);
 
@@ -299,6 +311,8 @@ begin
   if v.status <> 'live' then raise exception 'match_not_live'; end if;
   v_expected := case when v.goals_a > v.goals_b then 'a' when v.goals_a < v.goals_b then 'b' else 'draw' end;
   if p_result <> v_expected then raise exception 'result_mismatch'; end if;
+  -- babak gugur harus ada pemenang (tambahkan gol adu penalti ke skor bila seri)
+  if v.phase <> 'group' and v_expected = 'draw' then raise exception 'knockout_draw'; end if;
   -- tim WO harus yang kalah menurut skor (juknis: skor 0-3 untuk tim WO)
   if p_wo is not null and v_expected <> (case p_wo when 'a' then 'b' else 'a' end) then raise exception 'wo_mismatch'; end if;
   update futsal_matches set status = 'finished', finished_at = now(), wo_side = p_wo where id = p_match;
@@ -341,7 +355,7 @@ as $$
 $$;
 
 -- Klasemen fase grup: tim di grup atau di pertandingan tahap grup. Dihitung hanya dari pertandingan tahap grup yang selesai.
--- Urutan bawaan = aturan juknis: poin, gol masuk, kartu tersedikit, urutan koin, nama (urutan per grup dilakukan aplikasi).
+-- Urutan bawaan = aturan juknis: poin, selisih gol, kartu tersedikit, urutan koin, nama (urutan per grup dilakukan aplikasi).
 create or replace function public.futsal_standings()
 returns jsonb
 language sql stable security definer set search_path = public
@@ -377,9 +391,9 @@ as $$
            coalesce(a.played, 0) as played, coalesce(a.won, 0) as won, coalesce(a.drawn, 0) as drawn, coalesce(a.lost, 0) as lost, coalesce(a.wo, 0) as wo,
            coalesce(a.gf, 0) as gf, coalesce(a.ga, 0) as ga,
            coalesce(a.gf, 0) - coalesce(a.ga, 0) as gd,
-           coalesce(a.won, 0) * 3 + coalesce(a.drawn, 0) - coalesce(a.wo, 0) - coalesce(c.red, 0) as points,
+           coalesce(a.won, 0) * 3 + coalesce(a.drawn, 0) - coalesce(a.wo, 0) as points,
            coalesce(c.yellow, 0) as yellow, coalesce(c.red, 0) as red,
-           coalesce(c.yellow, 0) + coalesce(c.red, 0) * 3 as fair_play
+           coalesce(c.yellow, 0) + coalesce(c.red, 0) as fair_play
       from joined j
       join teams t on t.id = j.team_id
       left join futsal_group_teams g on g.team_id = j.team_id
@@ -390,7 +404,7 @@ as $$
            'team_id', team_id, 'name', name, 'grp', grp, 'coin_order', coin_order,
            'played', played, 'won', won, 'drawn', drawn, 'lost', lost, 'wo', wo,
            'gf', gf, 'ga', ga, 'gd', gd, 'points', points, 'yellow', yellow, 'red', red, 'fair_play', fair_play)
-         order by grp nulls last, points desc, gf desc, fair_play asc, coin_order nulls last, name), '[]'::jsonb)
+         order by grp nulls last, points desc, gd desc, fair_play asc, coin_order nulls last, name), '[]'::jsonb)
     from rows_
 $$;
 
@@ -512,8 +526,105 @@ begin
       from teams t left join futsal_group_teams g on g.team_id = t.id), '[]'::jsonb);
 end $$;
 
--- ============================================================ 11. reset semua pertandingan (admin) ============================================================
+-- ============================================================ 10c. bracket otomatis (admin) ============================================================
+create or replace function public.admin_futsal_generate_knockout()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_sf int; v_ko int; v_groups text[]; g1 text; g2 text;
+  a1 uuid; a2 uuid; b1 uuid; b2 uuid;
+  sf1 futsal_matches; sf2 futsal_matches; w1 uuid; l1 uuid; w2 uuid; l2 uuid;
+  r record;
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  select count(*) into v_sf from futsal_matches where phase = 'semifinal';
+  select count(*) into v_ko from futsal_matches where phase in ('third', 'final');
+
+  if v_sf = 0 then
+    -- ---- langkah 1: semifinal dari klasemen fase grup ----
+    if not exists (select 1 from futsal_matches where phase = 'group')
+       or exists (select 1 from futsal_matches where phase = 'group' and status <> 'finished') then
+      raise exception 'group_not_finished';
+    end if;
+    drop table if exists pg_temp._fut_rank;
+    create temp table _fut_rank on commit drop as
+      select team_id, grp, rn, pts, gd, fp, coin from (
+        select (e->>'team_id')::uuid as team_id, e->>'grp' as grp,
+               (e->>'points')::int as pts, (e->>'gd')::int as gd, (e->>'fair_play')::int as fp, coalesce((e->>'coin_order')::int, 2147483647) as coin,
+               row_number() over (partition by e->>'grp' order by (e->>'points')::int desc, (e->>'gd')::int desc, (e->>'fair_play')::int asc,
+                                  coalesce((e->>'coin_order')::int, 2147483647) asc, e->>'name') as rn
+          from jsonb_array_elements(futsal_standings()) e where e->>'grp' is not null) x;
+    select array_agg(distinct grp order by grp) into v_groups from _fut_rank;
+    if v_groups is null or cardinality(v_groups) <> 2 or exists (select 1 from _fut_rank where grp = any (v_groups) group by grp having count(*) < 2) then
+      raise exception 'group_not_ready';
+    end if;
+    g1 := v_groups[1]; g2 := v_groups[2];
+    -- peringkat 1-2 dan 2-3 yang sama persis (belum diundi koin) harus diselesaikan dahulu
+    for r in
+      select a.grp from _fut_rank a join _fut_rank b on b.grp = a.grp and b.rn = a.rn + 1
+       where a.rn in (1, 2) and a.pts = b.pts and a.gd = b.gd and a.fp = b.fp and a.coin = b.coin
+    loop
+      raise exception 'tie_unresolved';
+    end loop;
+    select team_id into a1 from _fut_rank where grp = g1 and rn = 1;
+    select team_id into a2 from _fut_rank where grp = g1 and rn = 2;
+    select team_id into b1 from _fut_rank where grp = g2 and rn = 1;
+    select team_id into b2 from _fut_rank where grp = g2 and rn = 2;
+    insert into futsal_matches (team_a, team_b, phase, label, match_no, slot)
+      values (a1, b2, 'semifinal', 'Semifinal 1',
+              case when not exists (select 1 from futsal_matches where match_no = 21) then 21 end, '10.35 - 10.47'),
+             (b1, a2, 'semifinal', 'Semifinal 2',
+              case when not exists (select 1 from futsal_matches where match_no = 22) then 22 end, '10.48 - 11.00');
+    insert into audit_log (actor_id, action, payload)
+      values (auth.uid(), 'futsal_generate_knockout', jsonb_build_object('stage', 'semifinal', 'created', 2));
+    return jsonb_build_object('stage', 'semifinal', 'created', 2);
+  end if;
+
+  -- ---- langkah 2: final dan juara 3 dari hasil semifinal ----
+  if v_sf <> 2 or v_ko > 0 then raise exception 'knockout_exists'; end if;
+  select * into sf1 from futsal_matches where phase = 'semifinal' order by coalesce(match_no, 2147483647), created_at, id limit 1;
+  select * into sf2 from futsal_matches where phase = 'semifinal' order by coalesce(match_no, 2147483647) desc, created_at desc, id desc limit 1;
+  if sf1.status <> 'finished' or sf2.status <> 'finished' then raise exception 'semifinal_not_finished'; end if;
+  if sf1.goals_a = sf1.goals_b or sf2.goals_a = sf2.goals_b then raise exception 'knockout_draw'; end if;
+  w1 := case when sf1.goals_a > sf1.goals_b then sf1.team_a else sf1.team_b end;
+  l1 := case when sf1.goals_a > sf1.goals_b then sf1.team_b else sf1.team_a end;
+  w2 := case when sf2.goals_a > sf2.goals_b then sf2.team_a else sf2.team_b end;
+  l2 := case when sf2.goals_a > sf2.goals_b then sf2.team_b else sf2.team_a end;
+  insert into futsal_matches (team_a, team_b, phase, label, match_no, slot)
+    values (l2, l1, 'third', 'Perebutan Juara 3',
+            case when not exists (select 1 from futsal_matches where match_no = 23) then 23 end, '15.30 - 15.55'),
+           (w1, w2, 'final', 'Final',
+            case when not exists (select 1 from futsal_matches where match_no = 24) then 24 end, '16.00 - 16.25');
+  insert into audit_log (actor_id, action, payload)
+    values (auth.uid(), 'futsal_generate_knockout', jsonb_build_object('stage', 'final', 'created', 2));
+  return jsonb_build_object('stage', 'final', 'created', 2);
+end $$;
+
+-- ============================================================ 11. reset hasil (admin): jadwal dan grup tetap ============================================================
 create or replace function public.admin_futsal_reset()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare v_reset int; v_cards int; v_knockout int;
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  select count(*) into v_reset from futsal_matches where phase = 'group' and (status <> 'scheduled' or goals_a <> 0 or goals_b <> 0 or wo_side is not null);
+  select count(*) into v_cards from futsal_cards;
+  select count(*) into v_knockout from futsal_matches where phase <> 'group';
+  delete from futsal_cards where true;
+  delete from futsal_matches where phase <> 'group';
+  update futsal_matches
+     set status = 'scheduled', goals_a = 0, goals_b = 0, started_at = null, finished_at = null, wo_side = null
+   where phase = 'group';
+  update futsal_group_teams set coin_order = null where coin_order is not null;
+  insert into audit_log (actor_id, action, payload)
+    values (auth.uid(), 'futsal_reset', jsonb_build_object('matches', v_reset, 'cards', v_cards, 'knockout', v_knockout));
+  return jsonb_build_object('matches', v_reset, 'cards', v_cards, 'knockout', v_knockout);
+end $$;
+
+-- ============================================================ 12. hapus semua pertandingan (admin): mulai dari nol ============================================================
+create or replace function public.admin_futsal_delete_all()
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
@@ -527,7 +638,7 @@ begin
   delete from futsal_matches where true;
   delete from futsal_group_teams where true;
   insert into audit_log (actor_id, action, payload)
-    values (auth.uid(), 'futsal_reset', jsonb_build_object('matches', v_matches, 'cards', v_cards, 'group_teams', v_groups));
+    values (auth.uid(), 'futsal_delete_all', jsonb_build_object('matches', v_matches, 'cards', v_cards, 'group_teams', v_groups));
   return jsonb_build_object('matches', v_matches, 'cards', v_cards, 'group_teams', v_groups);
 end $$;
 
@@ -540,7 +651,7 @@ begin
     'admin_futsal_set_coin_order(uuid, int)', 'admin_futsal_match_reopen(uuid)', 'admin_futsal_match_delete(uuid)', 'futsal_match_finish(uuid, text, text)',
     'futsal_matches_list()', 'futsal_standings()', 'futsal_sanctions()',
     'futsal_card_add(uuid, bigint, text)', 'futsal_card_remove(bigint)', 'futsal_roster(uuid, uuid)',
-    'admin_futsal_reset()', 'futsal_teams()'
+    'admin_futsal_reset()', 'admin_futsal_delete_all()', 'futsal_teams()', 'admin_futsal_generate_knockout()'
   ] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);

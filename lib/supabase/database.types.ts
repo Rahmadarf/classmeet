@@ -1695,6 +1695,8 @@ export type Database = {
       }
       admin_futsal_import_schedule: { Args: { p_rows: Json }; Returns: Json }
       admin_futsal_reset: { Args: never; Returns: Json }
+      admin_futsal_delete_all: { Args: never; Returns: Json }
+      admin_futsal_generate_knockout: { Args: never; Returns: Json }
       admin_futsal_set_coin_order: { Args: { p_order: number | null; p_team: string }; Returns: undefined }
       admin_futsal_match_delete: { Args: { p_match: string }; Returns: undefined }
       admin_futsal_match_reopen: { Args: { p_match: string }; Returns: undefined }

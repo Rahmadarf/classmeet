@@ -140,7 +140,7 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
   const p = row.payload;
   const team = lookup.teams[str(p.team_id)] ?? "tim";
   const post = lookup.posts[str(p.post_id)] ?? "pos";
-  const duel = `${lookup.teams[str(p.team_a)] ?? "tim A"} vs ${lookup.teams[str(p.team_b)] ?? "tim B"}`;
+  const duel = `${lookup.teams[str(p.team_a)] ?? "tim Home"} vs ${lookup.teams[str(p.team_b)] ?? "tim Away"}`;
   switch (row.action) {
     case "payout_awarded":
       return `${team} ${signed(num(p.amount))} dari ${post}`;
@@ -319,8 +319,12 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
     case "gamble_round_voided":
       return `Ronde Remember Card dibatalkan di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.refunded))} dikembalikan · alasan: ${str(p.reason)}`;
     // Futsal (scripts/sql/futsal.sql). Payload hanya memuat id (tim, pertandingan, pemain), tidak pernah nama pemain.
+    case "futsal_generate_knockout":
+      return str(p.stage) === "final" ? "Final dan perebutan juara 3 dibuat otomatis dari hasil semifinal" : "Semifinal dibuat otomatis dari klasemen fase grup";
     case "futsal_reset":
-      return `Futsal di-reset: ${num(p.matches)} pertandingan, ${num(p.cards)} kartu, dan ${num(p.group_teams)} tim di grup dihapus`;
+      return `Futsal di-reset: ${num(p.matches)} hasil pertandingan dikembalikan ke terjadwal, ${num(p.cards)} kartu dan ${num(p.knockout)} babak gugur dihapus (jadwal dan grup tetap)`;
+    case "futsal_delete_all":
+      return `Semua data futsal dihapus: ${num(p.matches)} pertandingan, ${num(p.cards)} kartu, dan ${num(p.group_teams)} tim di grup`;
     case "futsal_match_create":
       return `Pertandingan futsal dibuat: ${duel}`;
     case "futsal_match_delete":
@@ -330,10 +334,10 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
     case "futsal_match_reopen":
       return `Pertandingan futsal dibuka ulang untuk koreksi (${duel})`;
     case "futsal_goal":
-      return `Futsal ${duel}: gol ${num(p.delta) > 0 ? "+1" : "−1"} untuk ${str(p.side) === "a" ? "tim A" : "tim B"} (jadi ${num(p.goals)})`;
+      return `Futsal ${duel}: gol ${num(p.delta) > 0 ? "+1" : "−1"} untuk ${str(p.side) === "a" ? "tim Home" : "tim Away"} (jadi ${num(p.goals)})`;
     case "futsal_match_finish": {
       const result = str(p.result);
-      return `Futsal selesai ${duel} ${num(p.goals_a)}–${num(p.goals_b)} (${result === "draw" ? "seri" : result === "a" ? "tim A menang" : "tim B menang"})`;
+      return `Futsal selesai ${duel} ${num(p.goals_a)}–${num(p.goals_b)} (${result === "draw" ? "seri" : result === "a" ? "Home menang" : "Away menang"})`;
     }
     case "futsal_card_add":
       return `Futsal ${duel}: kartu ${str(p.kind) === "red" ? (p.second_yellow === true ? "merah (kuning kedua)" : "merah") : "kuning"} untuk pemain ${lookup.teams[str(p.team_id)] ?? "tim"}`;

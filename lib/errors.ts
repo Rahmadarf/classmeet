@@ -114,6 +114,12 @@ const MESSAGES: Record<string, string> = {
   wo_mismatch: "Tim yang WO harus tim yang kalah menurut skor (juknis: skor 0–3 untuk tim WO). Cek skor atau pilihan WO.",
   invalid_phase: "Tahap pertandingan tidak dikenal (grup, semifinal, juara 3, atau final).",
   member_suspended: "Pemain ini skorsing (kena kartu merah di pertandingan sebelumnya) dan tidak boleh main di pertandingan ini. Pilih pemain lain.",
+  group_not_finished: "Fase grup belum selesai. Selesaikan semua pertandingan grup dulu.",
+  group_not_ready: "Butuh dua grup (A dan B), masing-masing minimal 2 tim. Impor jadwal fase grup dulu.",
+  tie_unresolved: "Ada tim yang sama persis di peringkat 1–2 atau 2–3 (poin, selisih gol, kartu). Isi urutan lempar koin dulu di kartu Lempar koin.",
+  knockout_exists: "Semifinal dan final sudah dibuat.",
+  semifinal_not_finished: "Kedua semifinal harus selesai dulu sebelum final dan juara 3 dibuat.",
+  knockout_draw: "Babak gugur harus ada pemenang. Tambahkan gol adu penalti ke skor (mis. 3–2), lalu Selesai.",
   remove_red_first: "Kuning ini sudah menjadi dasar kartu merah (kuning kedua). Hapus kartu merahnya dulu.",
 };
 

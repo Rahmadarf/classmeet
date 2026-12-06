@@ -67,7 +67,7 @@ export function buildFutsalPreview(): FutsalBoard {
     matches: [live, next],
     groups: rankGroups([
       row("c", "Air Panas", { won: 2, gf: 4, ga: 1, gd: 3, points: 6 }),
-      row("d", "Asli Lawu", { drawn: 1, lost: 1, gf: 2, ga: 3, gd: -1, points: 1, red: 1, fairPlay: 3 }),
+      row("d", "Asli Lawu", { drawn: 1, lost: 1, gf: 2, ga: 3, gd: -1, points: 1, red: 1, fairPlay: 1 }),
       row("a", "Angkatan Bersenjata RI", { won: 1, lost: 1, gf: 3, ga: 2, gd: 1, points: 3, yellow: 1, fairPlay: 1 }),
       row("b", "Parade Sepur", { drawn: 1, lost: 1, gf: 1, ga: 3, gd: -2, points: 1 }),
     ]),

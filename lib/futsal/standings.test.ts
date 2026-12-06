@@ -10,6 +10,7 @@ import {
   mapTeamOptions,
   matchTitle,
   pointsFor,
+  qualifiers,
   rankGroups,
   rankStandings,
   resultFromScore,
@@ -53,10 +54,11 @@ describe("resultFromScore dan pointsFor", () => {
 });
 
 describe("fairPlay", () => {
-  it("kuning 1, merah 3", () => {
+  it("tiap kartu dihitung 1 (merah juga 1): kolom Kartu = jumlah kartu", () => {
     expect(fairPlay(0, 0)).toBe(0);
     expect(fairPlay(2, 0)).toBe(2);
-    expect(fairPlay(1, 1)).toBe(4);
+    expect(fairPlay(1, 1)).toBe(2);
+    expect(fairPlay(0, 1)).toBe(1);
   });
 });
 
@@ -66,17 +68,17 @@ describe("rankStandings", () => {
     expect(r.map((x) => x.name)).toEqual(["A", "B", "C"]);
     expect(r.map((x) => x.rank)).toEqual([1, 2, 3]);
   });
-  it("poin sama: gol memasukkan (produktivitas) menentukan, bukan selisih gol", () => {
+  it("poin sama: selisih gol (gol masuk - gol kemasukan) menentukan, bukan jumlah gol masuk", () => {
     const r = rankStandings([
-      row("Rapat", { points: 4, gf: 3, ga: 0, gd: 3 }),
       row("Produktif", { points: 4, gf: 7, ga: 6, gd: 1 }),
+      row("Rapat", { points: 4, gf: 3, ga: 0, gd: 3 }),
     ]);
-    expect(r.map((x) => x.name)).toEqual(["Produktif", "Rapat"]);
+    expect(r.map((x) => x.name)).toEqual(["Rapat", "Produktif"]);
   });
-  it("poin dan gol sama: kartu lebih sedikit (fair play) di atas", () => {
+  it("poin dan selisih gol sama: kartu lebih sedikit (fair play) di atas", () => {
     const r = rankStandings([
-      row("Kasar", { points: 3, gf: 2, yellow: 1, red: 1, fairPlay: 4 }),
-      row("Sopan", { points: 3, gf: 2, yellow: 1, fairPlay: 1 }),
+      row("Kasar", { points: 3, gd: 2, yellow: 1, red: 1, fairPlay: 4 }),
+      row("Sopan", { points: 3, gd: 2, yellow: 1, fairPlay: 1 }),
     ]);
     expect(r.map((x) => x.name)).toEqual(["Sopan", "Kasar"]);
     expect(r.map((x) => x.rank)).toEqual([1, 2]);
@@ -84,19 +86,15 @@ describe("rankStandings", () => {
   it("sama persis: berbagi peringkat (1, 2, 2, 4) dan urut nama", () => {
     const r = rankStandings([
       row("D", { points: 0 }),
-      row("C", { points: 3, gf: 2 }),
-      row("B", { points: 3, gf: 2 }),
-      row("A", { points: 6, gf: 4 }),
+      row("C", { points: 3, gd: 2 }),
+      row("B", { points: 3, gd: 2 }),
+      row("A", { points: 6, gd: 4 }),
     ]);
     expect(r.map((x) => x.name)).toEqual(["A", "B", "C", "D"]);
     expect(r.map((x) => x.rank)).toEqual([1, 2, 2, 4]);
   });
-  it("poin sama: selisih gol TIDAK menentukan, gol masuk yang menentukan", () => {
-    const r = rankStandings([row("SelisihBesar", { points: 3, gf: 2, ga: 0, gd: 2 }), row("GolBanyak", { points: 3, gf: 5, ga: 4, gd: 1 })]);
-    expect(r.map((x) => x.name)).toEqual(["GolBanyak", "SelisihBesar"]);
-  });
   it("sama persis: urutan lempar koin menentukan, kecil dahulu, kosong terakhir", () => {
-    const r = rankStandings([row("Z", { points: 3, gf: 2, coinOrder: null }), row("B", { points: 3, gf: 2, coinOrder: 2 }), row("A", { points: 3, gf: 2, coinOrder: 1 })]);
+    const r = rankStandings([row("Z", { points: 3, gd: 2, coinOrder: null }), row("B", { points: 3, gd: 2, coinOrder: 2 }), row("A", { points: 3, gd: 2, coinOrder: 1 })]);
     expect(r.map((x) => x.name)).toEqual(["A", "B", "Z"]);
     expect(r.map((x) => x.rank)).toEqual([1, 2, 3]);
   });
@@ -146,7 +144,7 @@ describe("pemetaan jsonb", () => {
       { team_id: "a", name: "A", played: 2, won: 1, drawn: 1, lost: 0, gf: 5, ga: 3, gd: 2, points: 4, yellow: 2, red: 1 },
       { name: "tanpa id" },
     ]);
-    expect(r).toMatchObject({ teamId: "a", points: 4, gd: 2, yellow: 2, red: 1, fairPlay: 5 });
+    expect(r).toMatchObject({ teamId: "a", points: 4, gd: 2, yellow: 2, red: 1, fairPlay: 3 });
   });
   it("mapPlayerCards dan mapRoster", () => {
     expect(mapPlayerCards([{ member_id: 3, player: "Sari", team_id: "a", team_name: "Tim A", yellow: 1, red: 0 }])).toEqual([
@@ -176,8 +174,8 @@ describe("rankGroups dan bantuan klasemen grup", () => {
     expect(groupTitle("A")).toBe("Klasemen Grup A");
     expect(groupTitle(null)).toBe("Klasemen");
   });
-  it("coinTossGroups menemukan tim yang sama persis pada poin, gol masuk, dan fair play", () => {
-    const ranked = rankStandings([row("A", { points: 3, gf: 2 }), row("B", { points: 3, gf: 2 }), row("C", { points: 3, gf: 1 })]);
+  it("coinTossGroups menemukan tim yang sama persis pada poin, selisih gol, dan fair play", () => {
+    const ranked = rankStandings([row("A", { points: 3, gd: 2 }), row("B", { points: 3, gd: 2 }), row("C", { points: 3, gd: 1 })]);
     expect(coinTossGroups(ranked).map((g) => g.map((r) => r.name))).toEqual([["A", "B"]]);
     expect(coinTossGroups(rankStandings([row("A", { points: 1 }), row("B", { points: 2 })]))).toEqual([]);
   });
@@ -227,5 +225,15 @@ describe("mapTeamOptions", () => {
       { id: "b", name: "Tim 10", grp: null },
     ]);
     expect(mapTeamOptions(null)).toEqual([]);
+  });
+});
+
+describe("qualifiers", () => {
+  it("posisi 1 dan 2 lolos setelah ada pertandingan selesai; sebelumnya tidak ada penanda", () => {
+    const rows = rankStandings([row("A", { points: 6 }), row("B", { points: 4 }), row("C", { points: 1 })]);
+    expect(qualifiers(rows)).toEqual(["first", "second", null]);
+    const fresh = rankStandings([row("A", { played: 0 }), row("B", { played: 0 })]);
+    expect(qualifiers(fresh)).toEqual([null, null]);
+    expect(qualifiers([])).toEqual([]);
   });
 });

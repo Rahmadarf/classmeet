@@ -21,16 +21,8 @@ async function Preview() {
   await connection();
   return (
     <QueryProvider>
-      <GuardShell name="PIC contoh" postLabel="Lomba 1" subtitle="PIC Lomba" scanHref="/pic/scan" futsalHref="/pic/futsal">
-        <PicFutsalBoard
-          initial={buildFutsalPreview()}
-          teams={[
-            { id: "a", name: "Angkatan Bersenjata RI", grp: "B" },
-            { id: "b", name: "Parade Sepur", grp: "B" },
-            { id: "c", name: "Air Panas", grp: "A" },
-          ]}
-          live={false}
-        />
+      <GuardShell name="PIC contoh" postLabel="Lomba 1" subtitle="PIC Lomba" scanHref="/pic/scan" futsalHref="/pic/futsal" jadwalHref="/pic/futsal/jadwal">
+        <PicFutsalBoard initial={buildFutsalPreview()} live={false} />
       </GuardShell>
     </QueryProvider>
   );

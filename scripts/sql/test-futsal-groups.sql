@@ -3,7 +3,7 @@
 -- Syarat: futsal.sql dan futsal-groups.sql sudah dimuat; ada minimal satu admin.
 -- Yang dibuktikan: impor jadwal (grup A/B dari baris tahap, placeholder dilewati, nama tim tidak dikenal menolak semuanya, idempoten, pertandingan yang sudah
 -- mulai tidak ditimpa, hanya admin); klasemen dipisah per grup; WO (skor 0-3, poin -1, kolom WO, kekalahan WO tidak masuk Kalah, tim WO harus yang kalah);
--- reset semua (admin saja, tim/pemain tetap); sanksi uang per kartu (kuning, kuning kedua, merah; admin saja); semifinal/final tidak mengubah klasemen grup; urutan poin -> gol masuk (bukan selisih) -> kartu -> lempar koin; satu tim satu grup; buka ulang menghapus WO.
+-- reset hasil (admin saja; jadwal, grup, tim, dan pemain tetap); sanksi uang per kartu (kuning, kuning kedua, merah; admin saja); semifinal/final tidak mengubah klasemen grup; urutan poin -> gol masuk (bukan selisih) -> kartu -> lempar koin; satu tim satu grup; buka ulang menghapus WO.
 begin;
 set client_min_messages = notice;
 
@@ -145,11 +145,11 @@ begin
   perform pg_temp.expect_err(format('select admin_futsal_match_create(%L, %L, null, null, %L, %L)', c_a1, c_b1, 'final', 'A'), 'invalid_input');
   perform pg_temp.expect_err(format('select admin_futsal_match_create(%L, %L, null, null, %L, %L)', c_a1, c_b1, 'group', 'B'), 'group_conflict');
 
-  -- ---------------- urutan: poin -> gol masuk (bukan selisih) -> kartu -> koin ----------------
+  -- ---------------- urutan: poin -> selisih gol (bukan gol masuk) -> kartu -> koin ----------------
   delete from futsal_cards where true;
   delete from futsal_matches where true;
   delete from futsal_group_teams where true;
-  -- dua tim grup A poin sama: Bravo 1 menang 3-2 (gol masuk 3, selisih +1), Charlie 1 menang 1-0 (gol masuk 1, selisih +1)... disusun langsung
+  -- dua tim grup A poin sama: Bravo menang 3-0 atas Alfa dan seri dengan Charlie; Charlie menang 1-0 atas Alfa (disusun di bawah)
   perform admin_futsal_import_schedule($j$[
     {"no":1,"stage":"Grup A","home":"Zz Alfa","away":"Zz Bravo"},
     {"no":2,"stage":"Grup A","home":"Zz Charlie","away":"Zz Alfa"},
@@ -158,21 +158,24 @@ begin
   perform pg_temp.play(pg_temp.match_by_no(1), 0, 3);   -- Bravo menang 3-0 atas Alfa
   perform pg_temp.play(pg_temp.match_by_no(2), 1, 0);   -- Charlie menang 1-0 atas Alfa
   perform pg_temp.play(pg_temp.match_by_no(3), 0, 0);   -- Bravo-Charlie seri
-  -- Bravo: 4 poin gol masuk 3; Charlie: 4 poin gol masuk 1; Alfa 0
-  perform pg_temp.ok(pg_temp.pos_of(c_a2) = 0 and pg_temp.pos_of(c_a3) = 1 and pg_temp.pos_of(c_a1) = 2, 'poin sama: gol masuk terbanyak di atas (Bravo, Charlie, Alfa)');
-  -- Charlie unggul bila kartu Bravo lebih banyak dan gol masuk sama? gol masuk beda, jadi kartu tidak menentukan
+  -- Bravo: 4 poin selisih +3; Charlie: 4 poin selisih +1; Alfa 0
+  perform pg_temp.ok(pg_temp.pos_of(c_a2) = 0 and pg_temp.pos_of(c_a3) = 1 and pg_temp.pos_of(c_a1) = 2, 'poin sama: selisih gol terbesar di atas (Bravo +3, Charlie +1, Alfa)');
+  -- gol masuk lebih banyak TIDAK menang atas selisih: Charlie jadi 5-4 (gol masuk 5, selisih +1) vs Bravo (gol masuk 3, selisih +3)
+  update futsal_matches set goals_a = 5, goals_b = 4 where match_no = 2;
+  perform pg_temp.ok(pg_temp.pos_of(c_a2) = 0 and pg_temp.pos_of(c_a3) = 1, 'selisih gol mengalahkan gol masuk (Bravo +3 di atas Charlie gol masuk 5 selisih +1)');
+  update futsal_matches set goals_a = 1, goals_b = 0 where match_no = 2;
   v_m := pg_temp.match_by_no(3);
   perform admin_futsal_match_reopen(v_m);
   insert into futsal_cards (match_id, team_id, member_id, kind) values (v_m, c_a2, p_a1, 'yellow');   -- kartu langsung (anggota tidak dicek di sini)
   perform futsal_match_finish(v_m, 'draw');
-  perform pg_temp.ok(pg_temp.pos_of(c_a2) = 0, 'gol masuk didahulukan sebelum kartu (Bravo tetap di atas walau kena kartu)');
-  -- samakan gol masuk: ubah skor match 1 jadi 1-0 untuk Bravo (gol masuk 1 = Charlie), kartu menentukan
+  perform pg_temp.ok(pg_temp.pos_of(c_a2) = 0, 'selisih gol didahulukan sebelum kartu (Bravo tetap di atas walau kena kartu)');
+  -- samakan selisih gol: ubah skor match 1 jadi 1-0 untuk Bravo (selisih +1 = Charlie), kartu menentukan
   v_m := pg_temp.match_by_no(1);
   perform admin_futsal_match_reopen(v_m);
   perform futsal_goal(v_m, 'b', -1); perform futsal_goal(v_m, 'b', -1);
   perform futsal_match_finish(v_m, 'b');
-  -- Bravo: 4 poin, gol masuk 1, kartu kuning (1); Charlie: 4 poin, gol masuk 1, kartu 0
-  perform pg_temp.ok(pg_temp.pos_of(c_a3) = 0 and pg_temp.pos_of(c_a2) = 1, 'poin dan gol masuk sama: kartu tersedikit di atas (Charlie di atas Bravo)');
+  -- Bravo: 4 poin, selisih +1, kartu kuning (1); Charlie: 4 poin, selisih +1, kartu 0
+  perform pg_temp.ok(pg_temp.pos_of(c_a3) = 0 and pg_temp.pos_of(c_a2) = 1, 'poin dan selisih gol sama: kartu tersedikit di atas (Charlie di atas Bravo)');
   -- sama persis: urutan koin
   delete from futsal_cards where true;
   perform pg_temp.as_user(c_pic);
@@ -206,7 +209,7 @@ begin
   perform pg_temp.expect_err(format('select admin_futsal_match_delete(%L)', pg_temp.match_by_no(2)), 'forbidden');
   perform pg_temp.as_user(c_pic);
 
-  -- ---------------- aturan merah: kuning kedua = merah, -1 poin (fase grup saja), skorsing 1 pertandingan, pemutihan di final ----------------
+  -- ---------------- aturan merah: kuning kedua = merah, TIDAK mempengaruhi poin, skorsing 1 pertandingan, pemutihan di final ----------------
   perform pg_temp.as_user(v_admin);
   delete from futsal_cards where true;
   delete from futsal_matches where true;
@@ -225,14 +228,14 @@ begin
   perform futsal_goal(v_m, 'a', 1);
   v_r := futsal_card_add(v_m, p_a1, 'red');
   perform pg_temp.ok(v_r->>'kind' = 'red' and not (v_r->>'second_yellow')::boolean, 'merah langsung tetap merah (bukan dari kuning kedua)');
-  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = -1, 'merah di fase grup: tim -1 poin seketika');
+  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 0 and (pg_temp.row_of(c_a1)->>'red')::int = 1, 'merah di fase grup TIDAK mengurangi poin (tetap 0) tapi tercatat sebagai kartu');
   perform pg_temp.ok((select goals_a = 1 and goals_b = 0 from futsal_matches where id = v_m), 'merah tidak mengubah skor');
   perform pg_temp.ok((select jsonb_array_length(e->'suspended') from jsonb_array_elements(futsal_matches_list()) e where e->>'id' = pg_temp.match_by_no(2)::text) = 1,
                      'pemain merah tercantum skorsing di pertandingan berikutnya timnya (#2)');
   perform pg_temp.ok((select jsonb_array_length(e->'suspended') from jsonb_array_elements(futsal_matches_list()) e where e->>'id' = pg_temp.match_by_no(3)::text) = 0,
                      'pertandingan lain (Bravo vs Charlie) tidak terkait skorsing Alfa');
   perform futsal_match_finish(v_m, 'a');
-  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 2, 'menang 3 poin - 1 merah = 2');
+  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 3, 'menang 3 poin, merah tidak mengurangi (tetap 3)');
   -- match 2: Alfa Satu skorsing; Alfa Dua boleh
   v_m := pg_temp.match_by_no(2);
   perform futsal_match_start(v_m);
@@ -249,10 +252,10 @@ begin
   v_r := futsal_card_add(v_m, p_a1, 'yellow');
   perform pg_temp.ok(v_r->>'kind' = 'yellow', 'setelah satu pertandingan, pemain boleh main lagi (kartu bisa dicatat)');
   -- kuning kedua Alfa Dua di semifinal -> merah turunan; tidak ada pengurangan poin (bukan fase grup)
-  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 3, 'poin Alfa sebelum kartu semifinal: 2 + seri 1 = 3');
+  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 4, 'poin Alfa sebelum kartu semifinal: 3 + seri 1 = 4');
   v_r := futsal_card_add(v_m, v_n2, 'yellow');
   perform pg_temp.ok(v_r->>'kind' = 'red' and (v_r->>'second_yellow')::boolean, 'kuning kedua di semifinal menjadi merah');
-  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 3 and (pg_temp.row_of(c_a1)->>'red')::int = 1, 'merah di semifinal TIDAK mengurangi poin dan tidak masuk klasemen grup');
+  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 4 and (pg_temp.row_of(c_a1)->>'red')::int = 1, 'merah di semifinal tidak mengubah poin dan tidak masuk klasemen grup');
   v_n := (v_r->>'id')::bigint;
   perform pg_temp.expect_err(format('select futsal_card_remove(%s)', (select id from futsal_cards where member_id = v_n2 and kind = 'yellow' and match_id = pg_temp.match_by_no(2))), 'match_not_live');
   perform futsal_goal(v_m, 'a', 1);
@@ -267,7 +270,7 @@ begin
   v_r := futsal_card_add(v_m, v_n2, 'yellow');
   perform pg_temp.ok(v_r->>'kind' = 'red' and (v_r->>'second_yellow')::boolean, 'final: kuning kedua di final tetap menjadi merah');
   perform pg_temp.expect_err(format('select futsal_card_add(%L, %s, %L)', v_m, v_n2, 'yellow'), 'member_sent_off');
-  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 3, 'merah di final tidak mengurangi poin klasemen grup');
+  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'points')::int = 4, 'merah di final tidak mengubah poin klasemen grup');
   -- hapus kuning pertama final ditolak selama merah turunannya ada
   perform pg_temp.expect_err(format('select futsal_card_remove(%s)', (select id from futsal_cards where match_id = v_m and kind = 'yellow')), 'remove_red_first');
   -- sanksi: kuning biasa 3 (Alfa Satu semifinal, Alfa Dua #2, Alfa Dua final), kuning kedua 2 (semifinal dan final), merah langsung 1 (#1)
@@ -296,21 +299,114 @@ begin
   perform pg_temp.ok((select count(*) from jsonb_array_elements(futsal_sanctions()) e where (e->>'team_id')::uuid = c_a2) = 0, 'tim tanpa kartu tidak muncul di sanksi');
   perform pg_temp.ok(not has_function_privilege('anon', 'public.futsal_sanctions()', 'execute'), 'anon tidak bisa membaca sanksi');
 
-  -- ---------------- reset semua pertandingan ----------------
+  -- ---------------- bracket otomatis: semifinal silang, final, juara 3 ----------------
+  perform pg_temp.as_user(v_admin);
+  delete from futsal_cards where true;
+  delete from futsal_matches where true;
+  delete from futsal_group_teams where true;
+  perform admin_futsal_import_schedule($j$[
+    {"no":1,"stage":"Grup A","home":"Zz Alfa","away":"Zz Bravo"},
+    {"no":2,"stage":"Grup A","home":"Zz Alfa","away":"Zz Charlie"},
+    {"no":3,"stage":"Grup A","home":"Zz Bravo","away":"Zz Charlie"},
+    {"no":4,"stage":"Grup B","home":"Zz Delta","away":"Zz Echo"}
+  ]$j$);
+  perform pg_temp.expect_err('select admin_futsal_generate_knockout()', 'group_not_finished');
+  perform pg_temp.as_user(c_pic);
+  perform pg_temp.expect_err('select admin_futsal_generate_knockout()', 'forbidden');
+  perform pg_temp.as_user(v_admin);
+  perform pg_temp.play(pg_temp.match_by_no(1), 3, 0);   -- Alfa 3-0 Bravo
+  perform pg_temp.play(pg_temp.match_by_no(2), 2, 0);   -- Alfa 2-0 Charlie
+  perform pg_temp.play(pg_temp.match_by_no(3), 1, 0);   -- Bravo 1-0 Charlie
+  perform pg_temp.expect_err('select admin_futsal_generate_knockout()', 'group_not_finished');   -- grup B belum selesai
+  perform pg_temp.play(pg_temp.match_by_no(4), 2, 1);   -- Delta 2-1 Echo
+  v_r := admin_futsal_generate_knockout();
+  perform pg_temp.ok(v_r->>'stage' = 'semifinal' and (v_r->>'created')::int = 2, 'semifinal dibuat dari klasemen fase grup');
+  perform pg_temp.ok((select team_a = c_a1 and team_b = c_b2 and phase = 'semifinal' and match_no = 21 and slot = '10.35 - 10.47' and label = 'Semifinal 1' from futsal_matches where match_no = 21),
+                     'SF1 = juara Grup A (Alfa, Home) vs runner-up Grup B (Echo, Away), nomor 21 dan jam sesi');
+  perform pg_temp.ok((select team_a = c_b1 and team_b = c_a2 and match_no = 22 and label = 'Semifinal 2' from futsal_matches where match_no = 22),
+                     'SF2 = juara Grup B (Delta, Home) vs runner-up Grup A (Bravo, Away)');
+  perform pg_temp.expect_err('select admin_futsal_generate_knockout()', 'semifinal_not_finished');
+  -- seri di babak gugur ditolak; skor harus punya pemenang
+  v_m := pg_temp.match_by_no(21);
+  perform futsal_match_start(v_m);
+  perform futsal_goal(v_m, 'a', 1);
+  perform futsal_goal(v_m, 'b', 1);
+  perform pg_temp.expect_err(format('select futsal_match_finish(%L, %L)', v_m, 'draw'), 'knockout_draw');
+  perform futsal_goal(v_m, 'a', 1);
+  perform futsal_match_finish(v_m, 'a');                -- Alfa 2-1 Echo
+  v_m := pg_temp.match_by_no(22);
+  perform futsal_match_start(v_m);
+  perform futsal_goal(v_m, 'b', 1);
+  perform futsal_match_finish(v_m, 'b');                -- Delta 0-1 Bravo
+  v_r := admin_futsal_generate_knockout();
+  perform pg_temp.ok(v_r->>'stage' = 'final' and (v_r->>'created')::int = 2, 'final dan juara 3 dibuat sesudah kedua semifinal selesai');
+  perform pg_temp.ok((select team_a = c_a1 and team_b = c_a2 and label = 'Final' and match_no = 24 and phase = 'final' from futsal_matches where match_no = 24),
+                     'Final = pemenang SF1 (Alfa, Home) vs pemenang SF2 (Bravo, Away)');
+  perform pg_temp.ok((select team_a = c_b1 and team_b = c_b2 and label = 'Perebutan Juara 3' and match_no = 23 and phase = 'third' from futsal_matches where match_no = 23),
+                     'Juara 3 = kalah SF2 (Delta, Home) vs kalah SF1 (Echo, Away) sesuai bracket');
+  perform pg_temp.expect_err('select admin_futsal_generate_knockout()', 'knockout_exists');
+  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'played')::int = 2, 'babak gugur tidak masuk klasemen grup (Alfa tetap main 2)');
+
+  -- seri sama persis di peringkat 1-2 harus diundi koin dulu
+  delete from futsal_cards where true;
+  delete from futsal_matches where true;
+  delete from futsal_group_teams where true;
+  perform admin_futsal_import_schedule($j$[
+    {"no":1,"stage":"Grup A","home":"Zz Alfa","away":"Zz Bravo"},
+    {"no":2,"stage":"Grup A","home":"Zz Bravo","away":"Zz Charlie"},
+    {"no":3,"stage":"Grup A","home":"Zz Charlie","away":"Zz Alfa"},
+    {"no":4,"stage":"Grup B","home":"Zz Delta","away":"Zz Echo"}
+  ]$j$);
+  perform pg_temp.play(pg_temp.match_by_no(1), 1, 0);   -- Alfa menang
+  perform pg_temp.play(pg_temp.match_by_no(2), 1, 0);   -- Bravo menang
+  perform pg_temp.play(pg_temp.match_by_no(3), 1, 0);   -- Charlie menang: ketiganya 3 poin, selisih 0
+  perform pg_temp.play(pg_temp.match_by_no(4), 2, 1);
+  perform pg_temp.expect_err('select admin_futsal_generate_knockout()', 'tie_unresolved');
+  perform admin_futsal_set_coin_order(c_a1, 1);
+  perform admin_futsal_set_coin_order(c_a2, 2);
+  perform admin_futsal_set_coin_order(c_a3, 3);
+  v_r := admin_futsal_generate_knockout();
+  perform pg_temp.ok(v_r->>'stage' = 'semifinal' and (select team_a = c_a1 and team_b = c_b2 from futsal_matches where match_no = 21), 'setelah lempar koin, semifinal dibuat (juara Alfa menurut urutan koin)');
+  perform pg_temp.ok((select count(*) from audit_log where action = 'futsal_generate_knockout') >= 2, 'pembuatan bracket tercatat di audit_log');
+
+  -- ---------------- reset hasil: jadwal dan grup tetap ----------------
+  insert into futsal_cards (match_id, team_id, member_id, kind) values (pg_temp.match_by_no(21), c_a1, p_a1, 'yellow');   -- data untuk dihapus reset
   perform pg_temp.as_user(c_pic);
   perform pg_temp.expect_err('select admin_futsal_reset()', 'forbidden');
   perform pg_temp.as_user(v_admin);
-  perform pg_temp.ok((select count(*) from futsal_matches) > 0 and (select count(*) from futsal_cards) > 0 and (select count(*) from futsal_group_teams) > 0, 'sebelum reset ada pertandingan, kartu, dan grup');
   perform admin_futsal_set_coin_order(c_a1, 1);
+  select count(*) into v_n from futsal_matches where phase = 'group';
+  perform pg_temp.ok(v_n = 4 and (select count(*) from futsal_matches where phase = 'semifinal') = 2 and (select count(*) from futsal_cards) > 0
+                     and (select count(*) from futsal_matches where status = 'finished') > 0, 'sebelum reset: 4 pertandingan grup, semifinal, kartu, dan hasil');
   v_r := admin_futsal_reset();
-  perform pg_temp.ok((v_r->>'matches')::int > 0 and (v_r->>'cards')::int > 0 and (v_r->>'group_teams')::int > 0, 'reset mengembalikan jumlah yang dihapus');
-  perform pg_temp.ok((select count(*) from futsal_matches) = 0 and (select count(*) from futsal_cards) = 0 and (select count(*) from futsal_group_teams) = 0, 'reset menghapus semua pertandingan, kartu, dan grup (termasuk urutan koin)');
-  perform pg_temp.ok(jsonb_array_length(futsal_standings()) = 0 and jsonb_array_length(futsal_matches_list()) = 0, 'klasemen dan daftar pertandingan kosong setelah reset');
+  perform pg_temp.ok((v_r->>'matches')::int = 4 and (v_r->>'cards')::int > 0 and (v_r->>'knockout')::int = 2, 'reset mengembalikan jumlah (4 hasil dikembalikan, kartu dihapus, 2 babak gugur dihapus)');
+  perform pg_temp.ok((select count(*) from futsal_matches) = 4 and (select count(*) from futsal_matches where phase = 'group') = 4, 'jadwal pertandingan fase grup TETAP ada (tidak dihapus)');
+  perform pg_temp.ok(not exists (select 1 from futsal_matches where status <> 'scheduled' or goals_a <> 0 or goals_b <> 0 or started_at is not null or finished_at is not null or wo_side is not null),
+                     'semua pertandingan kembali terjadwal: skor 0, tanpa waktu mulai/selesai, tanpa WO');
+  perform pg_temp.ok((select team_a = c_a1 and team_b = c_a2 from futsal_matches where match_no = 1), 'tim Home/Away dan nomor match tidak berubah');
+  perform pg_temp.ok((select count(*) from futsal_cards) = 0 and not exists (select 1 from futsal_matches where phase <> 'group'), 'kartu dan babak gugur dihapus');
+  perform pg_temp.ok((select count(*) from futsal_group_teams) = 5 and not exists (select 1 from futsal_group_teams where coin_order is not null), 'grup tetap, urutan lempar koin dikosongkan');
+  perform pg_temp.ok((pg_temp.row_of(c_a1)->>'played')::int = 0 and (pg_temp.row_of(c_a1)->>'points')::int = 0 and jsonb_array_length(futsal_standings()) = 5, 'klasemen kembali 0 tapi semua tim tetap tampil');
   perform pg_temp.ok((select count(*) from teams where id in (c_a1, c_a2, c_a3)) = 3 and exists (select 1 from team_members where team_id = c_a1), 'tim dan pemain tidak ikut terhapus');
-  perform pg_temp.ok((select payload->>'matches' from audit_log where action = 'futsal_reset' order by id desc limit 1) is not null, 'reset tercatat di audit_log');
-  -- impor lagi setelah reset berjalan normal
+  perform pg_temp.ok((select payload->>'matches' from audit_log where action = 'futsal_reset' order by id desc limit 1) = '4', 'reset tercatat di audit_log');
+  -- bisa dimainkan lagi, dan impor jadwal lagi hanya memperbarui
+  perform futsal_match_start(pg_temp.match_by_no(1));
+  perform pg_temp.ok((select status from futsal_matches where match_no = 1) = 'live', 'pertandingan setelah reset bisa dimulai lagi');
+  v_r := admin_futsal_import_schedule('[{"no":2,"stage":"Grup A","home":"Zz Alfa","away":"Zz Bravo"}]');
+  perform pg_temp.ok((v_r->>'created')::int = 0 and (v_r->>'updated')::int = 1, 'impor ulang sesudah reset memperbarui jadwal, tidak menggandakan');
+
+  -- ---------------- hapus semua: mulai dari nol ----------------
+  perform pg_temp.as_user(c_pic);
+  perform pg_temp.expect_err('select admin_futsal_delete_all()', 'forbidden');
+  perform pg_temp.as_user(v_admin);
+  v_r := admin_futsal_delete_all();
+  perform pg_temp.ok((v_r->>'matches')::int = 4 and (v_r->>'group_teams')::int = 5, 'hapus semua mengembalikan jumlah (4 pertandingan, 5 tim di grup)');
+  perform pg_temp.ok((select count(*) from futsal_matches) = 0 and (select count(*) from futsal_cards) = 0 and (select count(*) from futsal_group_teams) = 0, 'hapus semua: pertandingan, kartu, dan grup hilang');
+  perform pg_temp.ok(jsonb_array_length(futsal_standings()) = 0 and jsonb_array_length(futsal_matches_list()) = 0, 'klasemen dan daftar pertandingan kosong');
+  perform pg_temp.ok((select count(*) from teams where id in (c_a1, c_a2, c_a3)) = 3 and exists (select 1 from team_members where team_id = c_a1), 'tim dan pemain tidak ikut terhapus');
+  perform pg_temp.ok((select count(*) from audit_log where action = 'futsal_delete_all') >= 1, 'hapus semua tercatat di audit_log');
   v_r := admin_futsal_import_schedule('[{"no":1,"stage":"Grup A","home":"Zz Alfa","away":"Zz Bravo"}]');
-  perform pg_temp.ok((v_r->>'created')::int = 1, 'impor jadwal lagi sesudah reset berjalan normal');
+  perform pg_temp.ok((v_r->>'created')::int = 1, 'impor jadwal lagi sesudah hapus semua berjalan normal');
 
   -- ---------------- hak anon ----------------
   perform pg_temp.ok(not has_function_privilege('anon', 'public.admin_futsal_import_schedule(jsonb)', 'execute'), 'anon tidak bisa mengimpor jadwal');

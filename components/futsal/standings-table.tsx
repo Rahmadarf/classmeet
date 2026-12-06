@@ -1,10 +1,38 @@
 import { DataTable } from "@/components/ui/data-table";
-import { groupTitle, type RankedStanding, type StandingGroup } from "@/lib/futsal/standings";
+import {
+  groupTitle,
+  qualifiers,
+  type Qualifier,
+  type RankedStanding,
+  type StandingGroup,
+} from "@/lib/futsal/standings";
+import { cn } from "@/lib/utils";
+import { CardTally } from "@/components/futsal/card-tally";
+
+/** Penanda lolos semifinal seperti di sheet: posisi 1 oranye, posisi 2 hijau (teks "lolos" untuk pembaca layar dan non-warna). */
+function RankCell({ rank, q, className }: { rank: number; q: Qualifier; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-grid size-7 place-items-center rounded-md text-base font-bold",
+        q === "first"
+          ? "bg-accent/30 text-accent-text"
+          : q === "second"
+            ? "bg-ok/25 text-ok-text"
+            : "text-ink-muted",
+        className,
+      )}
+    >
+      {rank}
+      {q ? <span className="sr-only"> lolos semifinal</span> : null}
+    </span>
+  );
+}
 
 /**
  * Klasemen futsal untuk admin dan PIC, satu tabel per grup (A, B). Kolom mengikuti sheet panitia: Main, Menang, Seri, Kalah, WO, Gol Masuk, Gol Kemasukan,
- * Selisih Gol, Kartu, Poin. Urutan: poin → gol masuk → kartu tersedikit → lempar koin; selisih gol hanya informasi. Kolom Kartu = nilai fair play
- * (kuning 1, merah 3; lebih kecil lebih baik), jumlah kuning/merah ditulis kecil di sebelahnya.
+ * Selisih Gol, Kartu, Poin. Urutan: poin → selisih gol → kartu tersedikit → lempar koin. Kolom Kartu = nilai fair play
+ * (jumlah kartu: kuning dan merah masing-masing 1; lebih sedikit lebih baik), jumlah kuning/merah ditulis kecil di sebelahnya.
  */
 export function StandingsTable({ groups }: { groups: StandingGroup[] }) {
   const filled = groups.filter((g) => g.rows.length > 0);
@@ -22,15 +50,13 @@ export function StandingsTable({ groups }: { groups: StandingGroup[] }) {
           </div>
         </section>
       ))}
-      <p className="text-ink-muted text-sm">
-        Urutan: poin → gol masuk (produktivitas) → kartu tersedikit (kuning 1, merah 3) → lempar koin. Menang 3, seri 1, kalah 0, WO −1, kartu merah −1 (fase grup; kuning kedua = merah; skor tetap). Selisih gol hanya informasi.
-      </p>
     </div>
   );
 }
 
 /** Ponsel: daftar ringkas (peringkat, tim + rincian, Main, GM, selisih, poin) tanpa gulir mendatar. */
 function CompactStandings({ rows, caption }: { rows: RankedStanding[]; caption: string }) {
+  const qs = qualifiers(rows);
   const cols = "grid-cols-[24px_minmax(0,1fr)_34px_34px_40px_40px]";
   return (
     <div className="sm:hidden">
@@ -46,9 +72,12 @@ function CompactStandings({ rows, caption }: { rows: RankedStanding[]; caption: 
         <span className="text-right">Poin</span>
       </div>
       <ol aria-label={caption} className="flex flex-col gap-1.5">
-        {rows.map((r) => (
-          <li key={r.teamId} className={`bg-field rounded-row grid items-center gap-x-1.5 px-2 py-2 tabular-nums ${cols}`}>
-            <span className="text-ink-muted text-base font-bold">{r.rank}</span>
+        {rows.map((r, i) => (
+          <li
+            key={r.teamId}
+            className={`bg-field rounded-row grid items-center gap-x-1.5 px-2 py-2 tabular-nums ${cols}`}
+          >
+            <RankCell rank={r.rank} q={qs[i]} />
             <div className="min-w-0">
               <p className="text-ink text-base leading-tight font-semibold break-words">{r.name}</p>
               <p className="text-ink-muted flex flex-wrap items-center gap-x-2 text-xs">
@@ -77,25 +106,51 @@ function CompactStandings({ rows, caption }: { rows: RankedStanding[]; caption: 
           </li>
         ))}
       </ol>
-      <p className="text-ink-muted mt-2 px-1 text-xs">
-        M menang · S seri · K kalah · WO kalah WO · GM gol masuk · Sel selisih · kotak kuning/merah = jumlah kartu.
-      </p>
     </div>
   );
 }
 
 function FullTable({ rows, caption }: { rows: RankedStanding[]; caption: string }) {
+  const qs = qualifiers(rows);
   return (
     <DataTable
       caption={caption}
-      head={["No", "Nama Tim", "Main", "Menang", "Seri", "Kalah", "WO", "Gol Masuk", "Gol Kemasukan", "Selisih Gol", "Kartu", "Poin"]}
+      head={[
+        "No",
+        "Nama Tim",
+        "Main",
+        "Menang",
+        "Seri",
+        "Kalah",
+        "WO",
+        "Gol Masuk",
+        "Gol Kemasukan",
+        "Selisih Gol",
+        "Kartu",
+        "Poin",
+      ]}
       widths={[44, 0, 60, 72, 56, 64, 52, 84, 104, 84, 100, 64]}
       minWidth={900}
-      align={["left", "left", "right", "right", "right", "right", "right", "right", "right", "right", "right", "right"]}
+      align={[
+        "left",
+        "left",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+      ]}
     >
-      {rows.map((r) => (
+      {rows.map((r, i) => (
         <tr key={r.teamId}>
-          <td className="text-ink-muted text-base font-bold">{r.rank}</td>
+          <td>
+            <RankCell rank={r.rank} q={qs[i]} />
+          </td>
           <td className="text-ink text-base font-semibold break-words">{r.name}</td>
           <td className="text-right tabular-nums">{r.played}</td>
           <td className="text-right tabular-nums">{r.won}</td>
@@ -106,12 +161,13 @@ function FullTable({ rows, caption }: { rows: RankedStanding[]; caption: string 
           <td className="text-right tabular-nums">{r.ga}</td>
           <td className="text-right tabular-nums">{r.gd > 0 ? `+${r.gd}` : r.gd}</td>
           <td className="text-right tabular-nums">
-            {r.fairPlay}
-            {r.yellow + r.red > 0 ? (
-              <span className="text-ink-muted ml-1 text-xs">
-                ({r.yellow}K {r.red}M)
-              </span>
-            ) : null}
+            {/* Jumlah kartu di atas, rincian per warna di bawahnya */}
+            <div className="flex flex-col items-end gap-0.5 leading-tight">
+              <span>{r.fairPlay}</span>
+              {r.yellow + r.red > 0 ? (
+                <CardTally yellow={r.yellow} red={r.red} className="text-ink-muted text-xs" />
+              ) : null}
+            </div>
           </td>
           <td className="text-ink text-right text-base font-bold tabular-nums">{r.points}</td>
         </tr>
