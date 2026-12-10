@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AssetDetail } from "@/components/market/asset-detail";
 import { AnalysisCard } from "@/components/market/analysis-card";
@@ -52,11 +53,29 @@ export type MarketInitial = {
  * sebagai pemberitahuan (`game_settings` berubah, `news_feed` baru) yang menandai query kedaluwarsa.
  * Kebenaran harga dan stok selalu dari `get_market_summary`.
  */
+/** Di bawah lebar ini daftar aset ada DI ATAS detail (satu kolom): detail perlu digulir ke layar. */
+const STACKED_QUERY = "(max-width: 1099px)";
+
+function revealDetail() {
+  if (!window.matchMedia(STACKED_QUERY).matches) return;
+  window.requestAnimationFrame(() =>
+    document.getElementById("detail-aset")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+  );
+}
+
+type TradeIntent = { assetId: string; side: "buy" | "sell"; nonce: number };
+
 export function MarketBoard({ initial }: { initial: MarketInitial }) {
   const supabase = useMemo(() => createClient(), []);
   const queryClient = useQueryClient();
   const [now, setNow] = useState(initial.nowMs);
   const [selectedId, setSelectedId] = useState(initial.selectedId);
+  // Tab awal panel untuk aset tertentu (dari tautan Portofolio); `nonce` memaksa panel dibuat ulang.
+  const [intent, setIntent] = useState<TradeIntent>({
+    assetId: initial.selectedId,
+    side: initial.initialSide,
+    nonce: 0,
+  });
 
   // Satu query untuk game, aset, kepemilikan, bangkrut, dan tawaran analisa (satu panggilan, satu snapshot database).
   const snapQ = useQuery({
@@ -109,6 +128,26 @@ export function MarketBoard({ initial }: { initial: MarketInitial }) {
     },
   ]);
 
+  // Tautan dari Portofolio (/team/market?asset=SIMBOL&side=sell). Halaman lama bisa dipertahankan Next (Activity,
+  // cacheComponents), jadi state awal tidak cukup: terapkan tiap kali parameter URL berubah atau halaman tampil lagi.
+  const searchParams = useSearchParams();
+  const wantedSymbol = searchParams.get("asset")?.toUpperCase() ?? null;
+  const wantedSide = searchParams.get("side") === "sell" ? "sell" : "buy";
+  const marketRef = useRef(market);
+  useEffect(() => {
+    marketRef.current = market; // dibaca efek di bawah tanpa menjadikan polling sebagai pemicunya
+  });
+  useEffect(() => {
+    if (!wantedSymbol) return;
+    const target = marketRef.current.find((a) => a.symbol === wantedSymbol);
+    if (!target) return;
+    setSelectedId(target.id);
+    setIntent((prev) => ({ assetId: target.id, side: wantedSide, nonce: prev.nonce + 1 }));
+    revealDetail();
+    // Parameter sudah dipakai: bersihkan supaya pilihan manual berikutnya tidak ditimpa saat halaman tampil lagi.
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [wantedSymbol, wantedSide]);
+
   const onChanged = useCallback(() => void invalidateAfterTrade(queryClient), [queryClient]);
 
   // Aset yang dilihat hilang dari daftar (bangkrut): pindah ke aset pertama.
@@ -120,11 +159,7 @@ export function MarketBoard({ initial }: { initial: MarketInitial }) {
       if (id === effectiveId) return;
       setSelectedId(id);
       // Ponsel/tablet: detail dan panel ada di bawah daftar; bawa ke sana supaya pilihan langsung terlihat.
-      if (window.matchMedia("(max-width: 1279px)").matches) {
-        window.requestAnimationFrame(() =>
-          document.getElementById("detail-aset")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-        );
-      }
+      revealDetail();
     },
     [effectiveId],
   );
@@ -140,8 +175,10 @@ export function MarketBoard({ initial }: { initial: MarketInitial }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4">
+    // ≥1100 px: papan memenuhi tinggi layar (induk menetapkan tinggi); hanya daftar aset dan kolom kanan yang
+    // menggulir di dalam dirinya, halaman tidak ikut menggulir.
+    <div className="flex flex-col gap-4 min-[1100px]:min-h-0 min-[1100px]:flex-1">
+      <div className="flex shrink-0 flex-col gap-3">
         <NewsStrip latest={latestNews} />
         <MarketStateBanner state={game.state} />
         <BankruptNotice assets={bankrupt} />
@@ -153,25 +190,38 @@ export function MarketBoard({ initial }: { initial: MarketInitial }) {
         ) : null}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[272px_minmax(0,1fr)_312px] xl:items-start">
-        <AssetList assets={market} selectedId={selected.id} onSelect={select} now={now} />
+      {/* 1 kolom (<1100 px) → daftar 300 px | kartu utama (≥1100). Kartu utama = detail + Analisa Pasar | panel
+          transaksi dalam SATU kartu: berdampingan ≥1440, bertumpuk di bawahnya (kartu menggulir sendiri ≥1100). */}
+      <div className="grid gap-5 min-[1100px]:min-h-0 min-[1100px]:flex-1 min-[1100px]:grid-cols-[300px_minmax(0,1fr)] min-[1100px]:grid-rows-[minmax(0,1fr)]">
+        <AssetList
+          assets={market}
+          selectedId={selected.id}
+          onSelect={select}
+          now={now}
+          className="min-[1100px]:h-full"
+        />
 
-        <div id="detail-aset" className="flex min-w-0 scroll-mt-4 flex-col gap-4">
-          <AssetDetail asset={selected} game={game} holding={holdings[selected.id]} />
-        </div>
+        <div className="border-line bg-card shadow-card flex min-w-0 flex-col overflow-hidden rounded-[18px] border min-[1100px]:min-h-0 min-[1100px]:overflow-y-auto min-[1440px]:flex-row min-[1440px]:overflow-hidden">
+          <div
+            id="detail-aset"
+            className="flex min-w-0 scroll-mt-4 flex-col gap-4 p-5 min-[1440px]:min-h-0 min-[1440px]:flex-[1.7_1_0] min-[1440px]:overflow-y-auto min-[1440px]:px-6 min-[1440px]:py-[22px]"
+          >
+            <AssetDetail asset={selected} game={game} holding={holdings[selected.id]} />
+            {analysis ? <AnalysisCard offer={analysis} cash={cash} onChanged={onChanged} /> : null}
+          </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          {analysis ? <AnalysisCard offer={analysis} cash={cash} onChanged={onChanged} /> : null}
-          <TradePanel
-            key={selected.id}
-            initialSide={selected.id === initial.selectedId ? initial.initialSide : "buy"}
-            asset={selected}
-            game={game}
-            cash={cash}
-            holding={holdings[selected.id]}
-            suspended={isSuspended(selected, now)}
-            onChanged={onChanged}
-          />
+          <div className="border-line bg-field/40 min-w-0 border-t p-5 min-[1440px]:min-h-0 min-[1440px]:min-w-[290px] min-[1440px]:flex-1 min-[1440px]:overflow-y-auto min-[1440px]:border-t-0 min-[1440px]:border-l min-[1440px]:px-6 min-[1440px]:py-[22px]">
+            <TradePanel
+              key={`${selected.id}-${intent.nonce}`}
+              initialSide={intent.assetId === selected.id ? intent.side : "buy"}
+              asset={selected}
+              game={game}
+              cash={cash}
+              holding={holdings[selected.id]}
+              suspended={isSuspended(selected, now)}
+              onChanged={onChanged}
+            />
+          </div>
         </div>
       </div>
     </div>

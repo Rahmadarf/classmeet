@@ -9,17 +9,19 @@ export function SubmitFrame({ teamName, children }: { teamName: string; children
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-line bg-sidebar shadow-card shrink-0 border-b">
-        <div className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center gap-x-6 gap-y-2 px-[18px] py-3 lg:px-8">
+        <div className="mx-auto flex min-h-[85px] w-full max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-2 px-[18px] py-3.5 lg:px-7">
           <Brand subtitle="Submit" />
           <div className="ml-auto flex items-center gap-3">
-            <span className="text-ink max-w-[200px] truncate text-base font-semibold" title={teamName}>
+            <span className="text-ink max-w-[220px] truncate text-[17px] font-bold" title={teamName}>
               {teamName}
             </span>
             <SubmitLogoutButton />
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1100px] flex-1 px-[18px] py-6 lg:px-8 lg:py-8">{children}</main>
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-[18px] pt-7 pb-10 lg:px-7">
+        {children}
+      </main>
     </div>
   );
 }

@@ -33,7 +33,7 @@ export function AppShell({
   return (
     <div className="flex min-h-dvh">
       <aside
-        className="border-line bg-sidebar sticky top-0 z-10 hidden h-dvh w-[260px] shrink-0 flex-col gap-6 border-r p-4 shadow-[3px_0_16px_rgba(13,43,227,0.08)] lg:flex"
+        className="border-line bg-sidebar sticky top-0 z-10 hidden h-dvh w-[250px] shrink-0 flex-col gap-[22px] border-r px-[18px] py-[22px] shadow-[3px_0_16px_rgba(13,43,227,0.08)] lg:flex"
         aria-label="Navigasi"
       >
         <Brand subtitle={brandSubtitle} />
@@ -81,13 +81,13 @@ export function AccountCard({
     .map((w) => w[0]?.toUpperCase())
     .join("");
   return (
-    <div className="rounded-panel border-line bg-sidebar-card flex flex-col gap-3 border p-3.5">
+    <div className="border-line bg-sidebar-card flex flex-col gap-3 rounded-[16px] border p-3.5">
       <div className="flex items-center gap-3">
-        <span className="rounded-control bg-tint text-ink grid size-10 shrink-0 place-items-center text-sm font-bold">
+        <span className="bg-tint text-brand-text grid size-11 shrink-0 place-items-center rounded-[12px] text-[15px] font-bold">
           {initials || "?"}
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="text-ink block truncate text-[15px] font-semibold">{name}</span>
+          <span className="text-ink block truncate text-base font-bold">{name}</span>
           <span className="text-ink-muted block text-sm">{roleLabel}</span>
         </span>
       </div>

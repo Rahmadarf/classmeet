@@ -21,10 +21,10 @@ export function SuspendNotice({ assets, now }: { assets: MarketAsset[]; now: num
         <li
           key={a.id}
           role="status"
-          className="rounded-panel border-accent bg-accent/12 text-ink flex min-h-14 items-center gap-3.5 border px-5 py-3.5"
+          className="rounded-panel border-accent bg-accent/12 text-ink flex min-h-14 items-center gap-3.5 border px-4 py-3"
         >
           <PauseCircle className="text-accent-text size-[22px] shrink-0" aria-hidden />
-          <p className="min-w-0 flex-1 text-lg font-semibold">
+          <p className="min-w-0 flex-1 text-base leading-snug font-semibold">
             <span className="text-accent-text mr-3 text-xs font-bold tracking-[0.12em] uppercase">
               Suspensi
             </span>

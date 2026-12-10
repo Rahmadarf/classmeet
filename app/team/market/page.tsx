@@ -15,9 +15,6 @@ function nowMs() {
 
 export const metadata: Metadata = { title: "Pasar" };
 
-const SUBTITLE =
-  "Pilih aset, lalu beli atau jual langsung. Harga beli dan harga jual tampil di panel; harga bergerak karena berita dan stok.";
-
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default function MarketPage({ searchParams }: { searchParams: SearchParams }) {
@@ -45,7 +42,7 @@ async function MarketContent({ searchParams }: { searchParams: SearchParams }) {
   if (!snapshot) {
     return (
       <>
-        <PageHeader eyebrow="Lantai perdagangan" title="Pasar Langsung" subtitle={SUBTITLE} />
+        <PageHeader eyebrow="Lantai perdagangan" title="Pasar Langsung" />
         <p role="alert" className="text-bad-text text-lg font-medium">
           Data pasar belum bisa dimuat. Muat ulang halaman ini.
         </p>
@@ -60,9 +57,16 @@ async function MarketContent({ searchParams }: { searchParams: SearchParams }) {
   const selected = market.find((a) => a.symbol === wanted) ?? market[0];
   const initialSide = first(params.side) === "sell" ? "sell" : "buy";
 
+  // ≥1100 px: halaman tepat setinggi layar (dikurangi padding main 4rem) supaya halaman tidak menggulir;
+  // daftar aset dan kolom kanan menggulir sendiri di dalam papan.
   return (
-    <>
-      <PageHeader eyebrow="Lantai perdagangan" title="Pasar Langsung" subtitle={SUBTITLE} />
+    <div className="flex flex-col min-[1100px]:h-[calc(100dvh-4rem)]">
+      <PageHeader
+        eyebrow="Lantai perdagangan"
+        title="Pasar Langsung"
+        compact
+        className="shrink-0 min-[1100px]:mb-4"
+      />
       <MarketBoard
         initial={{
           snapshot,
@@ -73,7 +77,7 @@ async function MarketContent({ searchParams }: { searchParams: SearchParams }) {
           nowMs: nowMs(),
         }}
       />
-    </>
+    </div>
   );
 }
 
@@ -86,10 +90,9 @@ function MarketSkeleton() {
         <Skeleton className="h-5 w-[34rem] max-w-full" />
       </div>
       <Skeleton className="mb-6 h-14 w-full" />
-      <div className="grid gap-4 xl:grid-cols-[272px_minmax(0,1fr)_312px]">
+      <div className="grid gap-5 min-[1100px]:grid-cols-[300px_minmax(0,1fr)]">
         <Skeleton className="h-[520px]" />
-        <Skeleton className="h-80" />
-        <Skeleton className="h-[420px]" />
+        <Skeleton className="h-[520px]" />
       </div>
       <span className="sr-only">Memuat…</span>
     </div>

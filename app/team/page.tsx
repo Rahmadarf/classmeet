@@ -33,14 +33,17 @@ async function BerandaContent() {
   ]);
 
   return (
-    <>
+    // ≥1100 px: halaman setinggi layar (dikurangi padding main 4rem); hanya daftar berita yang menggulir.
+    <div className="flex flex-col min-[1100px]:h-[calc(100dvh-4rem)]">
       <PageHeader
         eyebrow="Ringkasan"
-        title={`Halo, ${team?.name ?? "Tim"}`}
+        title={`Halo, ${team?.name ? `Tim ${team.name}` : "Tim"}`}
         subtitle="Cek saldo dan baca berita terbaru."
+        compact
+        className="shrink-0 min-[1100px]:mb-4"
       />
       <BerandaLive teamId={teamId} initialSummary={summary} initialNews={news} />
-    </>
+    </div>
   );
 }
 

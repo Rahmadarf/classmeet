@@ -9,7 +9,9 @@ import { formatNumber, formatRupiah, formatSignedRupiah, percentChange } from "@
 import { cn } from "@/lib/utils";
 
 /**
- * Detail aset terpilih (model toko, docs/17). Harga besar = HARGA BELI (harga tayang: acuan berita x tekanan stok).
+ * Detail aset terpilih (model toko, docs/17). Tanpa bingkai kartu sendiri: dipasang di dalam kartu utama Pasar
+ * (market-board), sekolom dengan kartu Analisa Pasar.
+ * Harga besar = HARGA BELI (harga tayang: acuan berita x tekanan stok).
  * Chip perubahan dan "Open" memakai harga open HARI INI (harga acuan saat hari WIB itu dimulai; `get_day_open_prices`).
  * "Acuan berita" = harga sebelum tekanan stok. Harga jual = harga beli dikurangi selisih jual.
  */
@@ -30,28 +32,27 @@ export function AssetDetail({
   const pnl = holding && held > 0 ? held * asset.sellPrice - holding.costBasis : null;
 
   return (
-    <section
-      aria-label={`Detail ${asset.name}`}
-      className="rounded-panel border-line bg-card shadow-card flex flex-col gap-4 border p-5"
-    >
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className="rounded-control bg-primary text-on-primary grid h-11 w-12 shrink-0 place-items-center text-base font-bold"
-        >
-          {asset.symbol}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-ink truncate text-xl leading-tight font-bold">{asset.name}</h2>
-          <p className="text-ink-muted text-[13px]">
-            {asset.symbol} · {asset.sector}
-          </p>
+    <section aria-label={`Detail ${asset.name}`} className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span
+            aria-hidden
+            className="bg-primary text-on-primary grid size-[52px] shrink-0 place-items-center rounded-[14px] text-lg font-bold"
+          >
+            {asset.symbol}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-ink text-2xl leading-[1.1] font-extrabold break-words">{asset.name}</h2>
+            <p className="text-ink-muted mt-[3px] text-sm">
+              {asset.symbol} · {asset.sector}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-col items-end gap-1">
+        <div className="ml-auto flex flex-col items-end gap-1.5">
           <p
             key={flash}
             className={cn(
-              "money text-ink px-1 text-[28px] leading-tight font-bold",
+              "money text-ink px-1 text-[32px] leading-none font-extrabold tracking-[-0.01em]",
               flash > 0 && "price-flash",
             )}
           >
@@ -61,24 +62,27 @@ export function AssetDetail({
           <PriceChangeChip
             pct={percentChange(asset.lastPrice, asset.dayOpen)}
             suffix={diff === 0 ? undefined : formatSignedRupiah(diff).replace(/^([+−-])Rp /, "$1")}
-            className="px-2 py-1 text-xs"
+            className="px-3 py-1 text-[13px] font-bold"
           />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <StockBadge level={level} />
-        <span className="tnum text-ink-muted text-[13px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <StockBadge level={level} className="px-3 py-[5px] text-[13px] font-bold" />
+        <span className="tnum text-ink-muted text-sm">
           Sisa {formatNumber(asset.stock)} dari {formatNumber(asset.initStock)} unit
         </span>
       </div>
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Stat label="Harga beli" value={formatRupiah(asset.lastPrice)} />
-        <Stat
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
+        <PriceTile label="Harga beli" value={formatRupiah(asset.lastPrice)} />
+        <PriceTile
           label={`Harga jual (−${formatBps(game.sellSpreadBps)})`}
           value={formatRupiah(asset.sellPrice)}
         />
+      </dl>
+
+      <dl className="border-line grid grid-cols-[repeat(auto-fit,minmax(5.75rem,1fr))] gap-x-4 gap-y-3 border-t pt-4">
         <Stat label="Open hari ini" value={formatRupiah(asset.dayOpen)} />
         <Stat label="Acuan berita" value={formatRupiah(asset.refPrice)} />
         <Stat
@@ -92,36 +96,51 @@ export function AssetDetail({
         <Stat label="Batas pegang" value={`${formatNumber(held)} / ${formatNumber(cap)} unit`} />
       </dl>
 
-      <div className="bg-field rounded-row flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3.5 py-3">
-        <p className="text-ink-muted text-[13px] font-semibold">Dimiliki</p>
+      <div className="bg-field rounded-row flex flex-col gap-[3px] px-[18px] py-3.5">
         {holding && held > 0 ? (
-          <p className="tnum text-ink text-sm font-bold">
-            {formatNumber(held)} unit · rata-rata {formatRupiah(holding.avgCost)}
+          <>
+            <p className="tnum text-ink-muted text-[13px]">
+              Dimiliki · {formatNumber(held)} unit · rata-rata {formatRupiah(holding.avgCost)}
+            </p>
             {pnl === null ? null : (
-              <span
+              <p
                 className={cn(
-                  "ml-2",
+                  "money text-lg font-extrabold",
                   pnl > 0 ? "text-cyan-text" : pnl < 0 ? "text-bad-text" : "text-ink-muted",
                 )}
               >
                 {pnl > 0 ? "▲ " : pnl < 0 ? "▼ " : ""}
                 {formatSignedRupiah(pnl)} bila dijual
-              </span>
+              </p>
             )}
-          </p>
+          </>
         ) : (
-          <p className="text-ink-muted text-sm">Belum punya aset ini.</p>
+          <>
+            <p className="text-ink-muted text-[13px]">Dimiliki</p>
+            <p className="text-ink text-base font-bold">Belum punya unit {asset.name}</p>
+          </>
         )}
       </div>
     </section>
   );
 }
 
+/** Dua harga utama (beli, jual): ubin besar. */
+function PriceTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-field rounded-row flex min-w-0 flex-col gap-1 px-[18px] py-3.5">
+      <dt className="text-ink-muted text-[13px]">{label}</dt>
+      <dd className="tnum text-ink text-[22px] leading-tight font-extrabold break-words">{value}</dd>
+    </div>
+  );
+}
+
+/** Angka pendukung: satu baris di bawah garis, tanpa kotak. */
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-field rounded-control flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
-      <dt className="text-ink-muted text-[11px] font-semibold tracking-[0.06em]">{label}</dt>
-      <dd className="tnum text-ink truncate text-sm font-bold">{value}</dd>
+    <div className="flex min-w-0 flex-col gap-[3px]">
+      <dt className="text-ink-muted text-[13px]">{label}</dt>
+      <dd className="tnum text-ink text-[15px] font-semibold break-words">{value}</dd>
     </div>
   );
 }

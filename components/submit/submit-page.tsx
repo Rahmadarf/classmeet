@@ -31,7 +31,13 @@ async function SubmitContent({ contest }: { contest: ContestKey }) {
         const initial = await fetchSubmitPage(supabase, teamId, contest);
         return (
           <>
-            <PageHeader eyebrow="Lomba hari pertama" title={info.title} subtitle={info.subtitle} />
+            <PageHeader
+              eyebrow="Lomba hari pertama"
+              title={info.title}
+              subtitle={info.subtitle}
+              compact
+              className="mb-[22px]"
+            />
             {initial ? (
               <SubmitBoard teamId={teamId} contest={contest} initial={initial} />
             ) : (
@@ -53,13 +59,13 @@ function SubmitSkeleton() {
       aria-label="Memuat halaman submit"
       className="bg-page min-h-dvh px-[18px] py-8 lg:px-8"
     >
-      <div className="mx-auto w-full max-w-[1100px]">
+      <div className="mx-auto w-full max-w-[1200px]">
         <div className="mb-6 flex flex-col gap-2">
           <Skeleton className="h-3.5 w-24" />
           <Skeleton className="h-10 w-80" />
           <Skeleton className="h-5 w-96 max-w-full" />
         </div>
-        <Card className="max-w-3xl">
+        <Card>
           <SkeletonRows rows={3} />
         </Card>
       </div>

@@ -7,12 +7,15 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  compact = false,
   className,
 }: {
   eyebrow?: string;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Halaman satu layar penuh (Pasar): judul 30 px dan subjudul 14 px supaya ruang tinggi tersisa untuk papan. */
+  compact?: boolean;
   className?: string;
 }) {
   return (
@@ -23,10 +26,17 @@ export function PageHeader({
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-tight lg:text-[40px]">
+        <h1
+          className={cn(
+            "text-ink leading-[1.15] font-bold tracking-tight",
+            compact ? "text-[26px] lg:text-[30px]" : "text-[32px] lg:text-[40px]",
+          )}
+        >
           {title}
         </h1>
-        {subtitle ? <p className="text-ink-muted mt-1.5 text-lg">{subtitle}</p> : null}
+        {subtitle ? (
+          <p className={cn("text-ink-muted", compact ? "mt-1 text-sm" : "mt-1.5 text-lg")}>{subtitle}</p>
+        ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

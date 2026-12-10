@@ -97,7 +97,7 @@ export function BerandaLive({
   ]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 min-[1100px]:min-h-0 min-[1100px]:flex-1">
       <HeroBalanceCard summary={summary} unavailable={summaryFailed} />
       <NewsCard items={news} now={now} />
     </div>

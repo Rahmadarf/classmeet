@@ -74,58 +74,61 @@ export function AnalysisCard({
   };
 
   return (
-    <Card aria-labelledby="analisa-judul" className="flex flex-col gap-3 p-5">
-      <div className="flex items-start gap-3">
+    <Card
+      aria-labelledby="analisa-judul"
+      className="rounded-row flex flex-1 flex-col gap-2 px-5 py-4 shadow-none"
+    >
+      <div className="flex items-center gap-3">
         <span
           aria-hidden
-          className="bg-tint text-brand-text rounded-control grid size-10 shrink-0 place-items-center"
+          className="bg-nav-active text-brand-text rounded-[12px] grid size-11 shrink-0 place-items-center"
         >
-          <LineChart className="size-5" />
+          <LineChart className="size-[22px]" />
         </span>
         <div className="min-w-0">
-          <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">
-            Bantuan analisa
-          </p>
-          <h2 id="analisa-judul" className="text-ink text-xl leading-tight font-semibold">
+          <p className="text-brand-text text-xs font-bold tracking-[0.14em] uppercase">Bantuan analisa</p>
+          <h2 id="analisa-judul" className="text-ink text-lg leading-tight font-extrabold">
             Analisa Pasar
           </h2>
         </div>
       </div>
-      <p className="text-ink-muted text-sm">
+      <p className="text-ink-muted text-[13px] leading-normal">
         Laporan 4 paragraf tentang berita yang sedang tayang: ciri perusahaan yang akan naik dan turun,
         seberapa kuat, dan perkiraan waktunya.
       </p>
       {offer.newsTitle && offer.reason !== "no_live_news" && offer.reason !== "market_closed" ? (
-        <p className="text-ink text-sm font-medium">Berita: {offer.newsTitle}</p>
+        <p className="text-ink text-[13px] leading-normal font-semibold">Berita: {offer.newsTitle}</p>
       ) : null}
 
-      {offer.owned ? (
-        <Button variant="soft" size="lg" block onClick={() => void view()} loading={loadingReport}>
-          Lihat laporan
-        </Button>
-      ) : (
-        <Button
-          variant="secondary"
-          size="lg"
-          block
-          disabled={blocked !== null}
-          onClick={() => {
-            setError(null);
-            setConfirmOpen(true);
-          }}
-        >
-          Beli analisa · {formatRupiah(offer.price)}
-        </Button>
-      )}
-      {offer.owned ? (
-        <p role="status" className="text-ok-text text-sm font-medium">
-          Sudah dibeli untuk berita ini.
-        </p>
-      ) : blocked ? (
-        <p role="status" className="text-ink-muted text-sm">
-          {blocked}
-        </p>
-      ) : null}
+      <div className="mt-auto flex flex-col gap-2.5 pt-2">
+        {offer.owned ? (
+          <Button variant="soft" size="lg" block onClick={() => void view()} loading={loadingReport}>
+            Lihat laporan
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            size="lg"
+            block
+            disabled={blocked !== null}
+            onClick={() => {
+              setError(null);
+              setConfirmOpen(true);
+            }}
+          >
+            Beli analisa · {formatRupiah(offer.price)}
+          </Button>
+        )}
+        {offer.owned ? (
+          <p role="status" className="text-ok-text text-sm font-medium">
+            Sudah dibeli untuk berita ini.
+          </p>
+        ) : blocked ? (
+          <p role="status" className="text-ink-muted text-sm">
+            {blocked}
+          </p>
+        ) : null}
+      </div>
 
       <ConfirmDialog
         open={confirmOpen}

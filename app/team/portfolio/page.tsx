@@ -28,7 +28,7 @@ async function PortfolioContent() {
 
   return (
     <>
-      <PageHeader eyebrow="Keuanganku" title="Portofolio" subtitle={SUBTITLE} />
+      <PageHeader eyebrow="Keuanganku" title="Portofolio" subtitle={SUBTITLE} compact className="mb-4" />
       {portfolio ? (
         <PortfolioBoard initial={portfolio} />
       ) : (

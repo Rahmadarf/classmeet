@@ -34,9 +34,11 @@ import {
 const POLL_MS = 10_000;
 
 const field =
-  "rounded-control border-line bg-field text-ink min-h-12 w-full border px-4 text-lg focus:border-brand-text disabled:opacity-60";
+  "border-line bg-field text-ink placeholder:text-ink-dim min-h-[54px] w-full rounded-[12px] border px-4 text-base focus:border-brand-text disabled:opacity-60";
 
-const area = `${field} min-h-36 resize-y py-3 leading-snug`;
+const area = `${field} min-h-[150px] flex-1 resize-y py-3.5 leading-normal`;
+
+const label = "text-ink text-[15px] font-semibold";
 
 /**
  * Form kirim karya untuk satu lomba: Judul, Deskripsi, dan Link (satu atau lebih, satu per baris, tanpa validasi bentuk). Boleh kirim ulang: kiriman terakhir yang
@@ -114,21 +116,22 @@ export function SubmitBoard({
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <Card>
-        <CardHeader
-          eyebrow={info.label}
-          title="Karya timmu"
-          action={
-            data.isOpen ? (
-              <StatusPill tone="ok">Dibuka</StatusPill>
-            ) : (
-              <StatusPill tone="bad">Ditutup</StatusPill>
-            )
-          }
-        />
+    <div className="flex flex-col gap-[22px]">
+      <Card className="flex flex-col gap-[22px] rounded-[18px] px-6 py-7 min-[1100px]:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-brand-text text-xs font-bold tracking-[0.16em] uppercase">{info.label}</p>
+            <h2 className="text-ink mt-[3px] text-2xl leading-[1.15] font-extrabold">Karya timmu</h2>
+          </div>
+          {data.isOpen ? (
+            <StatusPill tone="ok">Dibuka</StatusPill>
+          ) : (
+            <StatusPill tone="bad">Ditutup</StatusPill>
+          )}
+        </div>
+
         <form
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-[22px]"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
@@ -142,95 +145,113 @@ export function SubmitBoard({
               Kirimanmu sebelumnya belum punya judul dan deskripsi. Lengkapi lalu kirim ulang.
             </p>
           ) : null}
-          <label htmlFor={`${uid}-judul`} className="text-ink-muted text-lg font-medium">
-            Judul proyek
-          </label>
-          <input
-            id={`${uid}-judul`}
-            autoComplete="off"
-            maxLength={TITLE_MAX + 20}
-            value={title}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              if (error) setError(null);
-            }}
-            placeholder={
-              contest === "scratch"
-                ? "mis. Petualangan Kucing Luar Angkasa"
-                : "mis. Toko Online Batik Nusantara"
-            }
-            className={field}
-            disabled={closed || pending}
-          />
-          <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={`${uid}-deskripsi`} className="text-ink-muted text-lg font-medium">
-              Deskripsi proyek
-            </label>
-            <span
-              className={`tnum text-sm ${cleanDescription.length > DESCRIPTION_MAX ? "text-bad-text font-semibold" : "text-ink-muted"}`}
-              aria-live="polite"
-            >
-              {cleanDescription.length} / {DESCRIPTION_MAX}
-            </span>
+
+          <div className="flex flex-wrap gap-x-8 gap-y-[22px]">
+            <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <label htmlFor={`${uid}-judul`} className={label}>
+                  Judul proyek
+                </label>
+                <input
+                  id={`${uid}-judul`}
+                  autoComplete="off"
+                  maxLength={TITLE_MAX + 20}
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder={
+                    contest === "scratch"
+                      ? "mis. Petualangan Kucing Luar Angkasa"
+                      : "mis. Toko Online Batik Nusantara"
+                  }
+                  className={field}
+                  disabled={closed || pending}
+                />
+              </div>
+              <div className="flex flex-1 flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <label htmlFor={`${uid}-deskripsi`} className={label}>
+                    Deskripsi proyek
+                  </label>
+                  <span
+                    className={`tnum text-[13px] ${cleanDescription.length > DESCRIPTION_MAX ? "text-bad-text font-semibold" : "text-ink-muted"}`}
+                    aria-live="polite"
+                  >
+                    {cleanDescription.length} / {DESCRIPTION_MAX}
+                  </span>
+                </div>
+                <textarea
+                  id={`${uid}-deskripsi`}
+                  value={description}
+                  onChange={(e) => {
+                    setDescription(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="Ceritakan singkat: apa proyeknya, fitur utamanya, dan siapa yang mengerjakan apa."
+                  className={area}
+                  disabled={closed || pending}
+                />
+              </div>
+            </div>
+
+            <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
+              <div className="flex flex-1 flex-col gap-2">
+                <label htmlFor={`${uid}-link`} className={label}>
+                  Link karya
+                </label>
+                <textarea
+                  id={`${uid}-link`}
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={MAX_LINK_LENGTH + 200}
+                  value={link}
+                  onChange={(e) => {
+                    setLink(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder={
+                    "Tempel link karyamu. Boleh lebih dari satu, satu link per baris:\nhttps://…\nhttps://…"
+                  }
+                  className={`${area} font-mono text-sm`}
+                  disabled={closed || pending}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? `${uid}-err` : undefined}
+                />
+                <p className="text-ink-muted text-[13px]">
+                  Satu link per baris. Tidak harus dari Google AI Studio.
+                </p>
+              </div>
+            </div>
           </div>
-          <textarea
-            id={`${uid}-deskripsi`}
-            value={description}
-            onChange={(e) => {
-              setDescription(e.target.value);
-              if (error) setError(null);
-            }}
-            placeholder="Ceritakan singkat: apa proyeknya, fitur utamanya, dan siapa yang mengerjakan apa."
-            className={area}
-            disabled={closed || pending}
-          />
-          <label htmlFor={`${uid}-link`} className="text-ink-muted text-lg font-medium">
-            Link karya
-          </label>
-          <textarea
-            id={`${uid}-link`}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={MAX_LINK_LENGTH + 200}
-            value={link}
-            onChange={(e) => {
-              setLink(e.target.value);
-              if (error) setError(null);
-            }}
-            placeholder={
-              "Tempel link karyamu. Boleh lebih dari satu, satu link per baris:\nhttps://…\nhttps://…"
-            }
-            className={`${field} min-h-28 resize-y py-3 font-mono text-base leading-snug`}
-            disabled={closed || pending}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${uid}-err` : undefined}
-          />
-          <p className="text-ink-muted -mt-2 text-sm">
-            Satu link per baris. Tidak harus dari Google AI Studio.
-          </p>
-          {closed ? (
-            <p className="text-ink-muted flex items-center gap-2 text-base font-medium">
-              <Lock className="size-5 shrink-0" aria-hidden />
-              Pengumpulan ditutup panitia. Hubungi panitia bila kamu masih perlu mengirim.
-            </p>
-          ) : null}
-          {error ? (
-            <p id={`${uid}-err`} role="alert" className="text-bad-text text-base font-semibold">
-              {error}
-            </p>
-          ) : null}
-          {stale ? (
-            <p role="status" className="text-ink-muted text-sm">
-              Status terbaru belum bisa dimuat. Data di layar mungkin sudah lama.
-            </p>
-          ) : null}
-          <div className="flex justify-end">
+
+          <div className="border-line flex flex-wrap items-center justify-between gap-x-6 gap-y-3.5 border-t pt-5">
+            <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
+              {closed ? (
+                <p className="text-ink flex items-center gap-3 text-[15px] leading-snug">
+                  <Lock className="text-brand-text size-6 shrink-0" aria-hidden />
+                  Pengumpulan ditutup panitia. Hubungi panitia bila kamu masih perlu mengirim.
+                </p>
+              ) : null}
+              {error ? (
+                <p id={`${uid}-err`} role="alert" className="text-bad-text text-base font-semibold">
+                  {error}
+                </p>
+              ) : null}
+              {stale ? (
+                <p role="status" className="text-ink-muted text-sm">
+                  Status terbaru belum bisa dimuat. Data di layar mungkin sudah lama.
+                </p>
+              ) : null}
+            </div>
             <Button
               type="submit"
               size="lg"
               loading={pending}
               loadingText="Mengirim…"
               disabled={closed || incomplete || unchanged}
+              className="min-w-[132px] text-[17px] font-bold"
             >
               {data.submission ? "Kirim ulang" : "Kirim"}
             </Button>
@@ -239,7 +260,7 @@ export function SubmitBoard({
       </Card>
 
       {data.submission ? (
-        <Card aria-label="Kiriman terakhir">
+        <Card aria-label="Kiriman terakhir" className="rounded-[18px] px-6 py-7 min-[1100px]:px-8">
           <CardHeader eyebrow="Tercatat" title="Kiriman terakhir" />
           <p className="text-ok-text mb-3 flex items-center gap-2 text-base font-semibold">
             <CheckCircle2 className="size-5 shrink-0" aria-hidden />

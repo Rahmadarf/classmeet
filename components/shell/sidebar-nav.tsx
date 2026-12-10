@@ -14,7 +14,7 @@ export type NavItem = {
   badge?: number;
 };
 
-/** Item aktif: --nav-active + penanda oranye 3 px di tepi kiri + teks/ikon --blue-text (DESIGN.md §6). */
+/** Item aktif: --nav-active + penanda oranye 4 px di tepi kiri (inset) + teks/ikon --blue-text (DESIGN.md §6). */
 export function SidebarNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   // Hanya SATU item aktif: yang href-nya paling spesifik. Tanpa ini "Beranda" (/team) ikut menyala di /team/market.
@@ -23,7 +23,7 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
     .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
     .sort((a, b) => b.length - a.length)[0];
   return (
-    <nav aria-label="Menu utama" className="flex flex-col gap-2">
+    <nav aria-label="Menu utama" className="flex flex-col gap-1.5">
       {items.map(({ href, label, icon, badge }) => {
         const active = href === activeHref;
         return (
@@ -32,15 +32,12 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-panel relative flex min-h-11 items-center gap-3.5 px-4 py-3 text-[18px] transition-colors",
+              "relative flex min-h-[50px] items-center gap-3.5 rounded-[12px] px-4 py-3 text-base transition-colors",
               active
-                ? "bg-nav-active text-brand-text font-semibold"
-                : "text-ink-muted hover:bg-soft hover:text-ink font-medium",
+                ? "bg-nav-active text-brand-text font-bold shadow-[inset_4px_0_0_var(--accent)]"
+                : "text-ink-muted hover:bg-soft hover:text-ink font-semibold",
             )}
           >
-            {active ? (
-              <span aria-hidden className="bg-accent absolute top-2 bottom-2 left-0 w-[3px] rounded-full" />
-            ) : null}
             <span aria-hidden className="shrink-0 [&>svg]:size-[22px]">
               {icon}
             </span>

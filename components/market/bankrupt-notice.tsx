@@ -15,10 +15,10 @@ export function BankruptNotice({ assets }: { assets: BankruptAsset[] }) {
         <li
           key={a.id}
           role="status"
-          className="rounded-panel border-bad-text bg-card shadow-card text-ink flex min-h-14 items-center gap-3.5 border px-5 py-3.5"
+          className="rounded-panel border-bad-text bg-card shadow-card text-ink flex min-h-14 items-center gap-3.5 border px-4 py-3"
         >
           <TrendingDown className="text-bad-text size-[22px] shrink-0" aria-hidden />
-          <p className="min-w-0 flex-1 text-lg font-semibold">
+          <p className="min-w-0 flex-1 text-base leading-snug font-semibold">
             <span className="text-bad-text mr-3 text-xs font-bold tracking-[0.12em] uppercase">Bangkrut</span>
             {a.name} ({a.symbol}) tidak bisa diperdagangkan lagi.{" "}
             <span className="text-ink-muted font-medium">

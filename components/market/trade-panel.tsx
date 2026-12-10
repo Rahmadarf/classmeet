@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { ChevronDown, Minus, Plus } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { tradeAsset } from "@/app/team/market/actions";
@@ -58,6 +58,7 @@ export function TradePanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const intent = useRef<{ id: string; key: string } | null>(null);
   const uid = useId();
 
@@ -181,11 +182,8 @@ export function TradePanel({
         : `Jual${qty ? ` ${formatNumber(qty)} unit` : ""}${total ? ` · ${formatRupiah(total)}` : ""}`;
 
   return (
-    <section
-      aria-label="Panel beli dan jual"
-      className="rounded-panel border-line bg-card shadow-card flex flex-col gap-3.5 border p-5"
-    >
-      <div role="tablist" aria-label="Beli atau jual" className="rounded-tabs bg-field flex gap-1.5 p-1">
+    <section aria-label="Panel beli dan jual" className="flex min-h-full flex-col justify-between gap-3.5">
+      <div role="tablist" aria-label="Beli atau jual" className="rounded-tabs bg-field flex gap-1 p-1">
         {(["buy", "sell"] as const).map((s) => (
           <button
             key={s}
@@ -197,7 +195,7 @@ export function TradePanel({
               "rounded-tab min-h-11 flex-1 py-2.5 text-base transition-colors",
               side === s
                 ? "bg-primary text-on-primary font-bold"
-                : "text-ink-muted hover:bg-soft font-semibold",
+                : "text-ink-muted hover:bg-soft font-bold",
             )}
           >
             {s === "buy" ? "Beli" : "Jual"}
@@ -205,20 +203,11 @@ export function TradePanel({
         ))}
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-[13px]">
-        {buy ? (
-          <>
-            <span className="text-ink-muted">Saldo</span>
-            <span className="money text-ink text-base font-bold">
-              {cash === null ? "Rp –" : formatRupiah(cash)}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="text-ink-muted">Dimiliki</span>
-            <span className="tnum text-ink text-base font-bold">{formatNumber(held)} unit</span>
-          </>
-        )}
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-ink-muted text-sm">Saldo</span>
+        <span className="money text-ink text-lg font-extrabold">
+          {cash === null ? "Rp –" : formatRupiah(cash)}
+        </span>
       </div>
 
       <fieldset
@@ -251,28 +240,24 @@ export function TradePanel({
         />
       </fieldset>
 
-      <dl className="rounded-row bg-field flex flex-col gap-1.5 px-3.5 py-3">
-        <Row
-          label={
-            qty && qty > 1
-              ? buy
-                ? "Harga beli rata-rata / unit"
-                : `Harga jual rata-rata / unit (−${formatBps(game.sellSpreadBps)})`
-              : buy
-                ? "Harga beli / unit"
-                : `Harga jual / unit (−${formatBps(game.sellSpreadBps)})`
-          }
-          value={formatRupiah(unit)}
-        />
-        <Row label="Jumlah" value={qty ? `${formatNumber(qty)} unit` : "–"} />
-        <div className="flex items-center justify-between gap-3">
-          <dt className="text-ink text-[13px] font-semibold">{buy ? "Total dibayar" : "Total diterima"}</dt>
-          <dd className="money text-ink text-sm font-bold">{total === null ? "–" : formatRupiah(total)}</dd>
+      <div className="rounded-row bg-field flex flex-col gap-1 px-4 py-3.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-ink text-sm font-semibold">{buy ? "Total dibayar" : "Total diterima"}</p>
+          <p className="money text-ink text-[22px] leading-tight font-extrabold">
+            {total === null ? "–" : formatRupiah(total)}
+          </p>
         </div>
-        {buy && cash !== null && total !== null ? (
-          <Row label="Saldo sesudah" value={formatRupiah(cash - total)} />
+        <p className="tnum text-ink-muted text-[13px]">
+          {qty ? `${formatNumber(qty)} unit × ${formatRupiah(buy ? asset.lastPrice : asset.sellPrice)}` : "–"}
+          {qty && qty > 1 ? ` (rata-rata ${formatRupiah(unit)})` : ""}
+          {!buy ? ` · harga jual −${formatBps(game.sellSpreadBps)}` : ""}
+        </p>
+        {cash !== null && total !== null ? (
+          <p className="tnum text-ink-muted text-[13px]">
+            Saldo sesudah {formatRupiah(buy ? cash - total : cash + total)}
+          </p>
         ) : null}
-      </dl>
+      </div>
 
       {formError ? (
         <p role="alert" className="text-bad-text text-sm font-medium">
@@ -291,27 +276,37 @@ export function TradePanel({
         {buttonLabel}
       </Button>
 
-      <p
-        role="status"
-        className={cn("text-center text-xs", result ? "text-ink font-semibold" : "text-ink-muted")}
-      >
-        {result ??
-          (open
-            ? "Transaksi langsung terjadi. Tiap unit menggeser harga sedikit (tekanan stok), jadi jumlah besar dibayar lebih mahal per unit. Harga juga bergeser karena berita."
-            : suspended && marketOpen
-              ? "Aset ini disuspensi sementara. Beli dan jual belum bisa dilakukan."
-              : "Beli dan jual tidak bisa dilakukan sekarang.")}
-      </p>
-    </section>
-  );
-}
+      {result ? (
+        <p role="status" className="bg-ok/16 text-ok-text rounded-[10px] px-3.5 py-2.5 text-sm font-semibold">
+          {result}
+        </p>
+      ) : !open ? (
+        <p role="status" className="text-ink-muted text-sm">
+          {suspended && marketOpen
+            ? "Aset ini disuspensi sementara. Beli dan jual belum bisa dilakukan."
+            : "Beli dan jual tidak bisa dilakukan sekarang."}
+        </p>
+      ) : null}
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="text-ink-muted text-[13px]">{label}</dt>
-      <dd className="money text-ink text-sm font-bold">{value}</dd>
-    </div>
+      <div className="flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => setInfoOpen((v) => !v)}
+          aria-expanded={infoOpen}
+          aria-controls={`${uid}-info`}
+          className="text-brand-text focus-visible:outline-accent inline-flex min-h-8 items-center gap-1 self-start py-1.5 text-[13px] font-bold"
+        >
+          Cara harga bergerak
+          <ChevronDown className={cn("size-4 transition-transform", infoOpen && "rotate-180")} aria-hidden />
+        </button>
+        {infoOpen ? (
+          <p id={`${uid}-info`} className="text-ink-muted text-[13px] leading-normal">
+            Transaksi langsung terjadi. Tiap unit menggeser harga sedikit (tekanan stok), jadi jumlah besar
+            dibayar lebih mahal per unit. Harga juga bergeser karena berita.
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

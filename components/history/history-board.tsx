@@ -39,6 +39,7 @@ export function HistoryBoard({ teamId, initial }: { teamId: string; initial: His
   const [now, setNow] = useState<number | null>(null);
   // Rincian dibuka sebagai dropdown di bawah barisnya (satu per satu), bukan pop-up.
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterKey>("semua");
 
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -57,63 +58,117 @@ export function HistoryBoard({ teamId, initial }: { teamId: string; initial: His
   ]);
 
   // Sebelum terpasang di browser, patokan "hari ini" = waktu transaksi terbaru (tanpa Date.now() saat render).
+  const shown = useMemo(() => items.filter(FILTERS[filter].match), [items, filter]);
   const groups = useMemo(
-    () => groupByDay(items, now ?? (items.length > 0 ? Date.parse(items[0].at) : 0)),
-    [items, now],
+    () => groupByDay(shown, now ?? (items.length > 0 ? Date.parse(items[0].at) : 0)),
+    [shown, items, now],
   );
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-[1100px]:min-h-0 min-[1100px]:flex-1">
       {stale ? (
-        <p role="status" className="text-ink-muted mb-4 text-sm">
+        <p role="status" className="text-ink-muted text-sm">
           Data belum bisa diperbarui, mencoba lagi…
         </p>
       ) : null}
 
-      <Card aria-labelledby="aktivitas-judul" className="flex flex-col gap-1">
-        <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">
-          Aktivitas terbaru
-        </p>
-        <h2 id="aktivitas-judul" className="text-ink mb-2 text-2xl font-bold">
-          Transaksi
-        </h2>
+      <Card
+        aria-labelledby="aktivitas-judul"
+        className="flex flex-col overflow-hidden rounded-[18px] p-0 min-[1100px]:min-h-0 min-[1100px]:flex-1"
+      >
+        <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 px-7 pt-5 pb-4">
+          <div>
+            <p className="text-brand-text text-xs font-bold tracking-[0.16em] uppercase">Aktivitas terbaru</p>
+            <h2 id="aktivitas-judul" className="text-ink mt-[3px] text-[22px] leading-[1.1] font-extrabold">
+              Transaksi{" "}
+              <span className="text-ink-muted text-sm font-medium">
+                · {formatNumber(shown.length)} transaksi
+              </span>
+            </h2>
+          </div>
+          {items.length > 0 ? (
+            <div
+              role="group"
+              aria-label="Saring transaksi"
+              className="bg-tint/50 flex gap-0.5 rounded-[12px] p-1"
+            >
+              {(Object.keys(FILTERS) as FilterKey[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={filter === key}
+                  onClick={() => {
+                    setFilter(key);
+                    setOpenKey(null);
+                  }}
+                  className={cn(
+                    "min-h-[38px] rounded-[8px] px-4 text-sm font-semibold transition-colors",
+                    filter === key
+                      ? "bg-card text-ink shadow-[0_1px_3px_rgba(15,27,61,0.18)]"
+                      : "text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {FILTERS[key].label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
 
         {items.length === 0 ? (
-          <EmptyState
-            icon={<ReceiptText />}
-            title="Belum ada transaksi"
-            description="Pembelian, penjualan, hadiah pos, dan dividen timmu akan tercatat di sini."
-            action={
-              <Link href="/team/market" className={buttonVariants({ variant: "secondary" })}>
-                Buka Pasar
-              </Link>
-            }
-          />
+          <div className="border-line border-t">
+            <EmptyState
+              icon={<ReceiptText />}
+              title="Belum ada transaksi"
+              description="Pembelian, penjualan, hadiah pos, dan dividen timmu akan tercatat di sini."
+              action={
+                <Link href="/team/market" className={buttonVariants({ variant: "secondary" })}>
+                  Buka Pasar
+                </Link>
+              }
+            />
+          </div>
+        ) : shown.length === 0 ? (
+          <p className="border-line text-ink-muted border-t px-7 py-10 text-center text-base">
+            Belum ada transaksi di kategori ini.
+          </p>
         ) : (
-          groups.map((group) => (
-            <section key={group.key} aria-label={group.label} className="flex flex-col">
-              <h3 className="text-ink-muted pt-3 pb-1 text-sm font-semibold tracking-[0.08em] uppercase">
-                {group.label}
-              </h3>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item.key} className="border-line border-t first:border-t-0">
-                    <Row
-                      item={item}
-                      open={openKey === item.key}
-                      onToggle={() => setOpenKey((k) => (k === item.key ? null : item.key))}
-                    />
-                    {openKey === item.key ? <DetailBody item={item} /> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))
+          <div className="border-line min-h-0 flex-1 overflow-y-auto border-t max-[1099px]:max-h-[600px]">
+            {groups.map((group) => (
+              <section key={group.key} aria-label={group.label}>
+                <h3 className="text-ink-muted bg-field/60 border-line sticky top-0 z-[1] border-b px-7 py-2 text-xs font-bold tracking-[0.12em] uppercase">
+                  {group.label}
+                </h3>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item.key} className="border-line border-b">
+                      <Row
+                        item={item}
+                        open={openKey === item.key}
+                        onToggle={() => setOpenKey((k) => (k === item.key ? null : item.key))}
+                      />
+                      {openKey === item.key ? <DetailBody item={item} /> : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         )}
       </Card>
-    </>
+    </div>
   );
 }
+
+type FilterKey = "semua" | "beli" | "jual" | "hadiah";
+
+/** Saringan baris: Hadiah = hadiah pos dan dividen; Analisa Pasar hanya muncul di "Semua". */
+const FILTERS: Record<FilterKey, { label: string; match: (item: HistoryItem) => boolean }> = {
+  semua: { label: "Semua", match: () => true },
+  beli: { label: "Beli", match: (i) => i.kind === "trade" && i.side === "buy" },
+  jual: { label: "Jual", match: (i) => i.kind === "trade" && i.side === "sell" },
+  hadiah: { label: "Hadiah", match: (i) => i.kind === "payout" || i.kind === "dividend" },
+};
 
 function Row({ item, open, onToggle }: { item: HistoryItem; open: boolean; onToggle: () => void }) {
   const title = rowTitle(item);
@@ -124,28 +179,31 @@ function Row({ item, open, onToggle }: { item: HistoryItem; open: boolean; onTog
       onClick={onToggle}
       aria-expanded={open}
       aria-label={`${title}, ${signed(item.net)}. ${open ? "Tutup" : "Lihat"} rincian`}
-      className="rounded-row hover:bg-soft flex w-full items-center gap-4 py-3 text-left transition-colors"
+      className="hover:bg-field/60 flex min-h-[76px] w-full items-center gap-4 px-7 py-3 text-left transition-colors"
     >
       <Tile item={item} />
       <span className="min-w-0 flex-1">
-        <span className="text-ink block truncate text-lg font-semibold">{title}</span>
-        <span className="tnum text-ink-muted block text-base">
+        <span className="text-ink block truncate text-[17px] font-bold">{title}</span>
+        <span className="tnum text-ink-muted mt-1 block text-sm">
           {item.kind === "trade"
-            ? `${formatNumber(item.qty)} unit × ${formatRupiah(item.price)} · ${formatTimeWib(item.at)}`
+            ? `${formatNumber(item.qty)} unit × ${formatRupiah(item.price)}`
             : item.kind === "dividend"
-              ? `${formatNumber(item.qty)} unit × ${formatRupiah(item.perUnit)} · ${formatTimeWib(item.at)}`
+              ? `${formatNumber(item.qty)} unit × ${formatRupiah(item.perUnit)}`
               : item.kind === "analysis"
-                ? `Laporan 4 paragraf · ${formatTimeWib(item.at)}`
-                : `Dari penjaga pos · ${formatTimeWib(item.at)}`}
+                ? "Laporan 4 paragraf"
+                : "Dari penjaga pos"}
         </span>
       </span>
-      <span className={cn("flex shrink-0 items-center gap-2", out ? "text-accent-text" : "text-cyan-text")}>
-        {out ? (
-          <ArrowDown className="size-[18px]" aria-hidden />
-        ) : (
-          <ArrowUp className="size-[18px]" aria-hidden />
-        )}
-        <span className="money text-xl font-bold">{signed(item.net)}</span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className={cn("flex items-center gap-1.5", out ? "text-accent-text" : "text-cyan-text")}>
+          {out ? (
+            <ArrowDown className="size-[18px]" aria-hidden />
+          ) : (
+            <ArrowUp className="size-[18px]" aria-hidden />
+          )}
+          <span className="money text-[19px] font-extrabold">{signed(item.net)}</span>
+        </span>
+        <span className="tnum text-ink-muted text-[13px]">{formatTimeWib(item.at)}</span>
       </span>
       <ChevronDown
         className={cn("text-ink-muted size-[22px] shrink-0 transition-transform", open && "rotate-180")}
@@ -163,14 +221,14 @@ function rowTitle(item: HistoryItem): string {
 }
 
 function Tile({ item }: { item: HistoryItem }) {
-  const box = "size-[52px]";
+  const box = "size-12";
   if (item.kind === "trade" || item.kind === "dividend") {
     return (
       <span
         aria-hidden
         className={cn(
-          item.kind === "trade" ? "bg-brand" : "bg-cyan-text",
-          "rounded-control grid shrink-0 place-items-center text-xl font-bold text-white",
+          item.kind === "trade" ? "bg-primary" : "bg-cyan-text",
+          "grid shrink-0 place-items-center rounded-[14px] text-base font-bold text-white",
           box,
         )}
       >
@@ -182,7 +240,7 @@ function Tile({ item }: { item: HistoryItem }) {
     return (
       <span
         aria-hidden
-        className={cn("rounded-control bg-tint text-brand-text grid shrink-0 place-items-center", box)}
+        className={cn("bg-tint text-brand-text grid shrink-0 place-items-center rounded-[14px]", box)}
       >
         <LineChart className="size-6" />
       </span>
@@ -192,7 +250,7 @@ function Tile({ item }: { item: HistoryItem }) {
     <span
       aria-hidden
       className={cn(
-        "rounded-control bg-tint text-ink grid shrink-0 place-items-center text-lg font-bold",
+        "bg-tint text-ink grid shrink-0 place-items-center rounded-[14px] text-base font-bold",
         box,
       )}
     >
@@ -205,7 +263,7 @@ function Tile({ item }: { item: HistoryItem }) {
 function DetailBody({ item }: { item: HistoryItem }) {
   if (item.kind === "analysis") {
     return (
-      <div className="bg-field rounded-row mb-3 flex flex-col gap-3 px-4 py-3.5">
+      <div className="bg-field mx-7 mb-4 flex flex-col gap-3 rounded-[14px] px-4 py-3.5 min-[1100px]:ml-[92px]">
         <p className="text-ink text-[15px] font-semibold">Berita: {item.newsTitle}</p>
         <AnalysisReportBody
           report={{
@@ -220,7 +278,7 @@ function DetailBody({ item }: { item: HistoryItem }) {
     );
   }
   return (
-    <div className="bg-field rounded-row mb-3 px-4 py-3.5">
+    <div className="bg-field mx-7 mb-4 rounded-[14px] px-4 py-3.5 min-[1100px]:ml-[92px]">
       <p className="tnum text-ink-dim mb-3 text-sm">
         {formatDateWib(item.at)} · {formatTimeSecondsWib(item.at)} WIB
       </p>

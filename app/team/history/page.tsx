@@ -29,8 +29,15 @@ async function HistoryContent() {
   const items = teamId ? await fetchHistory(supabase, teamId) : null;
 
   return (
-    <>
-      <PageHeader eyebrow="Aktivitas" title="Riwayat Transaksi" subtitle={SUBTITLE} />
+    // ≥1100 px: halaman setinggi layar (dikurangi padding main 4rem); hanya daftar transaksi yang menggulir.
+    <div className="flex flex-col min-[1100px]:h-[calc(100dvh-4rem)]">
+      <PageHeader
+        eyebrow="Aktivitas"
+        title="Riwayat Transaksi"
+        subtitle={SUBTITLE}
+        compact
+        className="shrink-0 min-[1100px]:mb-4"
+      />
       {teamId && items ? (
         <HistoryBoard teamId={teamId} initial={items} />
       ) : (
@@ -38,7 +45,7 @@ async function HistoryContent() {
           Riwayat belum bisa dimuat. Muat ulang halaman ini.
         </p>
       )}
-    </>
+    </div>
   );
 }
 
