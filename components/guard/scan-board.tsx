@@ -2,14 +2,13 @@
 
 import type { IDetectedBarcode, IScannerError } from "@yudiel/react-qr-scanner";
 import { AlertCircle, CameraOff } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveTeam } from "@/app/guard/actions";
 import { verifyPicPin } from "@/app/pic/actions";
 import { PayoutNotices } from "@/components/guard/payout-notices";
 import { PayoutSheet, type PayoutPhase, type SheetTeam } from "@/components/guard/payout-sheet";
-import { PostToggle } from "@/components/guard/post-toggle";
 import { fetchMyPost, splitPostName, type MyPost } from "@/lib/guard/data";
 import { usePayoutQueue, type QueueVariant } from "@/lib/guard/use-payout-queue";
 import type { GameState } from "@/lib/market/data";
@@ -24,7 +23,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Pindai Hadiah (Figma `Penjaga — Siap pindai`, 1084:412; docs/07 §3.4). Satu halaman dengan dua keadaan: siap pindai
- * (kamera + saklar pos) dan form nominal sebagai lembar dari bawah setelah QR terbaca.
+ * (kamera) dan form nominal sebagai lembar dari bawah setelah QR terbaca. Kini hanya dipakai PIC lomba (`variant="pic"`): pos rally biasa
+ * memakai alur ronde (`components/guard/pos-board.tsx`), dan ketersediaan pos tidak lagi punya saklar manual.
  *
  * KEAMANAN: isi QR adalah kredensial tim. Hanya bagian rahasia (`token`) yang dikirim ke `resolve_team_qr`, hidup sebagai
  * variabel lokal di `handle()`, dan tidak masuk state, log, URL, atau antrean (antrean hanya berisi id tim, nama, nominal).
@@ -58,7 +58,7 @@ const BANNER_PIC_FINISHED = "Game sudah selesai. Hadiah tidak bisa dikirim lagi.
 
 const BANNER: Partial<Record<GameState, string>> = {
   setup: "Game belum dimulai. Hadiah belum bisa dikirim.",
-  finished: "Game sudah selesai. Hadiah dan saklar pos tidak bisa dipakai lagi.",
+  finished: "Game sudah selesai. Hadiah tidak bisa dikirim lagi.",
 };
 
 export function ScanBoard({
@@ -70,12 +70,11 @@ export function ScanBoard({
   guardId: string;
   initialPost: MyPost;
   initialState: GameState;
-  /** `pic`: PIC lomba (PIN sendiri, antrean sendiri, TANPA saklar buka/tutup); bawaan penjaga pos. */
+  /** `pic`: PIC lomba (PIN sendiri, antrean sendiri). `guard` hanya tersisa untuk antrean lama; penjaga rally memakai `PosBoard`. */
   variant?: QueueVariant;
 }) {
   const isPic = variant === "pic";
   const supabase = useMemo(() => createClient(), []);
-  const queryClient = useQueryClient();
   const postKey = qk.guardPost(guardId);
   const postQ = useQuery({
     queryKey: postKey,
@@ -224,25 +223,7 @@ export function ScanBoard({
         </p>
       ) : null}
 
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-ink min-w-0 text-lg font-semibold">
-          {number ? `${label} · ${title}` : title}
-          {isPic ? null : (
-            <span className={cn("block text-sm font-medium", post.open ? "text-ok-text" : "text-bad-text")}>
-              {post.open ? "Tersedia" : "Tidak tersedia"}
-            </span>
-          )}
-        </p>
-        {isPic ? null : (
-          <PostToggle
-            open={post.open}
-            disabled={state === "finished"}
-            onChanged={(open) =>
-              queryClient.setQueryData(postKey, (p: MyPost | undefined) => (p ? { ...p, open } : p))
-            }
-          />
-        )}
-      </div>
+      <p className="text-ink min-w-0 text-lg font-semibold">{number ? `${label} · ${title}` : title}</p>
 
       <div
         role="group"

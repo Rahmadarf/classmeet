@@ -9,8 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "CTF: papan skor" };
 
 /**
- * Layar publik CTF (akun display, hanya baca). Berdiri sendiri dan tidak ikut bergilir di `/display`: jam dan skor CTF terpisah
- * dari game trading, jadi tidak memakai `DisplayGate` milik trading. Tiap pengambilan data dibatasi RPC (`ctf_*` mengizinkan peran
+ * Layar publik CTF (akun display, hanya baca). Bisa dibuka sendiri di sini, dan ikut bergilir di `/display` sesudah CTF dimulai. Jam dan skor CTF terpisah
+ * dari game trading, jadi halaman ini tidak memakai `DisplayGate` milik trading. Tiap pengambilan data dibatasi RPC (`ctf_*` mengizinkan peran
  * display) dan mengikuti pembekuan papan skor.
  */
 export default function DisplayCtfPage() {

@@ -496,6 +496,30 @@ begin
   return v_o;
 end $$;
 
+-- Rentang terbalik (mis. Z-A) ditolak seperti tr sungguhan ("range-endpoints ... are in reverse collation order"): kembalikan
+-- rentang pertama yang terbalik, atau null bila tidak ada. Aturan pembacaan sama dengan ctf_term_expand_set.
+create or replace function public.ctf_term_bad_range(s text)
+returns text language plpgsql immutable set search_path = public
+as $$
+declare
+  i int := 1;
+  n int := char_length(coalesce(s, ''));
+  a int;
+  b int;
+begin
+  if n > 256 then return null; end if;
+  while i <= n loop
+    if i + 2 <= n and substr(s, i + 1, 1) = '-' then
+      a := ascii(substr(s, i, 1));
+      b := ascii(substr(s, i + 2, 1));
+      if b < a then return substr(s, i, 3); end if;
+      if b - a <= 255 then i := i + 3; continue; end if;
+    end if;
+    i := i + 1;
+  end loop;
+  return null;
+end $$;
+
 -- Satu perintah. `o_cwd` berubah hanya oleh cd. Perintah yang tidak diizinkan di soal ini menjawab "command not found".
 create or replace function public.ctf_term_stage(p_ch uuid, p_cwd text, p_start text, p_user text, p_host text, p_allowed text[],
                                                  p_argv text[], p_stdin text, out o_out text, out o_cwd text)
@@ -503,6 +527,7 @@ language plpgsql stable security definer set search_path = public
 as $$
 declare
   v_cmd    text := p_argv[1];
+  v_bad    text;
   v_args   text[] := coalesce(p_argv[2:array_upper(p_argv, 1)], '{}');
   a        text;
   i        int;
@@ -786,6 +811,8 @@ begin
     end loop;
     if p_stdin is null then o_out := 'tr: tidak ada input (pakai pipe, mis. cat file | tr ''a-z'' ''A-Z'')'; return; end if;
     if v_flags ~ '[^d]' then o_out := 'tr: opsi tidak dikenal. Pakai -d'; return; end if;
+    v_bad := coalesce(ctf_term_bad_range(v_rest[1]), ctf_term_bad_range(v_rest[2]));
+    if v_bad is not null then o_out := 'tr: range-endpoints of ''' || v_bad || ''' are in reverse collation order'; return; end if;
     v_s1 := ctf_term_expand_set(v_rest[1]);
     if v_rest[1] is null or v_s1 is null then o_out := 'Usage: tr [-d] himpunan1 [himpunan2]'; return; end if;
     if position('d' in v_flags) > 0 then
@@ -1066,7 +1093,7 @@ revoke all on function public.ctf_norm(text), public.ctf_phase_rank(int), public
   public.ctf_dynamic_points(int, text, int), public.ctf_prereqs_met(uuid, uuid), public.ctf_apply_requires(uuid, uuid[]),
   public.ctf_term_builtins(), public.ctf_term_clean_path(text), public.ctf_term_path(text, text, text), public.ctf_term_lines(text),
   public.ctf_term_files_text(uuid, text, text, text, text[]), public.ctf_term_input(uuid, text, text, text, text[], text),
-  public.ctf_term_join(text, text), public.ctf_term_expand_set(text),
+  public.ctf_term_join(text, text), public.ctf_term_expand_set(text), public.ctf_term_bad_range(text),
   public.ctf_term_stage(uuid, text, text, text, text, text[], text[], text), public.ctf_terminal_run(uuid, text, jsonb, text),
   public.ctf_terminal_normalize(jsonb), public.ctf_terminal_snapshot(uuid), public.ctf_apply_terminal(uuid, jsonb)
   from public, anon, authenticated;

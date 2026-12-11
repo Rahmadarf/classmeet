@@ -128,7 +128,7 @@ Panitia perlu memutuskan hal berikut sebelum implementasi mendalam. Nilai defaul
 | 9 | Leaderboard | **Hanya di layar ruang publik, tidak di akun tim (diputuskan)**; dibekukan 15 menit sebelum akhir |
 | 10 | Durasi event | **Diputuskan 13 Nov:** 3 hari, pasar buka 08.00–19.00, dibuka dan ditutup manual oleh admin |
 | 11 | Siapa yang menjadi admin | **Diputuskan:** tambahan admin direkrut, satu untuk pasar/berita, satu cadangan; sistem ACC dihapus |
-| 12 | Mekanisme harga | **Diputuskan:** harga tidak bergerak acak. Berita dipilih **sistem secara acak berbatas** dari kumpulan siap (±220 berita), harga berubah acak 3–15 menit kemudian, 4–7 aset per berita, **terkunci dari panitia sejak game dibuka**, efek 8–14 % (pedoman penulis; maksimum 15 %) |
+| 12 | Mekanisme harga | **Diputuskan:** harga tidak bergerak acak. Berita dipilih **sistem secara acak berbatas** dari kumpulan siap (±220 berita), harga berubah acak 3–15 menit kemudian, 4–7 aset per berita, **terkunci dari panitia sejak game dibuka**, efek 8–14 % (pedoman penulis; maksimum 70 %) |
 | 13 | Batas jumlah beli per aset | **Diputuskan 16 Nov: tidak ada batas kepemilikan per tim** (sebelumnya 7–10 kumulatif); pembatasnya hanya stok (ditetapkan di awal, murah banyak, mahal sedikit) dan saldo |
 | 14 | Perangkat layar publik | Satu laptop/TV yang login sebagai `display`; juga menampilkan berita yang sedang tayang |
 | 17 | Perangkat tim | **Diputuskan 13 Nov:** tim tanpa ponsel; kartu QR dipindai penjaga (hadiah) dan di laptop trading (masuk akun); keluar otomatis 5 menit tanpa gerakan; tanpa PIN |

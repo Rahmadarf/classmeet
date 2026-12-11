@@ -1365,10 +1365,17 @@ Permintaan: belum ada tombol atau fungsi hapus soal (hanya Arsipkan, Sembunyikan
 
 Permintaan: halaman /ctf menjadi terminal full layar untuk semua tipe soal; soal tampil sebagai window yang bebas digeser; cue card dihapus (`help` menampilkan semua perintah); jawaban flag dan pilihan ganda lewat perintah; waktu, hint, dan rantai target pindah ke sidebar kecil di kanan. Keputusan (dikonfirmasi): rantai target di sidebar = daftar soal yang bisa diklik; boleh banyak window (maksimal 4); di HP window tampil penuh.
 - **Kode:** `lib/ctf/shell.ts` (pengurai perintah, nomor target tetap, penyusun teks keluaran; murni) dan `lib/ctf/window.ts` (jepit/undak/tumpukan window; murni), keduanya dengan tes; komponen `ctf-workspace.tsx` (state, eksekutor perintah, log), `terminal-surface.tsx` (permukaan terminal bersama), `ctf-window.tsx`, `ctf-sidebar.tsx`. `ctf-terminal.tsx` tinggal kotak coba admin. Dihapus: `ctf-home.tsx`, `ctf-challenge.tsx`, `ctf-feed.tsx`; `/ctf/c/[id]` mengalihkan ke `/ctf?open=<id>`. `CtfFrame`/`CtfGate` mendapat mode `bleed`.
+- **Penyempurnaan 3 (8 Des):** bilah pengumuman selalu tampil di dasar workspace /ctf (pengumuman terbaru muncul langsung, tanpa `motd`); terminal berhenti di atasnya. Chip "Mode ujian · Pelanggaran · Berikutnya" dihapus (jadwal potongan tetap tampil di layar masuk dan layar penghalang).
 - **Penyempurnaan 2:** teks terminal diperkecil (`text-xs`), `help` diringkas jadi satu baris per perintah, window hanya punya tombol X (tanpa perkecil dan Esc) dan menutup sendiri saat jawaban benar.
 - **Penyempurnaan:** teks terminal diberi warna ala terminal sungguhan (`lib/ctf/colorize.ts`, 12 tes); tombol soal dan hint di sidebar dihapus (juga simpul peta), sehingga soal hanya dibuka dengan `open` dan hint dengan `hint n yes`; kolom ketik tetap aktif saat perintah berjalan (ketikan tidak hilang, Enter diabaikan sampai selesai).
 - **Efek:** tidak ada perubahan skema atau RPC; penilaian, hint, prasyarat, dan terminal server sama. Satu teks `help` di `ctf_terminal_run` tidak lagi menyebut cue card.
 - **Uji:** Vitest (shell 22 tes, window 14 tes), `tsc` dan ESLint bersih, `test-ctf.sql` 243 OK. Tampilan diperiksa di peramban dengan halaman pratinjau sementara berisi data palsu (dihapus). Alur dengan login tim sungguhan belum dicoba.
+
+## Audit bank soal CTF (8 Des)
+
+Permintaan: kerjakan semua soal di spreadsheet bank soal dan cari bug per soal. Hasil: 50 soal diverifikasi (kunci benar untuk semua; teka-teki logika diuji dengan mencoba semua kemungkinan; 15 soal terminal diimpor lewat parser CSV dan dipecahkan lewat interpreter database dalam transaksi yang di-rollback).
+- **Diperbaiki (sheet dan database lokal):** hint 2 Pagar Zigzag (isi rel salah), hint 1 Forensik Firewall (`grep -v "10.0."` membuang semua baris), hint 2 Inspeksi Biner (`tr 'A-Z' 'Z-A'`), instruksi Silogisme ("huruf" jadi "jawaban"), hint 3 Kunci Utama (pemisah satu garis bawah), hint 2-3 Kombinasi Kunci Brankas (alur penalaran).
+- **Interpreter:** `tr` menolak rentang terbalik seperti `tr` sungguhan (`ctf_term_bad_range`); sebelumnya `tr 'A-Z' 'Z-A'` diam-diam menghasilkan teks salah. `test-ctf.sql` 245 OK.
 
 ## Ekspor tim dan anggota dari /admin/teams (28 Nov)
 
@@ -1413,7 +1420,7 @@ Permintaan: halaman submit Website dan Scratch tidak perlu memeriksa apakah link
 
 ## Integritas peserta CTF: pelanggaran memotong poin (1 Des)
 
-Permintaan: peserta tidak boleh keluar dari halaman CTF tim (ganti tab, window, atau curang lain); tiap pelanggaran memotong poin sesuai berapa kali melanggar, tanpa penguncian tim. Keputusan: peramban hanya bisa mendeteksi, jadi pemotongan dihitung database dan idempoten; mode `off/log/strict` (default off); jadwal 25, 50, 100, 150, 200 (angka terakhir berulang); skor tidak turun di bawah 0; admin bisa membatalkan pelanggaran. Rincian di [22-ctf.md](22-ctf.md) bagian "Integritas peserta".
+Permintaan: peserta tidak boleh keluar dari halaman CTF tim (ganti tab, window, atau curang lain); tiap pelanggaran memotong poin sesuai berapa kali melanggar, tanpa penguncian tim. Keputusan: peramban hanya bisa mendeteksi, jadi pemotongan dihitung database dan idempoten; mode `off/log/strict` (default off); jadwal 25, 50, 100, 150, 200 (angka terakhir berulang); skor tidak turun di bawah 0 (**diubah 8 Des: skor boleh minus tanpa batas bawah**, nominal selalu dipotong penuh); admin bisa membatalkan pelanggaran. Rincian di [22-ctf.md](22-ctf.md) bagian "Integritas peserta".
 - **Database:** `scripts/sql/ctf-integrity.sql` (sesudah `ctf.sql`; `admin_ctf_reset` membersihkan tabelnya bila ada) dan `test-ctf-integrity.sql` (±70 pemeriksaan).
 - **Klien:** `components/ctf/ctf-guard.tsx` + `ctf-guard-screens.tsx` (layar masuk, penghalang, chip), `lib/ctf/integrity.ts` (logika murni, 16 tes), `CtfGate` membungkus halaman tim, tombol Keluar disembunyikan saat mode ketat.
 - **Admin:** kartu "Integritas peserta" di `/admin/ctf`.
@@ -1493,6 +1500,28 @@ Permintaan: lomba futsal hari ke-4 dengan klasemen real-time; pilih pertandingan
 - **Reset vs hapus semua (6 Des):** "Reset" futsal hanya mengosongkan hasil (pertandingan grup kembali Terjadwal, kartu/koin/babak gugur dihapus; jadwal dan grup tetap) lewat tombol **Reset hasil**; tombol terpisah **Hapus semua** menghapus semua pertandingan, kartu, dan grup (`admin_futsal_delete_all`). Keduanya konfirmasi ketik (RESET / HAPUS). Uji: `test-futsal-groups.sql`.
 - **Kartu tidak lagi mempengaruhi poin (6 Des):** perubahan aturan PIC: merah tidak lagi mengurangi 1 poin tim (rumus poin = menang 3 + seri 1 − WO 1). Yang tetap: kuning kedua = merah otomatis, skorsing 1 pertandingan berikutnya tim, pemutihan di final, jumlah kartu sebagai penentu ketiga, dan sanksi uang. `futsal_standings()` tidak lagi mengurangi `red`; teks konfirmasi, klasemen, layar, dan tes disesuaikan.
 
+## Batas efek berita naik ke 70 % (7 Des)
+
+Permintaan: rencana berubah, `game_settings.max_effect_bps` naik dari 1500 (15 %) ke 7000 (70 %).
+- **Dokumen:** `docs/01`, `03` (default kolom 7000), `04`, `05` (tabel parameter dan aturan efek), `06`, `07`, `09`, `15` diperbarui. `docs/21` (kumpulan 650 berita, efek terbesar tetap 15 % karena hasil generator), `docs/tests/full2*.sql` (cuplikan skema lama), serta `band_bps`/`pressure_cap_bps` (tetap 15 %) sengaja tidak diubah.
+- **Database:** `scripts/sql/max-effect-70.sql` (idempoten), diterapkan 7 Des ke DB lokal `supabase-db` (status `setup`, belum terkunci): `max_effect_bps` = 7000 dan default kolom 7000. Kolom sudah mengizinkan 7000 (`check` 100–9000). Proyek cloud `classmeet-staging` berskema lama (tanpa `admin_reset_game` dan tabel baru) dan tidak disentuh.
+- **Catatan:** batas ARA/ARB 15 % kini lebih kecil dari efek berita maksimum; docs/12 yang menyebut kedua batas "sengaja sama" sudah tidak berlaku bila 70 % dipakai.
+
+## Riwayat saldo penjaga pos (8 Des)
+
+Permintaan: di halaman masing-masing penjaga pos, tambahkan halaman riwayat pemberian saldo ke setiap tim, dengan tombol baru di sidebar.
+- **Database:** `scripts/sql/pos-payout-history.sql` (idempoten): RPC `get_post_payout_history(p_limit)` mengembalikan jsonb `{rows, totals, grand_total, count, limit}` dari `payouts` pos milik pemanggil (`posts.guard_id = auth.uid()`), hanya untuk `guard`/`pic` (selain itu `forbidden`). `get_post_payouts` yang sudah ada tidak dipakai karena tanpa keterangan dan tanpa total per tim; tidak diubah. Tidak ada tabel yang dibuka ke klien. Diterapkan ke DB lokal `supabase-db`; tes `scripts/sql/test-pos-payout-history.sql` (rollback) lulus.
+- **Aplikasi:** halaman `/guard/riwayat` (`app/guard/riwayat/page.tsx`, `components/guard/riwayat-board.tsx`, `lib/guard/payout-history.ts` + uji vitest), kunci query `qk.payoutHistory`, menu **Riwayat** (ikon `History`) di `GuardShell` lewat prop `riwayatHref` yang diisi `app/guard/layout.tsx`. Realtime: pemberitahuan WebSocket `payouts` (guard boleh berlangganan tanpa penyaring tim) + polling 10 dtk.
+- **Keputusan:** doc 07 sebelumnya menyatakan "halaman riwayat penjaga tidak dibuat"; keputusan itu dibalik atas permintaan ini. Yang ditampilkan hanya nama tim, jumlah, waktu, dan keterangan; saldo tim tetap tidak terlihat penjaga. Daftar dibatasi 200 terbaru, total tidak terpotong. Menu PIC lomba: menu **Riwayat** ditambahkan menyusul (`/pic/riwayat`, `app/pic/layout.tsx` mengisi `riwayatHref`); halaman dan RPC dipakai bersama lewat `components/guard/riwayat-page.tsx`.
+
+## Link masuk untuk guard dan PIC lomba (8 Des)
+
+Permintaan: guard dan PIC masuk lewat link khusus (tanpa mengetik nama akun dan kata sandi). Diputuskan: link dipakai berulang sampai admin membuat link/token baru, tanpa masa berlaku, form `/login` tetap ada, QR ditampilkan untuk membagikan link.
+- **Database:** `scripts/sql/staff-login-links.sql` (tabel `staff_login_links`: satu baris per akun, hash token SHA-256, `last_used_at`, `use_count`, `revoked_at`; RLS aktif, hanya `service_role`). Tes `scripts/sql/test-staff-login-links.sql` (rollback) lulus.
+- **Server:** `app/masuk/[token]/route.ts` (GET; hash dicocokkan, `generateLink` magiclink + `verifyOtp` menulis cookie sesi biasa, pengalihan ke `ROLE_HOME`), `lib/auth/login-link.ts` (token, hash, asal URL dari header, deteksi pratinjau tautan, pembatas kegagalan per IP; uji vitest), `/masuk` masuk `PUBLIC_PATHS`. `/login?link=gagal` menampilkan pesan. Aksi admin di `app/admin/posts/login-link-actions.ts` (`getPostLoginLink`, `createPostLoginLink`, `revokePostLoginLink`; service role setelah admin diperiksa; audit tanpa token), UI `components/admin/post-login-link.tsx` di dialog Ubah.
+- **Diuji:** dengan server lokal (port 3100) dan baris link buatan SQL: link sah → 303 ke `/guard/scan` + cookie sesi, `/guard/riwayat` dan `/guard/scan` 200, `/admin/state` dan `/pic/scan` dialihkan; token salah bentuk/tidak dikenal/dicabut → `/login?link=gagal`; user-agent WhatsApp → 200 tanpa masuk; `use_count`, `last_used_at`, dan audit terisi. Baris uji dihapus. **Belum diuji di browser**: dialog admin (butuh login admin lewat alamat publik Supabase; tunnel sedang mati) dan pemindaian QR di HP.
+- **Catatan lingkungan:** saat pengerjaan stack Supabase lokal sedang mati (kontainer tidak ada); dinyalakan lagi dengan `deploy/supabase/10-up.sh` (mode biasa, tanpa tunnel; data utuh). Tunnel tidak dinyalakan; `npm run dev` (`predev`) akan menyalakannya lagi seperti biasa.
+
 ## Layar publik futsal: desain Figma baru (10 Des)
 
 Permintaan: terapkan desain Figma "/display/futsal" (Klasemen TV dan Bracket TV) dan beri animasi gerak pada bentuk arsir "Subtract".
@@ -1511,3 +1540,13 @@ Permintaan: samakan desain seluruh layar `/display` dengan desain futsal (Figma 
 - **Tidak berubah:** data, polling, Realtime, urutan DOM stabil (`board-card` + `translateY`), teks sr-only, dan maskot pojok.
 - **Pratinjau:** `/dev/display?screen=leaderboard|market|news|ctf|ctf-setup|gate` (data contoh, hanya pengembangan); yang lama tetap: `/dev/display-futsal`, `/dev/display-posts`, `/dev/display-remember-card`.
 - **Diuji:** tsc, eslint, vitest (849 lulus); tiap layar diperiksa di browser pada 1920×1080. Belum diuji: DisplayRotator dengan data nyata di TV. **Produksi:** `rm -rf .next && npm run build`, restart `npm start`, muat ulang keras di TV supaya CSS lama tidak tersisa.
+
+
+- **Batas deskripsi submit naik (11 Des):** deskripsi kiriman `/submit` kini 10–5000 huruf (sebelumnya 10–1000). Berubah di `DESCRIPTION_MAX` (`lib/submit/view.ts`), `team_submit` dan constraint kolom `submissions.description` (`scripts/sql/submissions.sql`, idempotent: constraint lama diganti `submissions_description_len_check`), serta uji `submit.test.ts` dan `test-submissions.sql`. Skrip SQL harus dijalankan ulang di database agar batas baru berlaku.
+
+## Futsal dan CTF ikut bergilir di /display (11 Des)
+
+Masalah: futsal dan CTF hanya terlihat di `/display/futsal` dan `/display/ctf`. Penyebab futsal: selama game trading `setup`, `DisplayGate` menutup seluruh `/display` dengan "Game belum di mulai"; CTF memang tidak pernah ada di rotator.
+- **Rotator:** `DisplayRotator` menerima `ctf` dan `gameState`. Urutan: layar trading (atau satu layar "Game belum di mulai" selama `setup`) → futsal (bila ada pertandingan) → CTF (bila sudah dimulai). Kunci cache CTF sama dengan `CtfScreen`, jadi tidak ada pengambilan ganda.
+- **Cover:** isinya dipindah ke `components/display/setup-cover.tsx`. `DisplayGate` punya prop `setupInRotator` (dipakai `/display` tanpa `?screen=`): cover tidak menutup lagi, maskot pojok tetap muncul di luar `setup`. `?screen=ctf` ditambahkan.
+- **Pratinjau:** `/dev/display?screen=rotator-setup`. Diuji di browser: cover → CTF; tsc dan eslint bersih.

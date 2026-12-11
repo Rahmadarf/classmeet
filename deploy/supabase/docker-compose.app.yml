@@ -13,6 +13,8 @@ services:
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        # Kunci publik VAPID (alarm push). 10-up.sh --server menyalinnya dari .env.local ke stack/.env sebelum build; kosong = alarm push mati.
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
     restart: unless-stopped
     env_file: ../../../.env.local
     environment:

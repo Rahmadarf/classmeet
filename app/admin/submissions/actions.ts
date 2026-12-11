@@ -47,3 +47,20 @@ export async function setSubmissionsOpen(input: unknown): Promise<ActionResult> 
   }
   return { ok: true, data: undefined };
 }
+
+/**
+ * HAPUS semua kiriman semua tim di kedua lomba (`admin_reset_submissions`). Saklar buka/tutup tidak berubah. Tidak bisa dibatalkan;
+ * konfirmasi diketik di UI. Peran dicek di proxy dan di dalam fungsi database.
+ */
+export async function resetSubmissions(): Promise<ActionResult<{ scratch: number; website: number }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_reset_submissions");
+  if (error) {
+    const mapped = mapRpcError(error);
+    if (!mapped.code && !mapped.retryable)
+      console.error("[admin_reset_submissions] galat tak terduga:", error.message);
+    return { ok: false, ...mapped };
+  }
+  const o = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+  return { ok: true, data: { scratch: Number(o.scratch) || 0, website: Number(o.website) || 0 } };
+}

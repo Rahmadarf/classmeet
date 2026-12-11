@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { ctfHeartbeat, reportCtfEvent } from "@/app/ctf/actions";
-import { AwayScreen, GateScreen, GuardChip } from "@/components/ctf/ctf-guard-screens";
+import { AwayScreen, GateScreen } from "@/components/ctf/ctf-guard-screens";
 import {
   awayKind,
   guardEnabled,
@@ -387,7 +387,6 @@ export function CtfGuard({
           onBack={() => void back()}
         />
       ) : null}
-      {enabled && integ && armed && !away ? <GuardChip integrity={integ} /> : null}
     </GuardContext.Provider>
   );
 }

@@ -3,15 +3,17 @@
 import { useId, useState } from "react";
 import { createPost, type NewPost } from "@/app/admin/posts/actions";
 import { Button } from "@/components/ui/button";
+import { PostRulesFields } from "@/components/admin/post-rules-fields";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { emptyDraft, parseRulesDraft } from "@/lib/admin/post-rules";
 
 const field =
   "rounded-control border-line bg-field text-ink min-h-12 w-full border px-4 text-lg focus:border-brand-text disabled:opacity-60";
 
 /**
  * Tambah pos rally atau lomba: nama game, lokasi, dan kata sandi awal untuk akunnya (rally: penjaga `guardN`; lomba: PIC `picN`;
- * nomor berikutnya otomatis, dinomori sendiri per jenis). Pos rally mulai Tidak tersedia; penjaga (atau admin) mengubahnya
- * saat siap. Lomba tidak punya status buka/tutup.
+ * nomor berikutnya otomatis, dinomori sendiri per jenis). Pos rally juga wajib punya aturan permainan (kuota tim, batas waktu, hadiah
+ * juara); ketersediaannya otomatis (Tersedia saat game berjalan dan slot belum penuh). Lomba tidak punya alur ronde.
  */
 export function PostCreateDialog({
   open,
@@ -28,6 +30,7 @@ export function PostCreateDialog({
   const [location, setLocation] = useState("");
   const [picName, setPicName] = useState("");
   const [password, setPassword] = useState("");
+  const [rules, setRules] = useState(emptyDraft());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<NewPost | null>(null);
@@ -42,13 +45,21 @@ export function PostCreateDialog({
       setLocation("");
       setPicName("");
       setPassword("");
+      setRules(emptyDraft());
       setError(null);
       setCreated(null);
     }, 200);
   };
 
   const picOk = picName.trim() === "" || picName.trim().length >= 2;
-  const valid = gameName.trim().length >= 2 && location.trim().length >= 2 && picOk && password.length >= 8;
+  const parsedRules = parseRulesDraft(rules);
+  const isLomba = kind === "lomba";
+  const valid =
+    gameName.trim().length >= 2 &&
+    location.trim().length >= 2 &&
+    picOk &&
+    password.length >= 8 &&
+    (isLomba || parsedRules.ok);
 
   const submit = async () => {
     if (busy || !valid) return;
@@ -61,6 +72,7 @@ export function PostCreateDialog({
         location,
         picName: picName.trim() || undefined,
         password,
+        rules: !isLomba && parsedRules.ok ? parsedRules.rules : undefined,
       });
       if (res.ok) setCreated(res.data);
       else setError(res.message);
@@ -71,12 +83,11 @@ export function PostCreateDialog({
     }
   };
 
-  const isLomba = kind === "lomba";
   const who = isLomba ? "PIC" : "penjaga";
 
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
-      <DialogContent className="w-[min(520px,92vw)]">
+      <DialogContent className="max-h-[92dvh] w-[min(560px,92vw)] overflow-y-auto">
         {created ? (
           <div className="flex flex-col gap-4">
             <DialogTitle className="text-ink pr-12 text-2xl leading-tight font-semibold">
@@ -90,9 +101,9 @@ export function PostCreateDialog({
                 </>
               ) : (
                 <>
-                  <strong>{created.name}</strong> sudah terdaftar dan mulai <strong>Tidak tersedia</strong>.
-                  Penjaga masuk dengan username <strong>{created.guardUsername}</strong> dan kata sandi yang
-                  baru kamu isi.
+                  <strong>{created.name}</strong> sudah terdaftar. Pos mulai <strong>Tersedia</strong> otomatis
+                  begitu game berjalan. Penjaga masuk dengan username <strong>{created.guardUsername}</strong>{" "}
+                  dan kata sandi yang baru kamu isi.
                 </>
               )}
             </DialogDescription>
@@ -162,6 +173,7 @@ export function PostCreateDialog({
               placeholder="mis. Lapangan Basket"
               className={field}
             />
+            {isLomba ? null : <PostRulesFields draft={rules} onChange={setRules} disabled={busy} />}
             <label htmlFor={`${uid}-pic`} className="text-ink-muted text-lg font-medium">
               Nama {who} <span className="text-base font-normal">(boleh dikosongkan)</span>
             </label>
@@ -186,12 +198,17 @@ export function PostCreateDialog({
               onChange={(e) => setPassword(e.target.value)}
               className={field}
             />
+            {!isLomba && !parsedRules.ok && rules.maxTeams !== "" && (rules.minutes !== "" || !rules.timer) ? (
+              <p role="status" className="text-ink-muted text-sm">
+                {parsedRules.error}
+              </p>
+            ) : null}
             {error ? (
               <p role="alert" className="text-bad-text text-base font-semibold">
                 {error}
               </p>
             ) : null}
-            <div className="flex justify-end gap-3">
+            <div className="border-line bg-card sticky bottom-0 z-10 -mx-6 -mb-6 flex justify-end gap-3 border-t px-6 py-4">
               <Button type="button" variant="ghost" onClick={close} disabled={busy}>
                 Batal
               </Button>

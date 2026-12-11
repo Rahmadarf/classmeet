@@ -24,6 +24,8 @@ export const ROLE_PREFIX: Record<AppRole, string> = {
 export const PUBLIC_PATHS = [
   "/kiosk",
   "/login",
+  // Masuk lewat link guard/PIC (app/masuk/[token]/route.ts): token di URL yang menggantikan nama akun dan kata sandi; sah-tidaknya diperiksa di rutenya.
+  "/masuk",
   // CTF: halaman sendiri (bukan bagian /team). Tanpa sesi tim yang menampilkan pemindai QR; sesi dan peran diperiksa
   // di halamannya (lib/ctf/session.ts) dan oleh RPC database.
   "/ctf",

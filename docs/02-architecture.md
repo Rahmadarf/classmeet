@@ -150,6 +150,10 @@ stateDiagram-v2
 
 Paling banyak satu berita `live` pada satu waktu (dijaga indeks unik di database); berita `ready` boleh banyak. Tidak ada status `queued` dan tidak ada `cancelled`: panitia tidak punya jalan untuk mengantre, menimpa, atau membatalkan berita. Sejak game dibuka, kumpulan, harga, dan parameter berita **dikunci oleh pemicu database** (`guard_game_lock()`); hanya fungsi sistem yang boleh menulisnya.
 
+### 3.4a Masuk guard/PIC lewat link (8 Des)
+
+Selain `/login` (nama akun + kata sandi), akun `guard` dan `pic` bisa masuk lewat `/masuk/<token>` (`app/masuk/[token]/route.ts`). Token hanya disimpan sebagai hash di `staff_login_links`; server menukar token yang sah menjadi sesi Auth biasa (`generateLink` magiclink lewat service role, lalu `verifyOtp` di klien server yang menulis cookie). Rinciannya di [06](06-security.md) §2; SQL `scripts/sql/staff-login-links.sql`, tes `test-staff-login-links.sql`.
+
 ### 3.5 Masuk di laptop trading (QR sebagai kunci)
 
 ```mermaid

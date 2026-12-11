@@ -113,7 +113,7 @@ describe("violationMessage", () => {
   it("menyebut nomor, potongan, dan berikutnya", () => {
     expect(violationMessage(base)).toBe("Pelanggaran ke-2: −50 poin. Berikutnya −100 poin.");
   });
-  it("skor 0: tanpa potongan", () => {
+  it("tanpa potongan (tidak seharusnya terjadi lagi sejak skor boleh minus)", () => {
     expect(violationMessage({ ...base, penalty: 0 })).toContain("tanpa potongan");
   });
   it("tidak dihitung (digabung atau mode log): pesan netral", () => {

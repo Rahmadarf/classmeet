@@ -6,7 +6,6 @@ import { expectedPin, PinLimiter, pinMatches } from "@/lib/guard/pin";
 import {
   awardPayoutSchema,
   resolveTeamSchema,
-  setPostOpenSchema,
   verifyPinSchema,
 } from "@/lib/schemas/guard";
 import { createClient } from "@/lib/supabase/server";
@@ -94,19 +93,4 @@ export async function awardPayout(input: unknown): Promise<ActionResult> {
     return { ok: false, ...mapped };
   }
   return { ok: true, data: undefined };
-}
-
-/** Ubah ketersediaan pos milik penjaga (Tersedia / Tidak tersedia) (`guard_set_post_open`). Ditolak database setelah game selesai. */
-export async function setMyPostOpen(input: unknown): Promise<ActionResult<boolean>> {
-  const parsed = setPostOpenSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("guard_set_post_open", { p_open: parsed.data.open });
-  if (error) {
-    const mapped = mapRpcError(error);
-    if (!mapped.code && !mapped.retryable)
-      console.error("[guard_set_post_open] galat tak terduga:", error.message);
-    return { ok: false, ...mapped };
-  }
-  return { ok: true, data: data === true };
 }

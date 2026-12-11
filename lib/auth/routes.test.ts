@@ -38,3 +38,11 @@ describe("peran pic", () => {
     expect(ownerRole("/guard/scan")).toBe("guard");
   });
 });
+
+describe("rute /masuk (link masuk guard/PIC)", () => {
+  it("publik dan bukan milik peran mana pun", () => {
+    expect(isPublicPath("/masuk/abc")).toBe(true);
+    expect(isPublicPath("/masukx")).toBe(false);
+    expect(ownerRole("/masuk/abc")).toBeNull();
+  });
+});

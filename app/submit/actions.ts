@@ -12,7 +12,7 @@ import type { SubmissionView } from "@/lib/submit/view";
 /**
  * Kirim (atau kirim ulang) karya satu lomba: judul, deskripsi, dan SATU ATAU LEBIH link (`team_submit`; tanpa validasi bentuk). Memakai sesi pengguna,
  * bukan service role, jadi `auth.uid()` di database adalah tim yang sedang masuk. Lomba harus dibuka admin, link tidak kosong dan
- * maks 2000 karakter (tanpa validasi bentuk; boleh beberapa link, satu per baris), judul 2-100 dan deskripsi 10-1000 huruf; semuanya
+ * maks 2000 karakter (tanpa validasi bentuk; boleh beberapa link, satu per baris), judul 2-100 dan deskripsi 10-5000 huruf; semuanya
  * ditegakkan database, validasi di sini hanya memberi pesan lebih cepat.
  */
 export async function submitLink(input: unknown): Promise<ActionResult<SubmissionView>> {

@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { runTerminal, submitFlag, unlockHint } from "@/app/ctf/actions";
+import { CtfAnnouncementBar } from "@/components/ctf/ctf-announcement";
 import { CtfMap } from "@/components/ctf/ctf-map";
 import { CtfSidebar } from "@/components/ctf/ctf-sidebar";
 import { ChallengeWindowBody, FloatingWindow } from "@/components/ctf/ctf-window";
@@ -29,7 +30,16 @@ import {
 } from "@/lib/ctf/shell";
 import { activityLine, layoutMap, lockMessage, outcomeMessage } from "@/lib/ctf/view";
 import { terminalPrompt, TERMINAL_COMMAND_NAMES, type TerminalConfig } from "@/lib/ctf/terminal";
-import { defaultRect, emptyWinSet, MAP_ID, parseRect, rectKey, winReducer, type Bounds, type Rect } from "@/lib/ctf/window";
+import {
+  defaultRect,
+  emptyWinSet,
+  MAP_ID,
+  parseRect,
+  rectKey,
+  winReducer,
+  type Bounds,
+  type Rect,
+} from "@/lib/ctf/window";
 import { qk } from "@/lib/query/keys";
 import { must } from "@/lib/query/options";
 import { useLivePage } from "@/lib/query/use-live-page";
@@ -55,10 +65,20 @@ function readSaved(): Saved | null {
     const s = JSON.parse(raw) as Partial<Saved>;
     return {
       entries: Array.isArray(s.entries)
-        ? s.entries.filter((e) => e && typeof e.output === "string" && typeof e.line === "string" && typeof e.id === "number").slice(-MAX_ENTRIES)
+        ? s.entries
+            .filter(
+              (e) =>
+                e && typeof e.output === "string" && typeof e.line === "string" && typeof e.id === "number",
+            )
+            .slice(-MAX_ENTRIES)
         : [],
-      history: Array.isArray(s.history) ? s.history.filter((h): h is string => typeof h === "string").slice(-MAX_HISTORY) : [],
-      cwds: s.cwds && typeof s.cwds === "object" ? Object.fromEntries(Object.entries(s.cwds).filter(([, v]) => typeof v === "string")) : {},
+      history: Array.isArray(s.history)
+        ? s.history.filter((h): h is string => typeof h === "string").slice(-MAX_HISTORY)
+        : [],
+      cwds:
+        s.cwds && typeof s.cwds === "object"
+          ? Object.fromEntries(Object.entries(s.cwds).filter(([, v]) => typeof v === "string"))
+          : {},
     };
   } catch {
     return null; // sessionStorage tidak tersedia atau isinya rusak: mulai bersih
@@ -122,17 +142,41 @@ function useElementSize(ref: React.RefObject<HTMLElement | null>): Bounds | null
  * yang bebas digeser dan sidebar kecil (waktu, hint, rantai target). Semua yang diketik diurai di browser (`lib/ctf/shell.ts`)
  * lalu memakai aksi server yang sama seperti dulu; penilaian tetap di database. Tidak ada eksekusi shell sungguhan.
  */
-export function CtfWorkspace({ initial, teamName, openId }: { initial: CtfHomeData; teamName: string; openId: string | null }) {
+export function CtfWorkspace({
+  initial,
+  teamName,
+  openId,
+}: {
+  initial: CtfHomeData;
+  teamName: string;
+  openId: string | null;
+}) {
   // Riwayat dan posisi window dibaca dari sessionStorage hanya di browser (tanpa selisih hidrasi).
-  const client = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const client = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   const saved = useMemo(() => (client ? readSaved() : null), [client]);
   if (!client) {
-    return <div role="status" aria-label="Memuat terminal" className="bg-field h-full min-h-[320px] w-full" />;
+    return (
+      <div role="status" aria-label="Memuat terminal" className="bg-field h-full min-h-[320px] w-full" />
+    );
   }
   return <Workspace initial={initial} teamName={teamName} openId={openId} saved={saved} />;
 }
 
-function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData; teamName: string; openId: string | null; saved: Saved | null }) {
+function Workspace({
+  initial,
+  teamName,
+  openId,
+  saved,
+}: {
+  initial: CtfHomeData;
+  teamName: string;
+  openId: string | null;
+  saved: Saved | null;
+}) {
   const supabase = useMemo(() => createClient(), []);
   const queryClient = useQueryClient();
   const { data, stale, updatedAt } = useLivePage({
@@ -147,7 +191,9 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
 
   const [wins, dispatch] = useReducer(winReducer, undefined, emptyWinSet);
   const [entries, setEntries] = useState<SurfaceEntry[]>(() =>
-    saved && saved.entries.length > 0 ? saved.entries : append([], [{ prompt: "", line: "", output: bootText(initial.announcements), tone: "info" }]),
+    saved && saved.entries.length > 0
+      ? saved.entries
+      : append([], [{ prompt: "", line: "", output: bootText(initial.announcements), tone: "info" }]),
   );
   const [history, setHistory] = useState<string[]>(saved?.history ?? []);
   const [cwds, setCwds] = useState<Record<string, string>>(saved?.cwds ?? {});
@@ -158,13 +204,21 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
   const stageRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(stageRef);
   const bounds = size ?? FALLBACK_BOUNDS;
-  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia("(min-width: 1024px)").matches, () => true);
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia("(min-width: 1024px)").matches,
+    () => true,
+  );
 
   useEffect(() => {
     try {
       window.sessionStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ entries: entries.slice(-MAX_ENTRIES), history: history.slice(-MAX_HISTORY), cwds } satisfies Saved),
+        JSON.stringify({
+          entries: entries.slice(-MAX_ENTRIES),
+          history: history.slice(-MAX_HISTORY),
+          cwds,
+        } satisfies Saved),
       );
     } catch {
       // abaikan: penyimpanan penuh atau dimatikan
@@ -181,10 +235,12 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
   if (seen.act !== data.activity || seen.ann !== data.announcements) {
     const fresh: Omit<SurfaceEntry, "id">[] = [];
     for (const a of [...data.announcements].reverse()) {
-      if (!seen.annIds.has(a.id)) fresh.push({ prompt: "", line: "", output: `[motd] ${a.body}`, tone: "info" });
+      if (!seen.annIds.has(a.id))
+        fresh.push({ prompt: "", line: "", output: `[motd] ${a.body}`, tone: "info" });
     }
     for (const a of [...data.activity].reverse()) {
-      if (!seen.actKeys.has(a.key) && a.teamId !== meId) fresh.push({ prompt: "", line: "", output: `[feed] ${activityLine(a)}`, tone: "feed" });
+      if (!seen.actKeys.has(a.key) && a.teamId !== meId)
+        fresh.push({ prompt: "", line: "", output: `[feed] ${activityLine(a)}`, tone: "feed" });
     }
     setSeen({
       act: data.activity,
@@ -196,7 +252,9 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
   }
 
   const connCwd = conn ? (cwds[conn.id] ?? conn.config.startDir) : "";
-  const prompt = conn ? terminalPrompt(conn.config.user, conn.config.host, connCwd, conn.config.startDir) : `${slug(teamName)}@classmeet:~$`;
+  const prompt = conn
+    ? terminalPrompt(conn.config.user, conn.config.host, connCwd, conn.config.startDir)
+    : `${slug(teamName)}@classmeet:~$`;
   const titleOf = (id: string) => data.challenges.find((c) => c.id === id)?.title ?? "Soal";
 
   // ------------------------------------------------------------ jendela
@@ -208,17 +266,33 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
     dispatch({ type: "close", id });
     if (conn?.id === id) {
       setConn(null);
-      setEntries((es) => append(es, [{ prompt: "", line: "", output: `Sambungan ke ${conn.config.user}@${conn.config.host} diputus (window ditutup).`, tone: "info" }]));
+      setEntries((es) =>
+        append(es, [
+          {
+            prompt: "",
+            line: "",
+            output: `Sambungan ke ${conn.config.user}@${conn.config.host} diputus (window ditutup).`,
+            tone: "info",
+          },
+        ]),
+      );
     }
     if (!desktop && wins.wins.filter((w) => w.id !== id).length === 0) setTab("terminal");
   }
 
   // ------------------------------------------------------------ perintah
   const getPage = (id: string): Promise<CtfChallengePage> =>
-    queryClient.fetchQuery({ queryKey: qk.ctf.challenge(id), queryFn: () => must(fetchCtfChallenge(supabase, id), "challenge CTF"), staleTime: 3_000 });
+    queryClient.fetchQuery({
+      queryKey: qk.ctf.challenge(id),
+      queryFn: () => must(fetchCtfChallenge(supabase, id), "challenge CTF"),
+      staleTime: 3_000,
+    });
 
   const refreshAfterAction = async (id: string) => {
-    await Promise.all([queryClient.invalidateQueries({ queryKey: qk.ctf.home }), queryClient.invalidateQueries({ queryKey: qk.ctf.challenge(id) })]);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: qk.ctf.home }),
+      queryClient.invalidateQueries({ queryKey: qk.ctf.challenge(id) }),
+    ]);
   };
 
   async function run(rawLine: string, opts: { fromUi?: boolean } = {}) {
@@ -298,7 +372,10 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
           id = t.item.id;
         }
         if (id === null || !wins.wins.some((w) => w.id === id)) {
-          echo(parsed.ref === "" ? "Tidak ada window soal yang terbuka." : "Soal itu tidak sedang terbuka.", "info");
+          echo(
+            parsed.ref === "" ? "Tidak ada window soal yang terbuka." : "Soal itu tidak sedang terbuka.",
+            "info",
+          );
           return;
         }
         const closing = titleOf(id);
@@ -389,8 +466,14 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
           if (!res.ok) {
             echo(res.message, "bad");
           } else if (res.data.result === "correct") {
-            const next = prior && prior.detail.unlocks.length > 0 ? `\nMembuka: ${prior.detail.unlocks.map((u) => u.title).join(", ")}` : "";
-            echo(`[ OK ] ACCESS GRANTED\n${title}: ${outcomeMessage(res.data)}${next}\nWindow soal ditutup.`, "ok");
+            const next =
+              prior && prior.detail.unlocks.length > 0
+                ? `\nMembuka: ${prior.detail.unlocks.map((u) => u.title).join(", ")}`
+                : "";
+            echo(
+              `[ OK ] ACCESS GRANTED\n${title}: ${outcomeMessage(res.data)}${next}\nWindow soal ditutup.`,
+              "ok",
+            );
             closeWindow(activeId); // soal benar: window langsung tertutup (memutus sambungan bila itu soal terminal)
           } else if (res.data.result === "incorrect") {
             echo(`[ !! ] ACCESS DENIED\n${title}: ${outcomeMessage(res.data)}`, "bad");
@@ -439,7 +522,10 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
             echo(res.message, "bad");
             return;
           }
-          echo(`Hint ${level} terbuka${res.data.costPaid ? ` (-${res.data.costPaid} poin bila soal selesai)` : " (gratis)"}:\n${res.data.body ?? ""}`, "ok");
+          echo(
+            `Hint ${level} terbuka${res.data.costPaid ? ` (-${res.data.costPaid} poin bila soal selesai)` : " (gratis)"}:\n${res.data.body ?? ""}`,
+            "ok",
+          );
           await refreshAfterAction(activeId);
         } catch {
           echo("Koneksi bermasalah. Coba lagi.", "bad");
@@ -494,7 +580,10 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
 
   // ------------------------------------------------------------ tampilan
   const top = wins.wins.reduce<(typeof wins.wins)[number] | null>((m, w) => (!m || w.z > m.z ? w : m), null);
-  const completions = [...GAME_COMMAND_NAMES, ...(conn ? conn.config.allowed.filter((c) => TERMINAL_COMMAND_NAMES.includes(c)) : [])];
+  const completions = [
+    ...GAME_COMMAND_NAMES,
+    ...(conn ? conn.config.allowed.filter((c) => TERMINAL_COMMAND_NAMES.includes(c)) : []),
+  ];
   const winTitle = (id: string) => (id === MAP_ID ? "Peta target" : titleOf(id));
   const category = (id: string) => data.challenges.find((c) => c.id === id)?.category ?? "target";
 
@@ -515,11 +604,7 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
         onCommit={(rect) => writeRect(w.id, rect)}
         onClose={() => closeWindow(w.id)}
       >
-        {w.kind === "map" ? (
-          <CtfMap items={data.challenges} />
-        ) : (
-          <ChallengeWindowBody id={w.id} />
-        )}
+        {w.kind === "map" ? <CtfMap items={data.challenges} /> : <ChallengeWindowBody id={w.id} />}
       </FloatingWindow>
     );
   }
@@ -542,75 +627,86 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col lg:flex-row">
-      <div className={cn("min-h-0 flex-1 flex-col", tab === "info" ? "hidden lg:flex" : "flex")}>
-        <div className="border-line bg-soft flex shrink-0 items-center gap-3 border-b px-4 py-2">
-          <span aria-hidden className="flex shrink-0 gap-1.5">
-            <span className="bg-bad size-2.5 rounded-full" />
-            <span className="bg-accent-2 size-2.5 rounded-full" />
-            <span className="bg-ok size-2.5 rounded-full" />
-          </span>
-          <p aria-hidden className="text-ink-muted min-w-0 flex-1 truncate font-mono text-sm font-medium">
-            <span className="text-brand-text">$ </span>
-            {conn ? `ssh ${conn.config.user}@${conn.config.host}` : `${slug(teamName)}@classmeet`}
-          </p>
-        </div>
-        <div ref={stageRef} className="relative min-h-0 flex-1">
-          <TerminalSurface
-            variant="full"
-            entries={entries}
-            prompt={prompt}
-            history={history}
-            busy={busy}
-            disabledReason={null}
-            completions={completions}
-            autoFocus
-            onSubmit={(l) => void run(l)}
-            onClear={() => setEntries([])}
-          />
-          {desktop ? (
-            <>
-              {size ? wins.wins.map((w) => windowEl(w, "float")) : null}
-            </>
-          ) : tab === "soal" ? (
-            <div className="bg-card absolute inset-0 z-10 flex flex-col">
-              {wins.wins.length > 1 ? (
-                <div role="tablist" aria-label="Window terbuka" className="border-line flex shrink-0 gap-1 overflow-x-auto border-b p-1">
-                  {wins.wins.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={top?.id === w.id}
-                      onClick={() => dispatch({ type: "open", id: w.id, kind: w.kind, rect: w.rect })}
-                      className={cn(
-                        "rounded-control min-h-10 shrink-0 px-3 text-sm font-semibold",
-                        top?.id === w.id ? "bg-nav-active text-brand-text" : "text-ink-muted",
-                      )}
-                    >
-                      {winTitle(w.id)}
-                    </button>
-                  ))}
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className={cn("min-h-0 flex-1 flex-col", tab === "info" ? "hidden lg:flex" : "flex")}>
+          <div className="border-line bg-soft flex shrink-0 items-center gap-3 border-b px-4 py-2">
+            <span aria-hidden className="flex shrink-0 gap-1.5">
+              <span className="bg-bad size-2.5 rounded-full" />
+              <span className="bg-accent-2 size-2.5 rounded-full" />
+              <span className="bg-ok size-2.5 rounded-full" />
+            </span>
+            <p aria-hidden className="text-ink-muted min-w-0 flex-1 truncate font-mono text-sm font-medium">
+              <span className="text-brand-text">$ </span>
+              {conn ? `ssh ${conn.config.user}@${conn.config.host}` : `${slug(teamName)}@classmeet`}
+            </p>
+          </div>
+          <div ref={stageRef} className="relative min-h-0 flex-1">
+            <TerminalSurface
+              variant="full"
+              entries={entries}
+              prompt={prompt}
+              history={history}
+              busy={busy}
+              disabledReason={null}
+              completions={completions}
+              autoFocus
+              onSubmit={(l) => void run(l)}
+              onClear={() => setEntries([])}
+            />
+            {desktop ? (
+              <>{size ? wins.wins.map((w) => windowEl(w, "float")) : null}</>
+            ) : tab === "soal" ? (
+              <div className="bg-card absolute inset-0 z-10 flex flex-col">
+                {wins.wins.length > 1 ? (
+                  <div
+                    role="tablist"
+                    aria-label="Window terbuka"
+                    className="border-line flex shrink-0 gap-1 overflow-x-auto border-b p-1"
+                  >
+                    {wins.wins.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={top?.id === w.id}
+                        onClick={() => dispatch({ type: "open", id: w.id, kind: w.kind, rect: w.rect })}
+                        className={cn(
+                          "rounded-control min-h-10 shrink-0 px-3 text-sm font-semibold",
+                          top?.id === w.id ? "bg-nav-active text-brand-text" : "text-ink-muted",
+                        )}
+                      >
+                        {winTitle(w.id)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="min-h-0 flex-1">
+                  {top ? (
+                    windowEl(top, "panel")
+                  ) : (
+                    <p className="text-ink-muted p-4 font-mono text-base">
+                      Belum ada soal terbuka. Di tab Terminal ketik targets, lalu open &lt;no&gt;.
+                    </p>
+                  )}
                 </div>
-              ) : null}
-              <div className="min-h-0 flex-1">
-                {top ? (
-                  windowEl(top, "panel")
-                ) : (
-                  <p className="text-ink-muted p-4 font-mono text-base">Belum ada soal terbuka. Di tab Terminal ketik targets, lalu open &lt;no&gt;.</p>
-                )}
               </div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
+
+        <aside
+          aria-label="Waktu, hint, dan rantai target"
+          className={cn(
+            "border-line bg-sidebar overflow-y-auto border-t p-3 lg:w-72 lg:shrink-0 lg:border-t-0 lg:border-l",
+            tab === "info" ? "block flex-1" : "hidden lg:block",
+          )}
+        >
+          {sidebar}
+        </aside>
       </div>
 
-      <aside
-        aria-label="Waktu, hint, dan rantai target"
-        className={cn("border-line bg-sidebar overflow-y-auto border-t p-3 lg:w-72 lg:shrink-0 lg:border-t-0 lg:border-l", tab === "info" ? "block flex-1" : "hidden lg:block")}
-      >
-        {sidebar}
-      </aside>
+      <CtfAnnouncementBar latest={data.announcements[0] ?? null} />
 
       <nav aria-label="Tampilan" className="border-line bg-sidebar flex shrink-0 border-t lg:hidden">
         {(
@@ -625,7 +721,10 @@ function Workspace({ initial, teamName, openId, saved }: { initial: CtfHomeData;
             type="button"
             aria-pressed={tab === key}
             onClick={() => setTab(key)}
-            className={cn("min-h-12 flex-1 text-base font-semibold", tab === key ? "bg-nav-active text-brand-text" : "text-ink-muted")}
+            className={cn(
+              "min-h-12 flex-1 text-base font-semibold",
+              tab === key ? "bg-nav-active text-brand-text" : "text-ink-muted",
+            )}
           >
             {label}
           </button>

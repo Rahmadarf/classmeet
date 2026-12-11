@@ -6,8 +6,8 @@
 --   * `ctf_event.lockdown`: `off` (tidak ada apa-apa), `log` (kejadian dicatat, poin tidak dipotong), `strict` (dicatat dan dipotong).
 --     Boleh diubah admin kapan saja. Default `off`, jadi latihan dan pengembangan tidak terpengaruh.
 --   * Pemotongan memakai `ctf_adjustments` (sudah ikut papan skor, Hasil, dan CSV): satu baris negatif per pelanggaran dengan alasan
---     "Pelanggaran ke-N: <jenis>". Nominal ke-N = `violation_steps[min(N, panjang)]` (angka terakhir berulang). Skor tidak pernah turun di
---     bawah 0: yang dipotong adalah yang lebih kecil antara nominal dan skor sekarang. `violation_steps` hanya bisa diubah saat setup.
+--     "Pelanggaran ke-N: <jenis>". Nominal ke-N = `violation_steps[min(N, panjang)]` (angka terakhir berulang). Skor BOLEH minus tanpa
+--     batas bawah: nominal selalu dipotong penuh, juga saat skor tim 0. `violation_steps` hanya bisa diubah saat setup.
 --   * Hanya saat kompetisi `open` (efektif). Saat setup, jeda, atau selesai kejadian tidak dicatat.
 --   * Jenis yang memotong: tab_hidden, window_blur, fullscreen_exit, second_tab, other_device. Jenis yang hanya dicatat: reload, copy,
 --     paste, offline. Kejadian memotong dalam 3 detik sesudah pelanggaran sebelumnya digabung (merged: tanpa potongan, tanpa nomor)
@@ -108,7 +108,6 @@ declare
   v_counts boolean;
   v_merged boolean := false;
   v_n      int;
-  v_score  int;
   v_pen    int := 0;
   v_adj    bigint;
   v_viol   int;
@@ -138,8 +137,7 @@ begin
 
   if v_counts then
     v_n := ctf_integrity_violations(p_team) + 1;
-    select b.score into v_score from ctf_scoreboard() b where b.team_id = p_team;
-    v_pen := greatest(0, least(ctf_integrity_step(e.violation_steps, v_n), coalesce(v_score, 0)));
+    v_pen := ctf_integrity_step(e.violation_steps, v_n);  -- selalu penuh (skor boleh minus)
     if v_pen > 0 then
       insert into ctf_adjustments (team_id, delta, reason, actor_id)
       values (p_team, -v_pen, 'Pelanggaran ke-' || v_n || ': ' || ctf_integrity_label(p_kind), null)

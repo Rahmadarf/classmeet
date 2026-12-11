@@ -15,7 +15,7 @@ type Db = SupabaseClient<Database>;
 async function fetchDirectory(supabase: Db) {
   const [teams, posts, profiles] = await Promise.all([
     supabase.from("teams").select("id,name,cash"),
-    supabase.from("posts").select("id,name,location,guard_id,is_open,kind,is_remember_card"),
+    supabase.from("posts").select("id,name,location,guard_id,is_open,kind,is_remember_card,max_teams,duration_sec,prize_amounts"),
     supabase.from("profiles").select("id,username,display_name,role"),
   ]);
   if (teams.error || !teams.data || posts.error || !posts.data || profiles.error || !profiles.data)
@@ -242,10 +242,14 @@ export type AdminPost = {
   guardUsername: string;
   total: number;
   open: boolean;
-  /** `rally` = pos dengan penjaga; `lomba` = lomba dengan PIC (tanpa saklar buka/tutup). */
+  /** `rally` = pos dengan penjaga (ketersediaan otomatis lewat ronde); `lomba` = lomba dengan PIC (tanpa alur ronde). */
   kind: "rally" | "lomba";
-  /** Pos Remember Card (satu-satunya, ditunjuk di /admin/remember-card): ketersediaannya otomatis, saklar manual dimatikan. */
+  /** Pos Remember Card (satu-satunya, ditunjuk di /admin/remember-card): ketersediaannya otomatis dan memakai aturannya sendiri. */
   rememberCard: boolean;
+  /** Aturan ronde pos rally biasa (null = belum diatur): kuota tim, batas waktu (detik), hadiah per juara (Rp, juara 1..n). */
+  maxTeams: number | null;
+  durationSec: number | null;
+  prizes: number[] | null;
 };
 
 export async function fetchPostsPage(supabase: Db): Promise<AdminPost[] | null> {
@@ -271,6 +275,9 @@ export async function fetchPostsPage(supabase: Db): Promise<AdminPost[] | null> 
       open: p.is_open,
       kind: p.kind === "lomba" ? ("lomba" as const) : ("rally" as const),
       rememberCard: p.is_remember_card === true,
+      maxTeams: p.max_teams,
+      durationSec: p.duration_sec,
+      prizes: p.prize_amounts,
     }))
     .sort((a, b) =>
       a.number && b.number

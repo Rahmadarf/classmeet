@@ -263,7 +263,7 @@ function BracketSlide({ board }: { board: FutsalBoard }) {
 function BracketBoxView({ box, x, y, w }: { box: BracketBox; x: number; y: number; w: number }) {
   return (
     <div
-      className="absolute flex items-center justify-center border-[0.86px] border-black bg-black/40 px-[17.199px] backdrop-blur-[137px]"
+      className="absolute flex items-center justify-center border-[0.86px] border-black bg-black/60 px-[17.199px] backdrop-blur-[137px]"
       style={{ left: x - w / 2, top: y - BOX_H / 2, width: w, height: BOX_H }}
     >
       <p className="min-w-0 truncate text-[42.872px] leading-normal font-semibold" title={box.text}>

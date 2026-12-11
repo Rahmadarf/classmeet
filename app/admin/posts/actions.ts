@@ -7,32 +7,44 @@ import { authEmail } from "@/lib/qr";
 import type { ActionResult } from "@/lib/schemas/common";
 import { splitPostName } from "@/lib/guard/data";
 import {
+  cancelPosRoundSchema,
   createPostSchema,
   deletePostSchema,
   resetPostPasswordSchema,
-  setPostOpenSchema,
   updatePostSchema,
 } from "@/lib/schemas/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, ServiceKeyMissing } from "@/lib/supabase/service";
 
-/** Ubah ketersediaan pos (Tersedia / Tidak tersedia) oleh admin (`admin_set_post_open`; ditolak saat game selesai; tercatat di audit). */
-export async function setPostOpen(input: unknown): Promise<ActionResult> {
-  const parsed = setPostOpenSchema.safeParse(input);
+/**
+ * Batalkan ronde pos yang macet (lobi atau berjalan), mis. tim juara tidak datang untuk klaim dan guard tidak bisa menutup. Hadiah yang sudah
+ * diklaim tetap. Hanya admin (`admin_pos_round_cancel`); tercatat di audit. Ketersediaan pos otomatis (tidak ada saklar manual lagi).
+ */
+export async function cancelPosRound(input: unknown): Promise<ActionResult> {
+  const parsed = cancelPosRoundSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, message: "Input tidak valid.", code: "invalid_input", retryable: false };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_set_post_open", {
-    p_post_id: parsed.data.postId,
-    p_open: parsed.data.open,
-  });
+  const { error } = await supabase.rpc("admin_pos_round_cancel", { p_post_id: parsed.data.postId });
   if (error) {
     const mapped = mapRpcError(error);
     if (!mapped.code && !mapped.retryable)
-      console.error("[admin_set_post_open] galat tak terduga:", error.message);
+      console.error("[admin_pos_round_cancel] galat tak terduga:", error.message);
     return { ok: false, ...mapped };
   }
   return { ok: true, data: undefined };
+}
+
+/** Aturan ronde formulir → argumen RPC (menit → detik). Kosong untuk lomba. */
+function rulesArgs(rules: { maxTeams: number; durationMinutes: number | null; prizes: number[] } | undefined) {
+  return rules
+    ? {
+        p_max_teams: rules.maxTeams,
+        // tanpa timer = argumen dihilangkan (null di database)
+        ...(rules.durationMinutes === null ? {} : { p_duration_sec: rules.durationMinutes * 60 }),
+        p_prize_amounts: rules.prizes,
+      }
+    : {};
 }
 
 export type NewPost = { postId: string; name: string; guardUsername: string; kind: "rally" | "lomba" };
@@ -41,7 +53,8 @@ export type NewPost = { postId: string; name: string; guardUsername: string; kin
  * Tambah pos (rally) atau lomba beserta akunnya. Pos rally: akun role `guard`, username `guardN`, nama "Pos N · ...".
  * Lomba: akun role `pic`, username `picN`, nama "Lomba N · ..." (tanpa saklar buka/tutup). Akun (Supabase Auth) dibuat dengan
  * service role setelah peran admin diperiksa; barisnya dibuat lewat `admin_upsert_post` memakai sesi admin sendiri
- * (divalidasi dan diaudit database; ia mencocokkan jenis dengan role pemegang). Pos baru mulai Tidak tersedia.
+ * (divalidasi dan diaudit database; ia mencocokkan jenis dengan role pemegang), bersama aturan ronde pos rally (kuota tim, batas waktu, hadiah juara).
+ * Ketersediaan pos rally otomatis (database): Tersedia hanya saat game berjalan, aturannya lengkap, dan slot belum penuh.
  * Kata sandi awal diisi admin dan tidak dikembalikan atau dicatat.
  */
 export async function createPost(input: unknown): Promise<ActionResult<NewPost>> {
@@ -49,7 +62,8 @@ export async function createPost(input: unknown): Promise<ActionResult<NewPost>>
   if (!parsed.success)
     return {
       ok: false,
-      message: "Nama game dan lokasi 2+ huruf, kata sandi minimal 8 karakter.",
+      message:
+        "Nama game dan lokasi 2+ huruf, kata sandi minimal 8 karakter; pos rally perlu kuota tim, batas waktu, dan hadiah juara.",
       code: "invalid_input",
       retryable: false,
     };
@@ -130,6 +144,7 @@ export async function createPost(input: unknown): Promise<ActionResult<NewPost>>
     p_location: parsed.data.location,
     p_guard_id: guardId,
     p_kind: kind,
+    ...rulesArgs(isLomba ? undefined : parsed.data.rules),
   });
   if (error || !postId) {
     await rollback();
@@ -151,6 +166,8 @@ export async function createPost(input: unknown): Promise<ActionResult<NewPost>>
 
 /**
  * Ubah nama game dan lokasi pos atau lomba (`admin_update_post`): boleh di semua status game (hanya label; hadiah terhubung lewat id).
+ * Aturan ronde (`rules`: kuota tim, batas waktu, hadiah) disimpan lewat `admin_set_post_rules` SEBELUM nama/lokasi: hanya saat game `setup`
+ * (`game_not_setup` selain itu, kecuali pos yang belum pernah dikonfigurasi), jadi penolakan tidak meninggalkan perubahan separuh.
  * Awalan nomor ("Pos 3 · " atau "Lomba 2 · ") dipertahankan dari nama yang tersimpan; jenis dan penjaga/PIC tidak berubah. Hanya admin
  * (dicek di database); tercatat di audit (`update_post`) dengan nilai sebelum dan sesudah. Tanpa kunci service role.
  */
@@ -159,7 +176,8 @@ export async function updatePost(input: unknown): Promise<ActionResult<{ name: s
   if (!parsed.success)
     return {
       ok: false,
-      message: "Nama game dan lokasi 2+ huruf; nama PIC 2+ huruf bila diisi.",
+      message:
+        "Nama game dan lokasi 2+ huruf; nama PIC 2+ huruf bila diisi; jumlah juara tidak boleh melebihi kuota tim.",
       code: "invalid_input",
       retryable: false,
     };
@@ -171,6 +189,21 @@ export async function updatePost(input: unknown): Promise<ActionResult<{ name: s
     .maybeSingle();
   if (!current)
     return { ok: false, message: "Pos tidak ditemukan.", code: "post_not_found", retryable: false };
+  if (parsed.data.rules) {
+    const r = parsed.data.rules;
+    const { error: rulesError } = await supabase.rpc("admin_set_post_rules", {
+      p_post_id: parsed.data.postId,
+      p_max_teams: r.maxTeams,
+      p_duration_sec: r.durationMinutes === null ? null : r.durationMinutes * 60,
+      p_prize_amounts: r.prizes,
+    });
+    if (rulesError) {
+      const mapped = mapRpcError(rulesError);
+      if (!mapped.code && !mapped.retryable)
+        console.error("[admin_set_post_rules] galat tak terduga:", rulesError.message);
+      return { ok: false, ...mapped };
+    }
+  }
   const { label } = splitPostName(current.name);
   const name = label ? `${label} · ${parsed.data.gameName}` : parsed.data.gameName;
   const { error } = await supabase.rpc("admin_update_post", {

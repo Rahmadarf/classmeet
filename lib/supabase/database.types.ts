@@ -728,6 +728,9 @@ export type Database = {
           kind: string
           location: string
           name: string
+          max_teams: number | null
+          duration_sec: number | null
+          prize_amounts: number[] | null
         }
         Insert: {
           created_at?: string
@@ -738,6 +741,9 @@ export type Database = {
           kind?: string
           location: string
           name: string
+          max_teams?: number | null
+          duration_sec?: number | null
+          prize_amounts?: number[] | null
         }
         Update: {
           created_at?: string
@@ -748,6 +754,9 @@ export type Database = {
           kind?: string
           location?: string
           name?: string
+          max_teams?: number | null
+          duration_sec?: number | null
+          prize_amounts?: number[] | null
         }
         Relationships: [
           {
@@ -757,6 +766,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: number
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: number
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: number
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       price_history: {
         Row: {
@@ -845,6 +884,44 @@ export type Database = {
           pressure_at?: string
         }
         Relationships: []
+      }
+      staff_login_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          last_used_at: string | null
+          revoked_at: string | null
+          token_hash: string
+          use_count: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          last_used_at?: string | null
+          revoked_at?: string | null
+          token_hash: string
+          use_count?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          last_used_at?: string | null
+          revoked_at?: string | null
+          token_hash?: string
+          use_count?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_login_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       submission_contests: {
         Row: {
@@ -1233,6 +1310,7 @@ export type Database = {
         Returns: boolean
       }
       admin_set_submissions_open: { Args: { p_open: boolean }; Returns: boolean }
+      admin_reset_submissions: { Args: never; Returns: Json }
       admin_set_trade_settings: {
         Args: {
           p_hold_cap_pct: number
@@ -1277,14 +1355,23 @@ export type Database = {
       }
       admin_upsert_post: {
         Args: {
+          p_duration_sec?: number
           p_guard_id: string
           p_kind?: string
           p_location: string
+          p_max_teams?: number
           p_name: string
           p_post_id: string
+          p_prize_amounts?: number[]
         }
         Returns: string
       }
+      admin_set_post_rules: {
+        Args: { p_duration_sec: number | null; p_max_teams: number; p_post_id: string; p_prize_amounts: number[] }
+        Returns: undefined
+      }
+      admin_pos_round_cancel: { Args: { p_post_id: string }; Returns: undefined }
+      admin_pos_round_list: { Args: never; Returns: Json }
       app_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
@@ -1680,6 +1767,8 @@ export type Database = {
       }
       admin_gamble_settle_round: { Args: { p_round_id: string }; Returns: Json }
       admin_gamble_void_round: { Args: { p_reason: string; p_round_id: string }; Returns: Json }
+      get_post_payout_history: { Args: { p_limit?: number }; Returns: Json }
+      pos_round_get: { Args: never; Returns: Json }
       admin_futsal_match_create: {
         Args: {
           p_grp?: string | null
@@ -1711,6 +1800,25 @@ export type Database = {
       futsal_standings: { Args: never; Returns: Json }
       futsal_sanctions: { Args: never; Returns: Json }
       futsal_cards_summary: { Args: never; Returns: Json }
+      pos_round_ack_alarm: { Args: never; Returns: boolean }
+      pos_alarm_due: {
+        Args: { p_gap_sec?: number; p_max?: number; p_min_prewarn_sec?: number; p_prewarn_sec?: number }
+        Returns: { guard_id: string; kind: string; n: number; post_id: string; post_name: string; round_id: string }[]
+      }
+      push_subscribe: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string; p_ua?: string }
+        Returns: undefined
+      }
+      push_unsubscribe: { Args: { p_endpoint: string }; Returns: undefined }
+      pos_round_join: { Args: { p_qr: string }; Returns: Json }
+      pos_round_leave: { Args: { p_team_id: string }; Returns: Json }
+      pos_round_cancel: { Args: never; Returns: Json }
+      pos_round_start: { Args: never; Returns: Json }
+      pos_round_end_early: { Args: never; Returns: Json }
+      pos_round_pick_winner: { Args: { p_team_id: string }; Returns: Json }
+      pos_round_undo_winner: { Args: never; Returns: Json }
+      pos_round_claim: { Args: { p_qr: string }; Returns: Json }
+      pos_round_close: { Args: never; Returns: Json }
       gamble_adjust: {
         Args: { p_delta: number; p_request_id: string; p_round_id: string; p_team_id: string }
         Returns: Json

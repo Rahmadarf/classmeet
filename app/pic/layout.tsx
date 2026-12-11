@@ -36,6 +36,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         scanHref="/pic/scan"
         futsalHref="/pic/futsal"
         jadwalHref="/pic/futsal/jadwal"
+        riwayatHref="/pic/riwayat"
       >
         {children}
       </GuardShell>

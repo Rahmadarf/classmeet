@@ -406,7 +406,7 @@ create table news_feed (
 
 - `pct_bps` memakai basis poin supaya tetap bilangan bulat: `+500` = naik 5 %, `-400` = turun 4 %.
 - Efek ditulis **per aset, eksplisit**. Tidak ada efek per sektor.
-- Aturan isi (dicek saat **disimpan** dan saat **dipilih terbit**, berita yang melanggar ditolak): jumlah aset per berita antara `min_news_assets` dan `max_news_assets` (4–7), semua aset ada dan aktif, persen tidak nol dan tidak melebihi `max_effect_bps` (default ±15 %).
+- Aturan isi (dicek saat **disimpan** dan saat **dipilih terbit**, berita yang melanggar ditolak): jumlah aset per berita antara `min_news_assets` dan `max_news_assets` (4–7), semua aset ada dan aktif, persen tidak nol dan tidak melebihi `max_effect_bps` (default ±70 %).
 - Tabel `news_effects` tidak terbaca peserta, bahkan setelah berita terbit. Peserta hanya melihat hasilnya lewat perubahan harga.
 - Tidak ada lagi berita tanpa efek. "Pengecoh" berupa **kalimat pengecoh di dalam teks berita**, bukan berita kosong.
 
@@ -450,7 +450,7 @@ create table game_settings (
   paused_at                 timestamptz,
   min_news_assets           int not null default 4 check (min_news_assets >= 1),
   max_news_assets           int not null default 7,
-  max_effect_bps            int not null default 1500 check (max_effect_bps between 100 and 9000),
+  max_effect_bps            int not null default 7000 check (max_effect_bps between 100 and 9000),
   leaderboard_visible       boolean not null default true,
   leaderboard_frozen_at     timestamptz,
   updated_at                timestamptz not null default now(),
@@ -524,10 +524,11 @@ Dibuat oleh `scripts/sql/submissions.sql` (idempoten; uji: `scripts/sql/test-sub
 | Tabel | Kolom | Catatan |
 |---|---|---|
 | `submission_contests` | `contest` (pk: `scratch`/`website`), `is_open` (awal `false`), `updated_at` | Saklar buka/tutup. Terbaca semua pengguna masuk; tulis hanya lewat `admin_set_submission_open`. |
-| `submissions` | `id`, `team_id` (cascade dengan tim), `contest`, `url` (teks link, satu atau lebih, satu per baris; maks 2000 sejak 30 Nov, sebelumnya 500), `title` (2–100, boleh kosong untuk kiriman lama), `description` (10–1000, boleh kosong untuk kiriman lama), `submit_count`, `first_submitted_at`, `updated_at`, `unique(team_id, contest)` | Satu baris per tim per lomba. Terbaca tim pemiliknya dan admin (`team_id = auth.uid() or app_role()='admin'`); tanpa tulis langsung. |
+| `submissions` | `id`, `team_id` (cascade dengan tim), `contest`, `url` (teks link, satu atau lebih, satu per baris; maks 2000 sejak 30 Nov, sebelumnya 500), `title` (2–100, boleh kosong untuk kiriman lama), `description` (10–5000, boleh kosong untuk kiriman lama), `submit_count`, `first_submitted_at`, `updated_at`, `unique(team_id, contest)` | Satu baris per tim per lomba. Terbaca tim pemiliknya dan admin (`team_id = auth.uid() or app_role()='admin'`); tanpa tulis langsung. |
 
-- `team_submit(p_contest, p_url, p_title, p_description)`: role `team`; lomba harus buka (`submission_closed`); link satu atau lebih, satu per baris (CRLF jadi LF, spasi/tab di ujung tiap baris dipangkas, baris kosong dibuang), **tanpa validasi bentuk** (tidak harus https atau Google AI Studio), hanya tidak kosong dan maks 2000 karakter (`invalid_link`); judul 2–100 huruf (`invalid_title`, spasi dirapikan jadi satu baris) dan deskripsi 10–1000 huruf (`invalid_description`, baris baru dipertahankan). Kirim ulang **menimpa** semuanya dan menaikkan `submit_count`; `audit_log` mencatat `submission_sent` dengan link dan judul lama/baru (deskripsi sengaja tidak dicatat). Versi lama tanpa judul dan deskripsi (`team_submit(text, text)`) dihapus.
+- `team_submit(p_contest, p_url, p_title, p_description)`: role `team`; lomba harus buka (`submission_closed`); link satu atau lebih, satu per baris (CRLF jadi LF, spasi/tab di ujung tiap baris dipangkas, baris kosong dibuang), **tanpa validasi bentuk** (tidak harus https atau Google AI Studio), hanya tidak kosong dan maks 2000 karakter (`invalid_link`); judul 2–100 huruf (`invalid_title`, spasi dirapikan jadi satu baris) dan deskripsi 10–5000 huruf (`invalid_description`, baris baru dipertahankan). Kirim ulang **menimpa** semuanya dan menaikkan `submit_count`; `audit_log` mencatat `submission_sent` dengan link dan judul lama/baru (deskripsi sengaja tidak dicatat). Versi lama tanpa judul dan deskripsi (`team_submit(text, text)`) dihapus.
 - `admin_set_submission_open(p_contest, p_open)`: admin; mencatat `submission_toggled` hanya bila nilainya berubah. Kiriman yang sudah masuk tidak terpengaruh saat ditutup.
+- `admin_reset_submissions()`: admin; menghapus SEMUA kiriman semua tim di kedua lomba (saklar buka/tutup tetap), mengembalikan `{scratch, website}` jumlah baris terhapus, mencatat `submissions_reset`. Tombol "Reset kiriman" di `/admin/submissions` (konfirmasi ketik RESET).
 - Aturan hari (hanya hari 1) **tidak** ditegakkan sistem; yang mengatur hanya saklar admin. `game-reset.sql` tidak mengosongkan `submissions` (kiriman lomba bukan data pasar); hapus manual bila perlu.
 
 ### 3.13 Penguncian setelah game dibuka

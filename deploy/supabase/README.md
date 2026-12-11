@@ -210,6 +210,13 @@ cd <folder proyek>/deploy/supabase
   3. Server, setelah `./10-up.sh --server` (tunggu auth selesai): `./85-import-bundle.sh bundle/migrasi-<waktu>.sql`, yang
      juga membuat role `classmeet_listener` dan memasang trigger NOTIFY (tidak ada layanan yang perlu dimulai ulang). Impor menolak
      bila tabel `teams` sudah ada. Tim, pos, aset, dan berita dibuat menyusul (halaman admin, termasuk Impor berita, atau `npm run seed`).
+  4. Isi paket sejak 11 Des: selain skema, ia membuat baris konfigurasi bawaan (`app_settings`, `shop_clock`, `gamble_config`, `submission_contests`,
+     `ctf_event` state `setup`) dan MENYALIN konten CTF dari laptop (fase, soal, flag, prasyarat, petunjuk, berkas dan skrip terminal; bukan
+     solve/skor). Buat ulang paket setiap konten CTF atau skema berubah. Yang tetap menyusul di server: link masuk guard/PIC (token tidak ikut;
+     buat ulang di admin lalu cetak ulang), akun guard/PIC (lewat "Tambah pos"), dan jadwal futsal (`futsal-jadwal-2026.sql` setelah tim ada).
+- **Kunci push alarm:** `NEXT_PUBLIC_VAPID_PUBLIC_KEY` dipanggang ke bundel klien saat build. `10-up.sh --server` menyalinnya dari `.env.local`
+  ke `stack/.env` lalu meneruskannya sebagai build arg; bila kosong, skrip memperingatkan dan alarm push guard tidak aktif. Mengubah kunci
+  berarti membangun ulang image (`./10-up.sh --server`).
 
 ## Pencadangan dan pemulihan
 

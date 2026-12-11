@@ -7,7 +7,7 @@ import { BrandMark } from "@/components/shell/brand-mark";
 import { cn } from "@/lib/utils";
 
 /** Kaca gelap berbayang di atas latar (Figma: #00000066 + blur). Dipakai semua panel layar publik. */
-export const GLASS = "bg-black/40 backdrop-blur-[80px]";
+export const GLASS = "bg-black/60 backdrop-blur-[80px]";
 /** Warna aksen layar publik (Figma "/display/futsal"): hijau lime untuk angka penting dan status naik, merah muda terang untuk status turun. */
 export const LIME = "#befe74";
 export const DOWN = "#ff8f8f";

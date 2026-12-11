@@ -12,7 +12,7 @@ Kode: `scripts/sql/news-engine-v2.sql` (SQL, dijalankan kamu), `scripts/news-poo
 
 | # | Aturan | Di mana |
 |---|--------|---------|
-| 1 | Setiap berita mengubah harga **10–15 aset** (sebelumnya 4–7), maksimal ±15 % per aset (`max_effect_bps`) | `game_settings.min_news_assets/max_news_assets`, `check_news_effects` |
+| 1 | Setiap berita mengubah harga **10–15 aset** (sebelumnya 4–7), maksimal ±70 % per aset (`max_effect_bps`, 7000 sejak 7 Des) | `game_settings.min_news_assets/max_news_assets`, `check_news_effects` |
 | 2 | Event **bangkrut, suspensi, dividen** muncul menurut **peluang** yang dihitung dari kondisi pasar, bukan dilekatkan acak pada berita | `market_state()`, `event_chances()`, `pick_next_news()` |
 | 3 | Tiap aset punya **≥ 1 berita per jenis event** di kumpulan (kumpulan kini 1 bangkrut, 5 suspensi, 10 dividen per aset; contoh awal panitia 1/2/5). Tidak semua berita membawa event; berita **harga saja** tetap mayoritas | `news_pool()`, `news_pool_coverage()` |
 | 4 | **Tidak ada event di masa tenang** (30 menit sejak pasar dibuka; pembukaan pertama, atau dibuka lagi setelah dijeda > 60 menit) dan tidak ada event bila ada event lain dalam 15 menit terakhir; satu aset tidak kena event lagi dalam 60 menit; bangkrut maks. 4 per game dan 2 per hari WIB | `game_settings.event_*`, `market_event_log` |
@@ -139,7 +139,7 @@ kenaikannya beragam (−9 % sampai +37 %), terbanyak pada kondisi naik, sesuai r
 - Besaran peluang adalah angka awal; setel dengan simulasi sebelum acara.
 - Berita yang sudah terbit tidak bisa "dibatalkan" bila kondisi berubah selama jeda 3–15 menit; peluang dan pilihan dihitung
   saat terbit.
-- Menaikkan efek per berita dari 4–7 ke 10–15 membuat harga lebih sering bergerak; `max_effect_bps` bisa diturunkan (misal 800).
+- Menaikkan efek per berita dari 4–7 ke 10–15 membuat harga lebih sering bergerak; `max_effect_bps` bisa diturunkan (misal 800); sejak 7 Des nilainya justru dinaikkan ke 7000.
 - Teks berita event memakai nama perusahaan sungguhan dari daftar aset; semua peristiwanya rekaan.
 
 ## 6. Langkah penerapan

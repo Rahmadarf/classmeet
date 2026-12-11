@@ -119,7 +119,7 @@ begin
   perform pg_temp.expect_err(format('select public.team_submit(%L, %L, %L, %L)', 'scratch', 'https://aistudio.google.com/x', repeat('a', 101), 'Deskripsi uji yang cukup panjang'), 'invalid_title');
   perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', 'Judul', null)$q$, 'invalid_description');
   perform pg_temp.expect_err($q$select public.team_submit('scratch', 'https://aistudio.google.com/x', 'Judul', 'pendek')$q$, 'invalid_description');
-  perform pg_temp.expect_err(format('select public.team_submit(%L, %L, %L, %L)', 'scratch', 'https://aistudio.google.com/x', 'Judul', repeat('a', 1001)), 'invalid_description');
+  perform pg_temp.expect_err(format('select public.team_submit(%L, %L, %L, %L)', 'scratch', 'https://aistudio.google.com/x', 'Judul', repeat('a', 5001)), 'invalid_description');
   perform pg_temp.ok((select title from submissions where team_id = c_a and contest = 'scratch') = 'Judul Uji', 'kiriman yang ditolak tidak mengubah baris');
   v_row := public.team_submit('scratch', 'https://aistudio.google.com/apps/abc', E'  Game   Petualang \n Seru ', E'  Baris satu game ini.\r\nBaris dua tetap dipertahankan.  ');
   perform pg_temp.ok(v_row.title = 'Game Petualang Seru', 'judul dirapikan (spasi ganda dan baris baru jadi satu spasi)');
@@ -159,7 +159,28 @@ begin
   perform pg_temp.as_user(v_admin);
   perform public.admin_set_submissions_open(true);                              -- kembalikan agar bagian berikutnya berjalan
 
+  -- ---- reset semua kiriman ----
+  perform pg_temp.as_user(c_a);
+  perform pg_temp.expect_err($q$select public.admin_reset_submissions()$q$, 'forbidden');
+  perform pg_temp.as_user(c_b);
+  perform public.team_submit('website', 'https://aistudio.google.com/b', 'Judul Web B', 'Deskripsi web tim B cukup panjang.');
+  perform pg_temp.as_user(v_admin);
+  select count(*) into v_n from submissions;
+  perform pg_temp.ok(v_n >= 2, 'ada kiriman sebelum reset');
+  perform pg_temp.ok((select (r ->> 'scratch')::int + (r ->> 'website')::int from (select public.admin_reset_submissions() as r) x) = v_n,
+                     'reset mengembalikan jumlah baris yang dihapus');
+  perform pg_temp.ok((select count(*) from submissions) = 0, 'reset menghapus semua kiriman kedua lomba');
+  perform pg_temp.ok((select bool_and(is_open) from submission_contests), 'reset tidak mengubah saklar buka/tutup');
+  perform pg_temp.ok((select count(*) from audit_log where action = 'submissions_reset' and actor_id = v_admin) = 1, 'reset tercatat di audit_log');
+  perform pg_temp.as_user(c_b);
+  perform public.team_submit('website', 'https://aistudio.google.com/b2', 'Judul Web Baru', 'Kirim ulang sesudah reset berjalan.');
+  perform pg_temp.ok((select submit_count from submissions where team_id = c_b and contest = 'website') = 1, 'sesudah reset tim mengirim dari awal');
+  perform pg_temp.as_user(v_admin);
+
   -- ---- hak eksekusi ----
+  perform pg_temp.ok(has_function_privilege('authenticated', 'public.admin_reset_submissions()', 'execute')
+                     and not has_function_privilege('anon', 'public.admin_reset_submissions()', 'execute'),
+                     'admin_reset_submissions: authenticated ya, anon tidak');
   perform pg_temp.ok(has_function_privilege('authenticated', 'public.team_submit(text, text, text, text)', 'execute')
                      and not has_function_privilege('anon', 'public.team_submit(text, text, text, text)', 'execute'),
                      'team_submit: authenticated ya, anon tidak');

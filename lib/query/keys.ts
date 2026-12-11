@@ -26,6 +26,10 @@ export const qk = {
     /** Layar publik kartu /display/remember-card (satu pos Remember Card). */
     display: ["judi", "display"] as const,
   },
+  /** Pos rally biasa: keadaan ronde untuk penjaga (`pos_round_get`). */
+  rally: { guard: ["rally", "guard"] as const },
+  /** Riwayat hadiah pos penjaga (`get_post_payout_history`). */
+  payoutHistory: ["guard", "payout-history"] as const,
   /** Futsal: pertandingan + klasemen + kartu (satu pengambilan) untuk admin, PIC, dan layar publik. */
   futsal: {
     board: ["futsal", "board"] as const,

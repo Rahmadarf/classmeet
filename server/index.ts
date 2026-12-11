@@ -20,6 +20,7 @@ import { createAuthenticator } from "../lib/realtime/auth";
 import { RealtimeHub, type HubSocket } from "../lib/realtime/hub";
 import { PgListener } from "../lib/realtime/pg-listener";
 import { CHANNEL, WS_PATH, parseNotifyPayload } from "../lib/realtime/protocol";
+import { createPushScheduler } from "./push-scheduler";
 
 const dev = process.env.NODE_ENV !== "production";
 loadEnvConfig(process.cwd(), dev);
@@ -51,6 +52,8 @@ if (!supabaseUrl || !anonKey || !serviceKey)
   );
 
 const hub = new RealtimeHub({ authenticate });
+// Alarm timer pos (Web Push): memeriksa tiap 5 dtk ronde yang waktunya habis lalu mengirim push ke HP guard (lib/push, scripts/sql/pos-alarm.sql).
+const pushScheduler = createPushScheduler({ url: supabaseUrl, serviceKey, log: (m) => console.log(`[push] ${m}`) });
 const listener = listenUrl
   ? new PgListener({
       channel: CHANNEL,
@@ -118,6 +121,7 @@ async function main() {
   await app.prepare();
   hub.start();
   listener?.start();
+  pushScheduler?.start();
   server.listen(port, hostname, () => {
     log(`siap di http://${hostname}:${port} (${dev ? "development" : "production"}), WebSocket ${WS_PATH}`);
   });
@@ -125,6 +129,7 @@ async function main() {
   const shutdown = (signal: string) => {
     log(`${signal}: menghentikan server`);
     hub.stop();
+    pushScheduler?.stop();
     void listener?.stop();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 5000).unref();

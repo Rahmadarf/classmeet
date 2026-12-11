@@ -10,6 +10,7 @@ export const config = {
   matcher: [
     // Lewati berkas statis, gambar, dan WASM pembaca QR (/vendor, dipakai /kiosk sebelum ada sesi), serta /ws (WebSocket pemberitahuan;
     // diautentikasi sendiri oleh server/index.ts lewat token akses, bukan cookie).
-    "/((?!_next/static|_next/image|favicon.ico|vendor/|ws$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|wasm)$).*)",
+    // `sw.js` (service worker alarm timer) dan `manifest.webmanifest` harus terbuka tanpa sesi: browser mengambilnya tanpa cookie saat memasang PWA.
+    "/((?!_next/static|_next/image|favicon.ico|vendor/|ws$|sw\\.js$|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|wasm)$).*)",
   ],
 };

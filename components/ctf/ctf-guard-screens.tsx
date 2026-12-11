@@ -104,24 +104,3 @@ export function AwayScreen({
     </div>
   );
 }
-
-/** Penanda kecil di sudut: jumlah pelanggaran dan potongan berikutnya (transparan bagi tim). */
-export function GuardChip({ integrity }: { integrity: IntegrityState }) {
-  const strict = integrity.mode === "strict";
-  return (
-    <p
-      role="status"
-      className="bg-card border-line-strong text-ink-muted shadow-card rounded-control fixed bottom-3 left-3 z-40 border px-3 py-1.5 text-sm font-semibold"
-    >
-      Mode ujian
-      {strict ? (
-        <>
-          {" · "}Pelanggaran <span className="text-ink tnum">{integrity.violations}</span>
-          {" · "}Berikutnya <span className="text-ink tnum">−{integrity.nextPenalty}</span>
-        </>
-      ) : (
-        " · dicatat"
-      )}
-    </p>
-  );
-}

@@ -335,6 +335,11 @@ describe("ringkasan kiriman lomba", () => {
     expect(open.summary).toBe("Pengumpulan Website dibuka");
     expect(shut.summary).toBe("Pengumpulan Website ditutup");
   });
+  it("reset semua kiriman", () => {
+    const [r] = buildAuditRows([row("submissions_reset", { scratch: 4, website: 3 }, "ad")], lookup);
+    expect(r.summary).toBe("Semua kiriman dihapus: 4 Scratch, 3 Website");
+    expect(r.category).toBe("kiriman");
+  });
 });
 
 describe("ringkasan CTF", () => {
@@ -402,6 +407,34 @@ describe("impor berita", () => {
     expect(a.summary).toBe("Berita diimpor: 24 ditambah, 1 dilewati (ditandai siap)");
     expect(b.summary).toBe("Berita diimpor: 650 ditambah, 0 dilewati, 650 lama diganti");
   });
+
+  it("ronde pos rally: kategori dan ringkasan", () => {
+    expect(categoryOf("pos_round_start")).toBe("pos");
+    expect(categoryOf("pos_round_close")).toBe("pos");
+    expect(categoryOf("set_post_rules")).toBe("pos");
+    expect(categoryOf("pos_round_claim")).toBe("hadiah");
+    const lookup = { teams: { t1: "Tim Elang" }, posts: { p1: "Pos 3 · Lempar" }, actors: {} };
+    const sum = (action: string, payload: Record<string, unknown>) =>
+      buildAuditRows([row(action, payload)], lookup)[0].summary;
+    expect(sum("pos_round_start", { post_id: "p1", teams: 3 })).toBe("Ronde dimulai di Pos 3 · Lempar · 3 tim");
+    expect(sum("pos_round_leave", { post_id: "p1", team_id: "t1" })).toBe("Tim Elang dikeluarkan dari ronde Pos 3 · Lempar");
+    expect(sum("pos_round_claim", { post_id: "p1", team_id: "t1", place: 1, amount: 50000 })).toContain("Tim Elang Juara 1 di Pos 3 · Lempar");
+    expect(sum("pos_round_close", { post_id: "p1", forfeited: [{ team_id: "t1", place: 2 }] })).toBe("Ronde Pos 3 · Lempar ditutup · 1 hadiah hangus");
+    expect(sum("pos_round_cancel", { post_id: "p1", by: "admin", claimed: 0 })).toBe("Ronde Pos 3 · Lempar dibatalkan oleh admin");
+    expect(
+      sum("set_post_rules", {
+        post_id: "p1",
+        max_teams_before: null,
+        max_teams_after: 3,
+        duration_sec_before: null,
+        duration_sec_after: 300,
+        prizes_before: null,
+        prizes_after: [50000, 20000],
+      }),
+    ).toContain("kuota – → 3 tim, waktu – → 5 mnt");
+  });
+});
+
 describe("buildAuditRows: futsal", () => {
   const futLookup = { ...lookup, teams: { ta: "Kelas A", tb: "Kelas B" } };
   const duelPayload = { match_id: "m1", team_a: "ta", team_b: "tb" };

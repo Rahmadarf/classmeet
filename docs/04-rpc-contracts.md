@@ -64,7 +64,8 @@ Urutan blok `sql` pada dokumen ini adalah urutan eksekusi migrasi, setelah semua
 | `admin_gamble_claim(round_id?, team_id?)` | admin | SQL + uji | Cairkan paksa hasil belum diambil (satu tim, satu ronde, atau semua); boleh di status game apa pun; `nothing_to_claim` |
 | `admin_gamble_void_round(round_id, reason)` | admin | SQL + uji | Batalkan ronde belum selesai; semua bid kembali penuh; alasan wajib |
 | `admin_gamble_settle_round(round_id)` | admin | SQL + uji | Selesaikan paksa ronde berjalan (boleh di status game apa pun) |
-| `get_post_payouts(limit?)` | guard, pic | SQL + uji | Riwayat hadiah yang diberikan pos atau lomba sendiri |
+| `get_post_payouts(limit?)` | guard, pic | SQL + uji | Riwayat hadiah yang diberikan pos atau lomba sendiri (tim, jumlah, waktu) |
+| `get_post_payout_history(limit?)` | guard, pic | SQL + uji | Riwayat hadiah posnya untuk halaman `/guard/riwayat` (`scripts/sql/pos-payout-history.sql`): jsonb `{rows, totals, grand_total, count, limit}`. `rows` terbaru dulu (maks. `limit`, 1..500, bawaan 200) berisi `id, team_id, team_name, amount, note, place, created_at`; `totals` = jumlah dan total per tim dari SEMUA hadiah pos (tidak terpotong `limit`). Hanya hadiah pos milik pemanggil; selain guard/pic atau tanpa pos: `forbidden` |
 | `guard_set_post_open(open)` | guard | SQL + uji | Penjaga membuka/menutup posnya sendiri (tombol Tersedia / Tidak tersedia) |
 | `get_post_list()` | semua peran login | SQL + uji | Daftar pos dan lomba (nama, lokasi, tersedia atau tidak, `kind`) tanpa rentang hadiah; layar publik hanya menampilkan `kind = 'rally'` |
 | `admin_set_game_state(state)` | admin | SQL + uji | Pindah status game. Pembukaan pertama mengisi `started_at` dan mengunci harga, kumpulan, dan pengaturan berita |
@@ -477,7 +478,7 @@ berita terbit ──jeda ACAK 3–15 mnt──► harga berubah ──jeda antar
 
 Jeda acak diundi **per berita saat terbit**, dalam detik, antara `news_delay_min_minutes` (3) dan `news_delay_max_minutes` (15) dikurangi 10 detik (penjadwal berjalan tiap 10 detik, sehingga perubahan nyata tidak melewati 15 menit). Nilainya hanya ada di `news.effect_at`, yang tidak terbaca siapa pun selama game berjalan. Tim tahu ada berita, tetapi tidak tahu berapa lama waktu yang mereka punya sebelum harga berubah. Hanya satu berita `live` pada satu waktu. Saat jeda antar-berita habis dan pasar `open`, sistem memilih acak satu berita `ready`: calon yang lolos `news_would_hit_bounds` didahulukan; bila **tidak ada** yang lolos, sistem tetap memilih satu secara acak dan harga dijepit di `min_price`/`max_price` (panitia tidak bisa lagi menggeser harga, jadi pasar tidak boleh macet). Bila kumpulan `ready` kosong, siklus berhenti sampai game selesai.
 
-Rentang jeda dan jeda antar-berita ada di `game_settings` (`news_delay_min_minutes`, `news_delay_max_minutes`, `news_gap_minutes`) dan terkunci sejak game dibuka. Aturan jumlah aset (4–7) dan batas efek (±15 %) ada di kolom `min_news_assets`, `max_news_assets`, `max_effect_bps`.
+Rentang jeda dan jeda antar-berita ada di `game_settings` (`news_delay_min_minutes`, `news_delay_max_minutes`, `news_gap_minutes`) dan terkunci sejak game dibuka. Aturan jumlah aset (4–7) dan batas efek (±70 %) ada di kolom `min_news_assets`, `max_news_assets`, `max_effect_bps`.
 
 #### Validasi
 
@@ -838,7 +839,7 @@ Nomor bagian dipertahankan agar tautan dari dokumen lain tidak bergeser.
 | Portofolio, riwayat transaksi sendiri | team | `select` langsung (dibatasi RLS) |
 | Hadiah yang diterima sendiri | team | `select` pada `payouts` (RLS) |
 | Peringkat semua tim | admin, display | `get_leaderboard()` |
-| Daftar hadiah yang diberikan pos sendiri | guard | `get_post_payouts()` |
+| Daftar hadiah yang diberikan pos sendiri | guard | `get_post_payout_history()` (halaman Riwayat); `get_post_payouts()` versi ringkas |
 | Semua hadiah | admin | `select` pada `payouts` |
 | Berita yang sudah tayang | semua yang login | `select` pada `news` (RLS: hanya yang `published_at` terisi) |
 | Rincian tim (kas, nilai aset, total) | team | `get_my_summary()`; hanya tiga angka ini yang ditampilkan di dashboard |

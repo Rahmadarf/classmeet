@@ -82,7 +82,14 @@ if [ "$MODE" = "--server" ]; then
   SERVICES+=(app)
 fi
 
-[ "$MODE" = "--server" ] && { info "Membangun image aplikasi (pertama kali beberapa menit) ..."; dc build app; }
+if [ "$MODE" = "--server" ]; then
+  # NEXT_PUBLIC_* dipanggang saat build, sedangkan .env.local tidak masuk image (.dockerignore): salin kunci publik VAPID ke stack/.env agar
+  # compose meneruskannya sebagai build arg. Nilainya publik (bukan VAPID_PRIVATE_KEY). Kosong di .env.local = alarm push mati.
+  vapid_pub="$(grep -E '^NEXT_PUBLIC_VAPID_PUBLIC_KEY=' "$HERE/../../.env.local" | tail -1 | cut -d= -f2- | sed 's/^"//; s/"$//' || true)"
+  if [ -n "$vapid_pub" ]; then set_env NEXT_PUBLIC_VAPID_PUBLIC_KEY "$vapid_pub"
+  else info "PERINGATAN: NEXT_PUBLIC_VAPID_PUBLIC_KEY belum diisi di .env.local; alarm push guard tidak akan aktif."; fi
+  info "Membangun image aplikasi (pertama kali beberapa menit) ..."; dc build app
+fi
 
 # Mode tanpa tunnel/server: kontainer cloudflared/app sisa dari mode sebelumnya dihentikan (bukan lagi bagian COMPOSE_FILE).
 [ "$MODE" = "up" ] && docker stop supabase-cloudflared >/dev/null 2>&1 || true

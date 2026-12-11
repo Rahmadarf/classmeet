@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ScanBoard } from "@/components/guard/scan-board";
+import { PosBoard } from "@/components/guard/pos-board";
 import { Skeleton } from "@/components/states";
 import { fetchMyPost } from "@/lib/guard/data";
-import { fetchGame } from "@/lib/market/data";
+import { fetchRallyState } from "@/lib/rally/data";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Pindai Hadiah" };
+export const metadata: Metadata = { title: "Pos" };
 
 export default function ScanPage() {
   return (
@@ -23,27 +23,25 @@ async function Content() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const guardId = claims?.claims.sub;
-  const [post, game] = await Promise.all([
-    guardId ? fetchMyPost(supabase, guardId) : Promise.resolve(null),
-    fetchGame(supabase),
-  ]);
+  const post = guardId ? await fetchMyPost(supabase, guardId) : null;
 
-  // Pos Remember Card (satu-satunya pos rally yang ditunjuk admin) tidak memberi hadiah lewat pindai: halamannya sendiri.
+  // Pos Remember Card (satu-satunya pos rally yang ditunjuk admin) tidak memakai alur ronde: halamannya sendiri.
   if (post?.rememberCard) redirect("/guard/remember-card");
 
-  if (!guardId || !post || !game) {
+  const state = post ? await fetchRallyState(supabase) : null;
+  if (!guardId || !post || !state) {
     return (
       <>
-        <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-tight">Pindai Hadiah</h1>
+        <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-tight">Pos</h1>
         <p role="alert" className="text-bad-text mt-4 text-lg font-medium">
-          {guardId && !post && game
+          {guardId && !post
             ? "Akunmu belum terhubung ke pos mana pun. Hubungi panitia."
             : "Data pos belum bisa dimuat. Muat ulang halaman ini."}
         </p>
       </>
     );
   }
-  return <ScanBoard guardId={guardId} initialPost={post} initialState={game.state} />;
+  return <PosBoard initial={state} />;
 }
 
 function ScanSkeleton() {

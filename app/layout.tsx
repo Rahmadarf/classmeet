@@ -19,6 +19,8 @@ export const metadata: Metadata = {
     template: "%s · Classmeet Market",
   },
   description: "Simulasi bursa saham dan game pos untuk lomba classmeet.",
+  // PWA (alarm timer pos di iPhone butuh situs dipasang ke Layar Utama): judul layar utama (ikon: app/icon.png dan app/apple-icon.png; jangan isi `icons` di sini, itu menimpa ikon berbasis file dan favicon hilang).
+  appleWebApp: { capable: true, title: "Classmeet", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

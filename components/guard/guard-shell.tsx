@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Menu, ScanLine, Trophy } from "lucide-react";
+import { CalendarDays, History, Menu, ScanLine, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Cangkang penjaga (ponsel; docs/07 §0.1; halaman Remember Card memakai lebar laptop, dua kolom): bilah atas tetap dengan tombol menu (☰) di kiri + logo, dan laci dari kiri
- * berisi menu (hanya "Pindai") serta kartu akun dengan tombol Keluar. Target sentuh ≥ 44 px.
+ * berisi menu ("Pindai"/"Pos", dan "Riwayat" untuk penjaga) serta kartu akun dengan tombol Keluar. Target sentuh ≥ 44 px.
  */
 export function GuardShell({
   name,
@@ -22,6 +22,7 @@ export function GuardShell({
   scanLabel = "Pindai",
   futsalHref,
   jadwalHref,
+  riwayatHref,
   children,
 }: {
   name: string;
@@ -37,6 +38,8 @@ export function GuardShell({
   futsalHref?: string;
   /** Tautan menu Jadwal futsal (hanya PIC lomba: /pic/futsal/jadwal; menambah dan menghapus jadwal). */
   jadwalHref?: string;
+  /** Tautan menu Riwayat (/guard/riwayat atau /pic/riwayat; daftar hadiah yang sudah diberikan ke tiap tim). */
+  riwayatHref?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -46,7 +49,8 @@ export function GuardShell({
   const onJadwal = jadwalHref !== undefined && pathname.startsWith(jadwalHref);
   // /pic/futsal/jadwal berada di bawah /pic/futsal: menu Futsal aktif hanya bila bukan halaman Jadwal.
   const onFutsal = futsalHref !== undefined && pathname.startsWith(futsalHref) && !onJadwal;
-  const onScan = !onFutsal && !onJadwal;
+  const onRiwayat = riwayatHref !== undefined && pathname.startsWith(riwayatHref);
+  const onScan = !onFutsal && !onJadwal && !onRiwayat;
   return (
     <div className="bg-page flex min-h-dvh flex-col">
       <header className="border-line bg-sidebar shadow-card sticky top-0 z-30 flex items-center gap-3 border-b px-5 py-3.5">
@@ -114,6 +118,20 @@ export function GuardShell({
               >
                 <CalendarDays className="size-5" aria-hidden />
                 Jadwal
+              </Link>
+            ) : null}
+            {riwayatHref ? (
+              <Link
+                href={riwayatHref}
+                aria-current={onRiwayat ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "rounded-row mt-1 flex min-h-12 items-center gap-3 px-4 text-lg font-semibold",
+                  onRiwayat ? "bg-nav-active text-brand-text" : "text-ink-muted hover:bg-tint",
+                )}
+              >
+                <History className="size-5" aria-hidden />
+                Riwayat
               </Link>
             ) : null}
           </nav>

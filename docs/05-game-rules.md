@@ -30,7 +30,7 @@ Setiap tim **mulai dari Rp 0**. Satu-satunya sumber uang adalah **hadiah pos** (
 | Jeda setelah harga berubah sebelum berita berikutnya | **0** (berita berikutnya langsung terbit); boleh diisi sebelum game dibuka | `game_settings.news_gap_minutes` |
 | Urutan berita dan waktu perubahan harga | **Sepenuhnya sistem.** Panitia tidak bisa memilih, mengantre, mempercepat, menunda, atau mengubah harga sejak game dibuka sampai selesai | `game_is_locked()`, pemicu `guard_game_lock()` |
 | Jumlah aset yang terpengaruh per berita | **10–15**: efek tematis (≥ 1 %) plus efek pengisi kecil (≤ 0,9 %), eksplisit per aset | `game_settings.min_news_assets` (10), `max_news_assets` (15) |
-| Besar efek per aset | Efek tematis **1–15 %** (dikalibrasi 23 Nov, `effectScale` 2: rata-rata efek berarti ±5,7 %, terbesar per berita ±8 %; [19](19-kalibrasi-ekonomi.md)), pengisi ≤ 0,9 %; **maksimum 15 %** ditegakkan database | `game_settings.max_effect_bps` (1500) |
+| Besar efek per aset | Efek tematis **1–70 %** (dikalibrasi 23 Nov, `effectScale` 2: rata-rata efek berarti ±5,7 %, terbesar per berita ±8 %; [19](19-kalibrasi-ekonomi.md)), pengisi ≤ 0,9 %; **maksimum 70 %** ditegakkan database (naik dari 15 % pada 7 Des) | `game_settings.max_effect_bps` (7000) |
 | Perubahan harga acak | **Tidak ada**. Yang acak hanya **pemilihan berita**, bukan besar harga | — |
 | Pemilihan berita | **Otomatis, acak berbatas** dari kumpulan berita siap; admin tidak memilih | `news.status = 'ready'`, `process_news_cycle()` |
 | Jumlah berita yang disiapkan | **±220** bila `news_gap_minutes = 0` dan pasar tak pernah ditutup; lihat §4.4 | `news` |
@@ -100,8 +100,8 @@ Admin juga **tidak bisa membaca** isi berita (`news`, `news_effects`) setelah ga
 | Aset per berita | 10–15, ditulis **eksplisit per aset** (tidak ada efek per sektor); efek tematis ≥ 1 %, pengisi ≤ 0,9 % |
 | Aset ganda dalam satu berita | Ditolak |
 | Aset nonaktif | Ditolak |
-| Besar efek | Tidak boleh 0 dan tidak boleh melebihi ±15 % |
-| Pedoman admin | Perubahan 8–14 %. Batas kode tetap 15 % |
+| Besar efek | Tidak boleh 0 dan tidak boleh melebihi ±70 % |
+| Pedoman admin | Perubahan 8–14 % (pedoman penulis tidak ikut berubah). Batas database 70 % |
 | Pelanggaran | Berita **ditolak saat disimpan**, **ditolak saat ditandai siap**, dan **ditolak lagi saat terbit** |
 | Batas harga | Berita yang membuat harga aset mana pun menabrak batas min/maks **tidak dipilih** (tetap siap, menunggu harga bergeser) |
 | Aset yang kena berita berturut-turut | **Tidak ada aturan jeda aset.** Penjaga satu-satunya adalah batas harga di atas |
@@ -159,7 +159,7 @@ Setelah batas pegang dihapus, tim yang salah baca bisa rugi besar karena boleh m
 2. **Hanya fakta yang dihitung.** Kabar burung, "dikabarkan", "wacana", "diprediksi", dan "dibantah" **tidak** menggerakkan harga. Hanya yang sudah terjadi, diresmikan, atau dilaporkan terjadi yang masuk kunci.
 3. **Sinyal ganda dalam satu berita.** Satu aset bisa mendapat kabar baik dan buruk sekaligus; kunci jawabannya arah bersih (yang lebih kuat), dan teks menyebut alasan pemenangnya.
 4. **Jebakan nama dan sektor.** Aset sesektor yang terdengar relevan tetapi tidak disebut tetap 0 %. Aset dari sektor berbeda boleh bergerak berlawanan arah.
-5. **Efek tidak seragam.** Campur +8 sampai +15 dan −8 sampai −15 dalam satu berita (batas database tetap 15 %), supaya peserta tidak bisa memborong satu sisi.
+5. **Efek tidak seragam.** Campur +8 sampai +15 dan −8 sampai −15 dalam satu berita (batas database 70 %), supaya peserta tidak bisa memborong satu sisi.
 
 **Contoh C: rantai tidak langsung, pelabuhan macet (4 aset)**
 

@@ -12,7 +12,7 @@ import type { Game } from "@/lib/market/data";
 import { QueryProvider } from "@/lib/query/provider";
 
 // Pratinjau layar publik bergaya futsal dengan data contoh (hanya pengembangan, tanpa database):
-// /dev/display?screen=leaderboard|market|news|ctf|ctf-setup|gate|rotator
+// /dev/display?screen=leaderboard|market|news|ctf|ctf-setup|gate|rotator|rotator-setup
 const GAME: Game = {
   state: "open",
   sellSpreadBps: 0,
@@ -139,7 +139,7 @@ const CTF: CtfDisplayData = {
   ],
 };
 
-type Screen = "leaderboard" | "market" | "news" | "ctf" | "ctf-setup" | "gate" | "rotator";
+type Screen = "leaderboard" | "market" | "news" | "ctf" | "ctf-setup" | "gate" | "rotator" | "rotator-setup";
 
 export default function DevDisplay({ searchParams }: { searchParams: Promise<{ screen?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
@@ -152,9 +152,9 @@ export default function DevDisplay({ searchParams }: { searchParams: Promise<{ s
 
 async function Preview({ searchParams }: { searchParams: Promise<{ screen?: string }> }) {
   const { screen } = await searchParams;
-  const s = (["leaderboard", "market", "news", "ctf", "ctf-setup", "gate", "rotator"] as const).includes(
-    screen as Screen,
-  )
+  const s = (
+    ["leaderboard", "market", "news", "ctf", "ctf-setup", "gate", "rotator", "rotator-setup"] as const
+  ).includes(screen as Screen)
     ? (screen as Screen)
     : "leaderboard";
   return (
@@ -170,13 +170,15 @@ async function Preview({ searchParams }: { searchParams: Promise<{ screen?: stri
             live={false}
           />
         ) : null}
-        {s === "rotator" ? (
+        {s === "rotator" || s === "rotator-setup" ? (
           <DisplayRotator
             leaderboard={LEADERBOARD}
             market={MARKET}
             news={NEWS_BOARD}
             posts={[]}
             futsal={null}
+            ctf={CTF}
+            gameState={s === "rotator-setup" ? "setup" : "open"}
           />
         ) : null}
         {s === "gate" ? (

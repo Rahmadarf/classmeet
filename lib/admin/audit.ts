@@ -47,7 +47,7 @@ export const FILTERS: { key: "semua" | AuditCategory; label: string }[] = [
 
 /** Kategori menurut nama aksi (aksi yang benar-benar ditulis fungsi database; docs/04). */
 export function categoryOf(action: string): AuditCategory {
-  if (action === "payout_awarded") return "hadiah";
+  if (action === "payout_awarded" || action === "pos_round_claim") return "hadiah";
   if (
     action === "adjust_cash" ||
     action === "rotate_qr" ||
@@ -77,6 +77,12 @@ export function categoryOf(action: string): AuditCategory {
       "update_pic_name",
       "reset_post_password",
       "delete_post",
+      "set_post_rules",
+      "pos_round_start",
+      "pos_round_leave",
+      "pos_round_cancel",
+      "pos_round_end_early",
+      "pos_round_close",
     ].includes(action)
   )
     return "pos";
@@ -111,7 +117,8 @@ export function categoryOf(action: string): AuditCategory {
     ].includes(action)
   )
     return "aset";
-  if (action === "submission_sent" || action === "submission_toggled") return "kiriman";
+  if (action === "submission_sent" || action === "submission_toggled" || action === "submissions_reset")
+    return "kiriman";
   if (action.startsWith("ctf_")) return "ctf";
   if (action.startsWith("gamble_")) return "judi";
   if (action.startsWith("futsal_") || action.startsWith("admin_futsal_")) return "futsal";
@@ -265,6 +272,8 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       const what = title ? `"${title}" untuk ${contestLabel(p.contest)}` : `link ${contestLabel(p.contest)}`;
       return `${lookup.actors[row.actorId ?? ""] ?? "Tim"} mengirim ${what}${n > 1 ? ` (ke-${n})` : ""}`;
     }
+    case "submissions_reset":
+      return `Semua kiriman dihapus: ${num(p.scratch)} Scratch, ${num(p.website)} Website`;
     case "submission_toggled":
       return `Pengumpulan ${contestLabel(p.contest)} ${p.is_open === true ? "dibuka" : "ditutup"}`;
     case "ctf_state_changed": {
@@ -318,6 +327,27 @@ export function summarize(row: AuditRaw, lookup: Lookup): string {
       return `Hasil Remember Card diambil · ${str(p.team_id) ? team : `${num(p.teams) || 1} tim`}, ${formatRupiah(num(p.total))}${str(p.by) === "admin" ? " (dicairkan paksa admin)" : " (scan tim)"}`;
     case "gamble_round_voided":
       return `Ronde Remember Card dibatalkan di ${post} · ${num(p.teams)} tim, bid ${formatRupiah(num(p.refunded))} dikembalikan · alasan: ${str(p.reason)}`;
+    // Ronde pos rally (scripts/sql/pos-rounds.sql)
+    case "set_post_rules": {
+      const dur = (v: unknown, unset = "–") => (v === null || v === undefined ? unset : `${Math.round(num(v) / 60)} mnt`);
+      const prizes = (v: unknown) =>
+        Array.isArray(v) && v.length > 0 ? v.map((x) => formatRupiah(num(x))).join(" / ") : "–";
+      return `Aturan ${post}: kuota ${p.max_teams_before ?? "–"} → ${num(p.max_teams_after)} tim, waktu ${dur(p.duration_sec_before, p.configured_before === true ? "tanpa timer" : "–")} → ${dur(p.duration_sec_after, "tanpa timer")}, hadiah ${prizes(p.prizes_before)} → ${prizes(p.prizes_after)}`;
+    }
+    case "pos_round_start":
+      return `Ronde dimulai di ${post} · ${num(p.teams)} tim`;
+    case "pos_round_leave":
+      return `${team} dikeluarkan dari ronde ${post}`;
+    case "pos_round_end_early":
+      return `Ronde ${post} diakhiri lebih awal`;
+    case "pos_round_cancel":
+      return `Ronde ${post} dibatalkan${str(p.by) === "admin" ? " oleh admin" : ""}${num(p.claimed) > 0 ? ` · ${num(p.claimed)} hadiah sudah diklaim` : ""}`;
+    case "pos_round_claim":
+      return `${team} Juara ${num(p.place)} di ${post} ${signed(num(p.amount))} (scan ulang kartu)`;
+    case "pos_round_close": {
+      const lost = Array.isArray(p.forfeited) ? p.forfeited.length : 0;
+      return `Ronde ${post} ditutup${lost > 0 ? ` · ${lost} hadiah hangus` : ""}`;
+    }
     // Futsal (scripts/sql/futsal.sql). Payload hanya memuat id (tim, pertandingan, pemain), tidak pernah nama pemain.
     case "futsal_generate_knockout":
       return str(p.stage) === "final" ? "Final dan perebutan juara 3 dibuat otomatis dari hasil semifinal" : "Semifinal dibuat otomatis dari klasemen fase grup";

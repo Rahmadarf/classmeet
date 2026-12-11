@@ -17,4 +17,13 @@ export const awardPayoutSchema = z.object({
 /** PIN penjaga: 4–8 angka. */
 export const verifyPinSchema = z.object({ pin: z.string().regex(/^\d{4,8}$/) });
 
-export const setPostOpenSchema = z.object({ open: z.boolean() });
+/** Aksi ronde pos rally atas satu tim (keluarkan dari lobi, tetapkan juara). */
+export const posTeamSchema = z.object({ teamId: uuidSchema });
+
+/** Langganan push HP guard (alarm timer pos): endpoint HTTPS dari layanan push + dua kunci enkripsi (base64url). */
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.url().max(2000).startsWith("https://"),
+  p256dh: z.string().min(10).max(200),
+  auth: z.string().min(10).max(100),
+});
+export const pushEndpointSchema = z.object({ endpoint: z.url().max(2000).startsWith("https://") });

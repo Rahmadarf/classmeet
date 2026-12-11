@@ -1,14 +1,15 @@
 "use client";
 
-import { CheckCircle2, DoorClosed, DoorOpen, Download, Eye } from "lucide-react";
+import { CheckCircle2, DoorClosed, DoorOpen, Download, Eye, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { setSubmissionsOpen } from "@/app/admin/submissions/actions";
+import { resetSubmissions, setSubmissionsOpen } from "@/app/admin/submissions/actions";
 import { SubmissionDetailDialog } from "@/components/admin/submission-detail-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip, StatusPill } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable } from "@/components/ui/data-table";
 import { IconButton } from "@/components/ui/icon-button";
 import { fetchSubmissionsPage } from "@/lib/admin/data";
@@ -51,6 +52,10 @@ export function SubmissionsBoard({ initial }: { initial: SubmissionsPage }) {
   });
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<{ id: string; name: string } | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetText, setResetText] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   const openCount = page.contests.filter((c) => c.isOpen).length;
   const allOpen = openCount === page.contests.length;
@@ -72,6 +77,36 @@ export function SubmissionsBoard({ initial }: { initial: SubmissionsPage }) {
     }
   };
 
+  const closeReset = () => {
+    setResetOpen(false);
+    setResetText("");
+    setResetError(null);
+  };
+
+  /** Hapus semua kiriman semua tim (`admin_reset_submissions`); dialog tetap terbuka dengan pesan galat bila gagal. */
+  const runReset = async () => {
+    if (resetBusy) return;
+    setResetBusy(true);
+    setResetError(null);
+    try {
+      const res = await resetSubmissions();
+      if (res.ok) {
+        toast.success(
+          `Semua kiriman dihapus: ${res.data.scratch} Scratch, ${res.data.website} Website.`,
+        );
+        closeReset();
+      } else {
+        setResetError(res.message);
+      }
+    } catch {
+      setResetError("Koneksi bermasalah. Coba lagi.");
+    } finally {
+      setResetBusy(false);
+      void refresh();
+    }
+  };
+
+  const totalSent = page.contests.reduce((n, c) => n + c.sent, 0);
   const sentAny = page.teams.filter((t) => t.lastUpdatedAt !== null).length;
 
   return (
@@ -129,6 +164,14 @@ export function SubmissionsBoard({ initial }: { initial: SubmissionsPage }) {
               />
             ))}
             <Button
+              variant="secondary"
+              onClick={() => setResetOpen(true)}
+              disabled={busy || totalSent === 0}
+            >
+              <Trash2 className="size-5" aria-hidden />
+              Reset kiriman
+            </Button>
+            <Button
               variant={allOpen ? "danger" : "primary"}
               onClick={() => void toggle()}
               loading={busy}
@@ -185,6 +228,39 @@ export function SubmissionsBoard({ initial }: { initial: SubmissionsPage }) {
           </DataTable>
         )}
       </Card>
+      <ConfirmDialog
+        open={resetOpen}
+        onOpenChange={(o) => !o && closeReset()}
+        title="Reset semua kiriman?"
+        description={
+          <>
+            Semua kiriman (judul, deskripsi, dan link) dari{" "}
+            <strong className="text-ink">{sentAny} tim</strong> di lomba Scratch dan Website dihapus
+            ({page.contests.map((c) => `${CONTESTS[c.contest].label} ${c.sent}`).join(", ")}). Tim bisa
+            mengirim lagi dari awal selama pengumpulan dibuka; status buka/tutup tidak berubah. Ini tidak
+            bisa dibatalkan.
+          </>
+        }
+        confirmLabel="Hapus semua kiriman"
+        tone="danger"
+        loading={resetBusy}
+        error={resetError}
+        confirmDisabled={resetText.trim().toUpperCase() !== "RESET"}
+        onConfirm={() => void runReset()}
+      >
+        <label className="mt-3 flex flex-col gap-1.5">
+          <span className="text-ink text-base font-semibold">
+            Ketik <strong>RESET</strong> untuk melanjutkan
+          </span>
+          <input
+            value={resetText}
+            onChange={(e) => setResetText(e.target.value)}
+            autoComplete="off"
+            disabled={resetBusy}
+            className="rounded-control border-line bg-field text-ink focus:border-brand-text min-h-12 w-full border px-4 text-lg"
+          />
+        </label>
+      </ConfirmDialog>
       <SubmissionDetailDialog team={detail} page={page} onOpenChange={(o) => !o && setDetail(null)} />
     </div>
   );

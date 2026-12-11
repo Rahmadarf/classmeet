@@ -130,6 +130,6 @@ export function newEventKey(): string {
 /** Pesan di layar penghalang sesudah satu pelanggaran dihitung. */
 export function violationMessage(o: ReportOutcome): string {
   if (!o.counted || o.n === null) return "Kamu meninggalkan halaman ujian.";
-  const cut = o.penalty > 0 ? `−${o.penalty} poin` : "tanpa potongan (skor sudah 0)";
+  const cut = o.penalty > 0 ? `−${o.penalty} poin` : "tanpa potongan";
   return `Pelanggaran ke-${o.n}: ${cut}. Berikutnya −${o.nextPenalty} poin.`;
 }

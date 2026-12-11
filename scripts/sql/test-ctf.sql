@@ -272,7 +272,7 @@ begin
   perform pg_temp.ok(public.ctf_list_announcements()->0->>'body' = 'Fase Main dimulai', 'tim membaca pengumuman terbaru');
 
   -- ---- waktu habis otomatis ----
-  update ctf_event set started_at = now() - interval '181 minutes' - make_interval(secs => total_paused_sec) where id;
+  update ctf_event set started_at = now() - make_interval(mins => (select coalesce(sum(duration_min), 0)::int + 1 from ctf_phases)) - make_interval(secs => total_paused_sec) where id;  -- total durasi fase + 1 menit (tidak mengandaikan 180)
   perform pg_temp.ok((public.ctf_get_state()->>'state') = 'finished' and (public.ctf_get_state()->>'remaining_sec')::int = 0, 'waktu habis: state efektif finished, sisa 0');
   perform pg_temp.expect_err(format($q$select public.ctf_submit_flag(%L, 'FLAG{HALO}')$q$, ch_b), 'ctf_finished');
   update ctf_event set started_at = now() - interval '31 minutes' where id;
@@ -532,6 +532,9 @@ begin
   -- galat dan batas
   perform pg_temp.ok(pg_temp.adm(tm, 'cat /etc/passwd') = 'cat: /etc/passwd: No such file or directory', 'terminal: file tak ada');
   perform pg_temp.ok(pg_temp.adm(tm, 'cat log') = 'cat: log: Is a directory' and pg_temp.adm(tm, 'cd catatan.txt') like '%Not a directory', 'terminal: folder/file salah jenis');
+  perform pg_temp.ok(pg_temp.adm(tm, 'echo KVMQZTZ | tr A-Z Z-A') like 'tr: range-endpoints of ''Z-A'' are in reverse collation order'
+                     and pg_temp.adm(tm, 'echo KVMQZTZ | tr -d Z-A') like 'tr: range-endpoints of ''Z-A''%', 'terminal: tr menolak rentang terbalik seperti tr sungguhan');
+  perform pg_temp.ok(pg_temp.adm(tm, 'echo KVMQZTZ | tr A-Z ZYXWVUTSRQPONMLKJIHGFEDCBA') = 'PENJAGA', 'terminal: Atbash dengan himpunan penuh');
   perform pg_temp.ok(pg_temp.adm(tm, 'cd /nowhere') like '%No such file or directory' and (public.admin_ctf_terminal_exec(tm, '/home/ctf', pg_temp.pl('cd /nowhere'), 'cd /nowhere'))->>'cwd' = '/home/ctf', 'terminal: cd ke tempat tak ada tidak mengubah cwd');
   perform pg_temp.ok(pg_temp.adm(tm, 'cat ../../../../etc') like '%No such file%' and pg_temp.adm(tm, 'ls ../../..') like E'home%', 'terminal: .. tidak keluar dari akar');
   perform pg_temp.ok(pg_temp.adm(tm, 'curl x') = 'bash: curl: command not found' and pg_temp.adm(tm2, 'grep a a.txt', '/home/ctf') = 'bash: grep: command not found', 'terminal: perintah tak dikenal/tak diizinkan');

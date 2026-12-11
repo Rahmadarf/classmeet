@@ -129,9 +129,12 @@ begin
 
   -- ---- guard tetap bekerja seperti semula ----
   perform pg_temp.as_user(c_g1);
-  v_row := public.award_payout(v_req_g, c_team, 50000, null);
+  -- hadiah pos rally kini lewat ronde (pos-rounds.sql, `pos_round_claim`); nominal manual `award_payout` ditolak untuk rally. Baris di bawah meniru satu klaim juara.
+  perform pg_temp.expect_err(format('select public.award_payout(%L, %L, 50000, null)', v_req_g, c_team), 'not_applicable');
+  insert into payouts (request_id, post_id, team_id, guard_id, amount, note) values (v_req_g, v_post_r, c_team, c_g1, 50000, 'Juara 1') returning * into v_row;
+  update teams set cash = cash + 50000 where id = c_team;
   perform pg_temp.ok(v_row.post_id = v_post_r and (select cash from teams where id = c_team) = 200000,
-                     'guard tetap bisa memberi hadiah (award_payout)');
+                     'hadiah pos rally tercatat (klaim ronde); award_payout manual ditolak untuk rally');
 
   -- ---- daftar hadiah per akun ----
   perform pg_temp.as_user(c_p1);
@@ -148,7 +151,7 @@ begin
   perform pg_temp.expect_err('select public.guard_set_post_open(true)', 'forbidden');   -- hanya role guard
   perform pg_temp.as_user(v_admin);
   perform pg_temp.expect_err(format('select public.admin_set_post_open(%L, true)', v_post_l), 'not_applicable');
-  perform pg_temp.ok(public.admin_set_post_open(v_post_r, true) = true, 'admin tetap bisa membuka pos rally');
+  perform pg_temp.expect_err(format('select public.admin_set_post_open(%L, true)', v_post_r), 'not_applicable');   -- rally: ketersediaan otomatis (pos-rounds.sql)
 
   -- ---- buku besar: saldo tim = jumlah hadiah ----
   perform pg_temp.ok((select cash from teams where id = c_team) = (select sum(amount) from payouts where team_id = c_team),
@@ -175,8 +178,8 @@ begin
   perform pg_temp.ok(has_function_privilege('authenticated', 'public.award_pic_payout(uuid, uuid, bigint, text)', 'execute')
                      and not has_function_privilege('anon', 'public.award_pic_payout(uuid, uuid, bigint, text)', 'execute'),
                      'award_pic_payout: authenticated ya, anon tidak');
-  perform pg_temp.ok(has_function_privilege('authenticated', 'public.admin_upsert_post(uuid, text, text, uuid, text)', 'execute')
-                     and not has_function_privilege('anon', 'public.admin_upsert_post(uuid, text, text, uuid, text)', 'execute'),
+  perform pg_temp.ok(has_function_privilege('authenticated', 'public.admin_upsert_post(uuid, text, text, uuid, text, int, int, bigint[])', 'execute')
+                     and not has_function_privilege('anon', 'public.admin_upsert_post(uuid, text, text, uuid, text, int, int, bigint[])', 'execute'),
                      'admin_upsert_post: authenticated ya, anon tidak');
 end $t$;
 

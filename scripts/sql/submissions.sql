@@ -9,9 +9,10 @@
 --   1. submission_contests: saklar buka/tutup per lomba (terbaca semua pengguna masuk, tulis hanya lewat RPC admin).
 --   2. submissions: satu baris per (tim, lomba); terbaca tim pemiliknya dan admin.
 --   3. team_submit(contest, url, title, description): role `team`, lomba harus buka, link satu atau lebih (satu per baris; sejak 30 Nov TANPA validasi bentuk,
---      hanya tidak kosong dan maks 2000 karakter), judul 2-100 karakter, deskripsi 10-1000 karakter (27 Nov: judul dan deskripsi ditambahkan; fungsi lama tanpa
+--      hanya tidak kosong dan maks 2000 karakter), judul 2-100 karakter, deskripsi 10-5000 karakter (batas naik dari 1000 pada 11 Des; 27 Nov: judul dan deskripsi ditambahkan; fungsi lama tanpa
 --      keduanya dihapus; kolomnya boleh kosong di tabel supaya kiriman lama yang hanya berisi link tetap terbaca).
 --   4. admin_set_submission_open(contest, open) dan, sejak 29 Nov, admin_set_submissions_open(open) untuk semua lomba sekaligus.
+--   5. admin_reset_submissions(): admin menghapus SEMUA kiriman semua tim (kedua lomba); saklar buka/tutup tidak berubah.
 -- Galat: forbidden, invalid_input, invalid_link, invalid_title, invalid_description, submission_closed.
 -- Catatan: pg_safeupdate aktif, jadi tiap UPDATE/DELETE wajib memakai WHERE.
 select set_config('classmeet.system', 'on', false);
@@ -46,7 +47,21 @@ create table if not exists public.submissions (
 alter table public.submissions add column if not exists title text
   check (title is null or char_length(title) between 2 and 100);
 alter table public.submissions add column if not exists description text
-  check (description is null or char_length(description) between 10 and 1000);
+  check (description is null or char_length(description) between 10 and 5000);
+-- 11 Des: batas deskripsi naik dari 1000 ke 5000. Basis data lama memakai batas 1000 (nama bawaan submissions_description_check): ganti. Idempoten.
+do $$
+declare r record;
+begin
+  for r in select conname from pg_constraint
+            where conrelid = 'public.submissions'::regclass and contype = 'c'
+              and pg_get_constraintdef(oid) like '%char_length(description)%' and conname <> 'submissions_description_len_check' loop
+    execute format('alter table public.submissions drop constraint %I', r.conname);
+  end loop;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.submissions'::regclass and conname = 'submissions_description_len_check') then
+    alter table public.submissions add constraint submissions_description_len_check
+      check (description is null or char_length(description) between 10 and 5000);
+  end if;
+end $$;
 -- 30 Nov: `url` memuat SATU ATAU LEBIH link (satu per baris, tanpa validasi bentuk) dan batasnya naik dari 500 ke 2000. Basis data lama
 -- memakai batas 500 (nama bawaan submissions_url_check): ganti dengan batas baru. Idempoten.
 do $$
@@ -102,7 +117,7 @@ begin
     raise exception 'invalid_link';
   end if;
   if char_length(v_title) < 2 or char_length(v_title) > 100 then raise exception 'invalid_title'; end if;
-  if char_length(v_desc) < 10 or char_length(v_desc) > 1000 then raise exception 'invalid_description'; end if;
+  if char_length(v_desc) < 10 or char_length(v_desc) > 5000 then raise exception 'invalid_description'; end if;
 
   select url, title into v_old, v_oldt from submissions where team_id = v_uid and contest = p_contest;
 
@@ -163,7 +178,25 @@ begin
   return p_open;
 end $$;
 
+-- ---------- 5. reset semua kiriman (admin) ----------
+-- Menghapus semua baris `submissions` (kedua lomba, semua tim) dalam satu transaksi. Saklar buka/tutup tidak disentuh. Tim bisa mengirim lagi
+-- dari awal bila lomba terbuka. Audit `submissions_reset` memuat jumlah baris yang dihapus per lomba (judul dan link tidak disimpan).
+create or replace function public.admin_reset_submissions()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare v_scratch int; v_website int;
+begin
+  if app_role() is distinct from 'admin' then raise exception 'forbidden'; end if;
+  select count(*) filter (where contest = 'scratch'), count(*) filter (where contest = 'website')
+    into v_scratch, v_website from submissions;
+  delete from submissions where true;
+  insert into audit_log (actor_id, action, payload)
+  values (auth.uid(), 'submissions_reset', jsonb_build_object('scratch', v_scratch, 'website', v_website));
+  return jsonb_build_object('scratch', v_scratch, 'website', v_website);
+end $$;
+
 revoke all on function public.team_submit(text, text, text, text), public.admin_set_submission_open(text, boolean),
-  public.admin_set_submissions_open(boolean) from public, anon;
+  public.admin_set_submissions_open(boolean), public.admin_reset_submissions() from public, anon;
 grant execute on function public.team_submit(text, text, text, text), public.admin_set_submission_open(text, boolean),
-  public.admin_set_submissions_open(boolean) to authenticated;
+  public.admin_set_submissions_open(boolean), public.admin_reset_submissions() to authenticated;

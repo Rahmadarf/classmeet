@@ -45,14 +45,14 @@ describe("submitSchema: judul dan deskripsi", () => {
     const r = submitSchema.safeParse(input);
     return r.success ? null : r.error.issues[0]?.path[0];
   };
-  it("judul 2-100 huruf, deskripsi 10-1000 huruf", () => {
+  it("judul 2-100 huruf, deskripsi 10-5000 huruf", () => {
     const d = "Deskripsi yang cukup panjang.";
     expect(path({ ...base, title: "a", description: d })).toBe("title");
     expect(path({ ...base, title: "a".repeat(101), description: d })).toBe("title");
     expect(path({ ...base, title: "  ab  ", description: d })).toBeNull();
     expect(path({ ...base, title: "Judul", description: "pendek" })).toBe("description");
-    expect(path({ ...base, title: "Judul", description: "x".repeat(1001) })).toBe("description");
-    expect(path({ ...base, title: "Judul", description: "x".repeat(1000) })).toBeNull();
+    expect(path({ ...base, title: "Judul", description: "x".repeat(5001) })).toBe("description");
+    expect(path({ ...base, title: "Judul", description: "x".repeat(5000) })).toBeNull();
   });
   it("spasi saja dihitung kosong dan judul/deskripsi wajib ada", () => {
     expect(path({ ...base, title: "   ", description: "Deskripsi yang cukup panjang." })).toBe("title");

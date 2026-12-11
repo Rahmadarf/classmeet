@@ -52,8 +52,6 @@ export const upsertAssetSchema = z
     path: ["price"],
   });
 
-export const setPostOpenSchema = z.object({ postId: uuidSchema, open: z.boolean() });
-
 /** Aset bangkrut pada berita draf (`admin_set_news_bankruptcy`). `assetId` null = lepas. Likuidasi 0–50 % dari harga acuan. */
 export const setNewsBankruptcySchema = z.object({
   newsId: uuidSchema,
@@ -116,27 +114,63 @@ export const saveMemberSchema = z.object({
 
 export const deleteMemberSchema = z.object({ memberId: z.number().int().positive() });
 
-/** Pos/lomba baru + akunnya: nama game, lokasi, dan kata sandi awal (username dibuat otomatis, mis. guard7 atau pic2). */
-export const createPostSchema = z.object({
-  /** `rally` = pos dengan akun guard; `lomba` = lomba dengan akun PIC (tanpa saklar buka/tutup). Remember Card dipilih di /admin/remember-card. */
-  kind: z.enum(["rally", "lomba"]).default("rally"),
-  gameName: z.string().trim().min(2).max(60),
-  location: z.string().trim().min(2).max(80),
-  /** Nama PIC/penjaga yang bertanggung jawab (tampil di daftar pos); kosong = nama bawaan ("Penjaga Pos N" / "PIC Lomba N"). */
-  picName: z.string().trim().max(60).optional(),
-  password: z.string().min(8).max(72),
-});
+/**
+ * Aturan ronde pos rally (`admin_set_post_rules`): kuota tim, batas waktu opsional (menit; disimpan sebagai detik), dan hadiah per juara (Rp, urut juara 1..n;
+ * jumlah elemen = jumlah juara, 1-4). Database menegakkan ulang batasnya dan mengunci perubahan setelah game keluar dari `setup`.
+ */
+export const postRulesSchema = z
+  .object({
+    maxTeams: z.number().int().min(1).max(50),
+    /** Batas waktu (menit); null = pos tanpa timer (mis. cepat-cepatan: juara diketuk sesuai urutan finis). */
+    durationMinutes: z.number().int().min(1).max(120).nullable(),
+    prizes: z.array(z.number().int().safe().positive().max(1_000_000_000_000)).min(1).max(4),
+  })
+  .refine((v) => v.prizes.length <= v.maxTeams, {
+    message: "Jumlah juara tidak boleh melebihi kuota tim.",
+    path: ["prizes"],
+  });
+export type PostRulesInput = z.infer<typeof postRulesSchema>;
 
-/** Ubah nama game dan lokasi satu pos/lomba (`admin_update_post`); nomor, jenis, dan penjaga/PIC tidak berubah. */
+/**
+ * Pos/lomba baru + akunnya: nama game, lokasi, dan kata sandi awal (username dibuat otomatis, mis. guard7 atau pic2). Pos `rally` wajib membawa
+ * aturan ronde (`rules`); lomba tidak memakainya.
+ */
+export const createPostSchema = z
+  .object({
+    /** `rally` = pos dengan akun guard; `lomba` = lomba dengan akun PIC (tanpa alur ronde). Remember Card dipilih di /admin/remember-card. */
+    kind: z.enum(["rally", "lomba"]).default("rally"),
+    gameName: z.string().trim().min(2).max(60),
+    location: z.string().trim().min(2).max(80),
+    /** Nama PIC/penjaga yang bertanggung jawab (tampil di daftar pos); kosong = nama bawaan ("Penjaga Pos N" / "PIC Lomba N"). */
+    picName: z.string().trim().max(60).optional(),
+    password: z.string().min(8).max(72),
+    rules: postRulesSchema.optional(),
+  })
+  .refine((v) => v.kind === "lomba" || v.rules !== undefined, {
+    message: "Pos rally wajib punya kuota tim, batas waktu, dan hadiah.",
+    path: ["rules"],
+  });
+
+/**
+ * Ubah nama game dan lokasi satu pos/lomba (`admin_update_post`); nomor, jenis, dan penjaga/PIC tidak berubah. `rules` (hanya pos rally biasa):
+ * undefined = tidak diubah; bila dikirim dan berbeda dari yang tersimpan, hanya diterima saat game `setup`.
+ */
 export const updatePostSchema = z.object({
   postId: uuidSchema,
   gameName: z.string().trim().min(2).max(60),
   location: z.string().trim().min(2).max(80),
   /** Nama PIC/penjaga baru; undefined = tidak diubah. Minimal 2 huruf bila diisi. */
   picName: z.string().trim().min(2).max(60).optional(),
+  rules: postRulesSchema.optional(),
 });
 
+/** Batalkan ronde pos yang macet (admin; `admin_pos_round_cancel`). */
+export const cancelPosRoundSchema = z.object({ postId: uuidSchema });
+
 /** Atur ulang kata sandi akun penjaga/PIC sebuah pos (hanya admin, lewat service role). */
+/** Link masuk akun pos/lomba (aksi `getPostLoginLink`, `createPostLoginLink`, `revokePostLoginLink`). */
+export const postLoginLinkSchema = z.object({ postId: uuidSchema });
+
 export const resetPostPasswordSchema = z.object({
   postId: uuidSchema,
   password: z.string().min(8).max(72),

@@ -1,7 +1,7 @@
 "use client";
 
 import type { IDetectedBarcode } from "@yudiel/react-qr-scanner";
-import { AlertCircle, Brain, Minus, Plus, Shuffle, Undo2 } from "lucide-react";
+import { AlertCircle, Brain, Minus, Plus, Shuffle, Undo2, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -552,6 +552,8 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
   );
   const memorizeStarted = Boolean(round?.memorizeEndsAt);
   const maxPlayers = round?.maxPlayers ?? board.config.maxPlayers;
+  // Lobi penuh: kuota tim terpenuhi, tidak ada tim lain yang bisa masuk, jadi pemindai dihilangkan (sama seperti pos rally lain).
+  const lobbyFull = Boolean(lobby && entries.length >= maxPlayers);
 
   const startBlock =
     !lobby || entries.length === 0
@@ -749,7 +751,18 @@ export function JudiBoardView({ initial, initialState }: { initial: JudiBoard; i
             {/* Pemindai hanya dipakai untuk bid (lobi) dan pencairan (sesudah Selesai). Begitu ronde DIMULAI ia dihilangkan: giliran menebak
               berjalan otomatis, jadi tidak ada lagi yang perlu dipindai, dan kamera berhenti. Selama game belum berjalan tetap tampil
               supaya bisa disiapkan (hasil pindai hanya memberi tahu). */}
-            {!running ? (
+            {lobbyFull ? (
+              <div
+                role="status"
+                className="rounded-panel bg-card shadow-card border-line flex flex-col items-center gap-2 border px-5 py-6 text-center"
+              >
+                <Users className="text-brand-text size-10" aria-hidden />
+                <p className="text-ink text-xl font-bold">Slot penuh · scanner nonaktif</p>
+                <p className="text-ink-muted text-base">
+                  Semua {maxPlayers} tim sudah masuk. Tekan Mulai bila siap, atau Keluarkan satu tim untuk membuka slot.
+                </p>
+              </div>
+            ) : !running ? (
               <>
                 <JudiCamera onScan={onScan} hint={cameraHint} />
                 {pasteEnabled ? (

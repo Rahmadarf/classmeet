@@ -38,7 +38,7 @@ export const MAX_LINK_LENGTH = 2000;
 export const TITLE_MIN = 2;
 export const TITLE_MAX = 100;
 export const DESCRIPTION_MIN = 10;
-export const DESCRIPTION_MAX = 1000;
+export const DESCRIPTION_MAX = 5000;
 
 export const INVALID_TITLE_MESSAGE = `Judul ${TITLE_MIN}–${TITLE_MAX} huruf.`;
 export const INVALID_DESCRIPTION_MESSAGE = `Deskripsi ${DESCRIPTION_MIN}–${DESCRIPTION_MAX} huruf.`;

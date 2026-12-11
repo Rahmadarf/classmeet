@@ -132,17 +132,18 @@ begin
   r := public.ctf_report_event('kunci-uji-rlod', 'reload');
   perform pg_temp.ok(pg_temp.score(c_a) = 1275 and public.ctf_integrity_violations(c_a) = 6, 'jenis dicatat saja tidak memotong atau menambah hitungan');
 
-  -- ---- skor tidak turun di bawah 0 ----
+  -- ---- skor boleh minus, tanpa batas bawah ----
   perform pg_temp.as_user(c_b);
   r := public.ctf_report_event('kunci-uji-b001', 'tab_hidden');
   perform pg_temp.ok((r->>'penalty')::int = 25 and pg_temp.score(c_b) = 5, 'skor kecil: ke-1 memotong 25 (30 jadi 5)');
   perform pg_temp.age(c_b);
   r := public.ctf_report_event('kunci-uji-b002', 'tab_hidden');
-  perform pg_temp.ok((r->>'n')::int = 2 and (r->>'penalty')::int = 5 and pg_temp.score(c_b) = 0, 'ke-2: hanya memotong sisa 5, skor 0');
+  perform pg_temp.ok((r->>'n')::int = 2 and (r->>'penalty')::int = 50 and pg_temp.score(c_b) = -45, 'ke-2: memotong penuh 50, skor jadi minus (-45)');
   perform pg_temp.age(c_b);
   r := public.ctf_report_event('kunci-uji-b003', 'tab_hidden');
-  perform pg_temp.ok((r->>'n')::int = 3 and (r->>'penalty')::int = 0 and pg_temp.score(c_b) = 0
-                     and (select count(*) from ctf_adjustments where team_id = c_b) = 2, 'skor 0: tetap dihitung (ke-3) tanpa potongan baru');
+  perform pg_temp.ok((r->>'n')::int = 3 and (r->>'penalty')::int = 100 and pg_temp.score(c_b) = -145
+                     and (select count(*) from ctf_adjustments where team_id = c_b) = 3, 'skor sudah minus: ke-3 tetap memotong penuh 100 (-145)');
+  perform pg_temp.ok(pg_temp.score(c_b) < (select min(score) from ctf_scoreboard() where team_id <> c_b), 'tim minus tampil paling bawah di papan skor');
 
   -- ---- mode log: dicatat tanpa potongan ----
   perform pg_temp.as_user(v_admin);

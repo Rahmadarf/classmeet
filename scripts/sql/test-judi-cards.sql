@@ -140,7 +140,7 @@ begin
   perform pg_temp.expect_err($q$select public.guard_set_post_open(false)$q$, 'not_applicable');
   perform pg_temp.as_user(v_admin);
   perform pg_temp.expect_err(format($q$select public.admin_set_post_open(%L, false)$q$, v_post1), 'not_applicable');
-  perform pg_temp.ok(public.admin_set_post_open(v_post2, true), 'pos rally biasa tetap bisa disaklar admin');
+  perform pg_temp.expect_err(format($q$select public.admin_set_post_open(%L, true)$q$, v_post2), 'not_applicable');   -- pos rally biasa juga otomatis (pos-rounds.sql)
   perform pg_temp.as_user(c_g1);
   v_r := public.gamble_join(gen_random_uuid(), c_t1, 100000);
   v_round := (v_r->>'id')::uuid;

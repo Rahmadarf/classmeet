@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useMemo, type ReactNode } from "react";
-import { CyclingBubble, TransientBubble } from "@/components/display/mascot-bubble";
+import { TransientBubble } from "@/components/display/mascot-bubble";
 import { MascotRig } from "@/components/display/mascot-rig";
-import { POSE_BUBBLE, poseForGameState, SETUP_BUBBLES, type MascotPose } from "@/lib/display/mascot-poses";
+import { POSE_BUBBLE, poseForGameState, type MascotPose } from "@/lib/display/mascot-poses";
 import { ScaledStage } from "@/components/display/scaled-stage";
-import { DisplayStage, GLASS, LogoPill } from "@/components/display/display-stage";
+import { SetupCover } from "@/components/display/setup-cover";
 import type { Game } from "@/lib/market/data";
 import { pollOptions } from "@/lib/query/options";
 import { gameQuery } from "@/lib/query/queries";
@@ -36,18 +36,26 @@ export function DisplayGate({
   initialState,
   previewPose = null,
   skipSetupCover = false,
+  setupInRotator = false,
   children,
 }: {
   initialState: Game["state"] | null;
   previewPose?: MascotPose | null;
   /** Layar lomba yang tidak bergantung pada game trading (futsal): tidak ditutup cover "Game belum dimulai". */
   skipSetupCover?: boolean;
+  /** `/display` bergilir: selama `setup` cover tidak menutup layar, karena `DisplayRotator` sendiri menampilkannya sebagai salah satu layar bergilir (futsal dan CTF tetap tampil). Maskot pojok tetap muncul di luar `setup`. */
+  setupInRotator?: boolean;
   children: ReactNode;
 }) {
   // Penyedia cache untuk semua layar publik di bawahnya (peringkat, pasar, berita, pos, futsal).
   return (
     <QueryProvider>
-      <GateInner initialState={initialState} previewPose={previewPose} skipSetupCover={skipSetupCover}>
+      <GateInner
+        initialState={initialState}
+        previewPose={previewPose}
+        skipSetupCover={skipSetupCover}
+        setupInRotator={setupInRotator}
+      >
         {children}
       </GateInner>
     </QueryProvider>
@@ -58,11 +66,13 @@ function GateInner({
   initialState,
   previewPose,
   skipSetupCover,
+  setupInRotator,
   children,
 }: {
   initialState: Game["state"] | null;
   previewPose: MascotPose | null;
   skipSetupCover: boolean;
+  setupInRotator: boolean;
   children: ReactNode;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -70,50 +80,16 @@ function GateInner({
   const q = useQuery({ ...gameQuery(supabase), ...pollOptions(POLL_MS), select: (g) => g.state });
   const gameState = previewPose ? STATE_OF_POSE[previewPose] : (q.data ?? initialState);
   // Layar lomba (futsal) tidak ditutup cover setup dan tidak menampilkan maskot game: state dianggap tidak ada.
-  const state = skipSetupCover && previewPose === null ? null : gameState;
+  const state =
+    previewPose === null && (skipSetupCover || (setupInRotator && gameState === "setup")) ? null : gameState;
   const pose = previewPose ?? (state ? poseForGameState(state) : null);
-  const reduced = useReducedMotion() ?? false;
 
   return (
     <>
       {children}
       {state === "setup" ? (
         <div role="status" className="fixed inset-0 z-50 overflow-hidden" aria-label="Game belum dimulai">
-          <DisplayStage>
-            <LogoPill />
-            {/* Kiri: judul, satu kalimat penjelas, lalu penanda menunggu. */}
-            <div className="absolute flex flex-col gap-[40px]" style={{ left: 80, top: 250, width: 1000 }}>
-              <p className="font-[family-name:var(--font-bebas)] text-[230px] leading-[1.02] text-balance">
-                Game belum di mulai
-              </p>
-              <p className="max-w-[900px] text-[44px] leading-[1.35] font-medium text-pretty opacity-90">
-                Tim, bersiaplah. Layar ini berganti sendiri begitu game dimulai.
-              </p>
-              <div className="flex items-center gap-[28px]">
-                <span
-                  aria-hidden
-                  className="size-[56px] animate-spin rounded-full border-[7px] border-white/30 border-t-[#befe74] motion-reduce:animate-none"
-                />
-                <p className="text-[52px] font-medium">Menunggu panitia memulai</p>
-              </div>
-            </div>
-            {/* Kanan: panel kaca dengan maskot; kepala maskot sedikit keluar dari tepi atas. */}
-            <div className="absolute" style={{ left: 1120, top: 220, width: 760, height: 800 }}>
-              <div aria-hidden className={`absolute inset-0 rounded-[56px] ${GLASS}`} />
-              {/* Balon di belakang maskot (kiri kepala), dua baris supaya sempit dan tidak menutupi wajah. */}
-              <CyclingBubble
-                phrases={SETUP_BUBBLES}
-                reduced={reduced}
-                tail="right"
-                className="top-[92px] left-[8px] max-w-[300px] text-center whitespace-normal"
-                textClassName="text-[40px]"
-              />
-              <MascotRig
-                pose="wave"
-                className="absolute bottom-[10px] left-[62%] h-[900px] -translate-x-1/2"
-              />
-            </div>
-          </DisplayStage>
+          <SetupCover />
         </div>
       ) : pose ? (
         <div className="pointer-events-none fixed inset-0 z-40" aria-hidden={false}>

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DoorClosed, DoorOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { Ban, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deletePost, setPostOpen } from "@/app/admin/posts/actions";
+import { cancelPosRound, deletePost } from "@/app/admin/posts/actions";
 import { PostCreateDialog } from "@/components/admin/post-create-dialog";
 import { PostEditDialog } from "@/components/admin/post-edit-dialog";
 import { PageHeader } from "@/components/shell/page-header";
@@ -14,9 +14,11 @@ import { DataTable } from "@/components/ui/data-table";
 import { StatusPill } from "@/components/ui/chip";
 import { fetchPostsPage, type AdminPost } from "@/lib/admin/data";
 import { canDeleteInState, deleteBlockedReason } from "@/lib/admin/delete-guard";
+import { describePrizes, describeRules, isConfigured } from "@/lib/admin/post-rules";
 import { fetchAdminGame, type AdminGame } from "@/lib/admin/state";
 import type { ActionResult } from "@/lib/schemas/common";
 import { formatRupiah } from "@/lib/money";
+import { fetchAdminRounds, type AdminRoundRow } from "@/lib/rally/data";
 import { qk } from "@/lib/query/keys";
 import { useLivePage } from "@/lib/query/use-live-page";
 import { useRealtime } from "@/lib/query/use-realtime";
@@ -26,14 +28,24 @@ const POLL_MS = 15_000;
 const GAME_POLL_MS = 5_000;
 
 /**
- * Pos (Figma `Admin — Pos`, 1105:379): nomor, game, lokasi, penjaga, total hadiah, status. Chip ringkasan "N Tersedia /
- * N Tidak tersedia". Admin bisa mengubah ketersediaan pos (Tersedia / Tidak tersedia) lewat `admin_set_post_open` (docs/04 §3.9), dinonaktifkan saat game
- * selesai. Hapus pos (beserta akun penjaganya; konfirmasi) HANYA saat status game Setup: status dibaca langsung (kunci
- * `admin/game`), tombol diblokir dengan alasan selain Setup, dan database menegakkan aturan yang sama (`admin_delete_post`).
+ * Pos (Figma `Admin — Pos`, 1105:379): nomor, game, lokasi, penjaga, aturan permainan (kuota tim, batas waktu, hadiah juara), total hadiah, status.
+ * Ketersediaan pos rally OTOMATIS (tanpa saklar): Tersedia saat game berjalan, aturan lengkap, dan slot belum penuh; Tidak tersedia saat slot penuh
+ * atau ronde berjalan (`rally_sync_open`). Kolom status juga menunjukkan ronde yang sedang berlangsung (terisi, berjalan, menunggu klaim) dan admin
+ * bisa membatalkan ronde yang macet (`admin_pos_round_cancel`). Aturan permainan diatur di dialog Tambah/Ubah dan terkunci selain status game Setup.
+ * Hapus pos (beserta akun penjaganya; konfirmasi) HANYA saat status game Setup: status dibaca langsung (kunci `admin/game`), tombol diblokir
+ * dengan alasan selain Setup, dan database menegakkan aturan yang sama (`admin_delete_post`).
  * Ubah (nama game, lokasi, dan atur ulang kata sandi penjaga/PIC) boleh di semua status game: hanya label, hadiah terhubung lewat id.
- * Berubah lewat Realtime `posts`.
+ * Berubah lewat Realtime `posts` (ronde berubah juga memberi sinyal `posts`).
  */
-export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; initialGame: AdminGame }) {
+export function PostsBoard({
+  initial,
+  initialGame,
+  initialRounds,
+}: {
+  initial: AdminPost[];
+  initialGame: AdminGame;
+  initialRounds: AdminRoundRow[];
+}) {
   const supabase = useMemo(() => createClient(), []);
   const { data: posts, refresh } = useLivePage({
     key: qk.admin("posts"),
@@ -49,19 +61,35 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
     pollMs: GAME_POLL_MS,
     fetch: () => fetchAdminGame(supabase),
   });
-  const finished = game.state === "finished";
+  const { data: rounds, refresh: refreshRounds } = useLivePage({
+    key: qk.admin("pos-rounds"),
+    label: "pos-rounds",
+    initial: initialRounds,
+    pollMs: POLL_MS,
+    fetch: () => fetchAdminRounds(supabase),
+  });
+  const roundOf = useMemo(() => new Map<string, AdminRoundRow>(rounds.map((r) => [r.postId, r])), [rounds]);
   const canDelete = canDeleteInState(game.state);
   const blockedReason = deleteBlockedReason(game.state, "pos");
   const [deleting, setDeleting] = useState<{ id: string; title: string; guard: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<{ id: string; title: string } | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AdminPost | null>(null);
   const [filter, setFilter] = useState<"all" | "rally" | "lomba">("all");
 
   useRealtime("admin-posts", [
-    { event: "*", table: "posts", onEvent: () => void refresh() },
+    {
+      event: "*",
+      table: "posts",
+      onEvent: () => {
+        void refresh();
+        void refreshRounds();
+      },
+    },
     { event: "INSERT", table: "payouts", onEvent: () => void refresh() },
     { event: "UPDATE", table: "game_settings", onEvent: () => void refreshGame() },
   ]);
@@ -86,19 +114,24 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
     void Promise.all([refresh(), refreshGame()]);
   };
 
-  const toggle = async (p: AdminPost) => {
-    if (busyId) return;
-    setBusyId(p.id);
-    try {
-      const res = await setPostOpen({ postId: p.id, open: !p.open });
-      if (res.ok) toast.success(`${p.title} sekarang ${p.open ? "tidak tersedia" : "tersedia"}.`);
-      else toast.error(res.message);
-      void refresh();
-    } catch {
-      toast.error("Koneksi bermasalah. Coba lagi.");
-    } finally {
-      setBusyId(null);
+  const runCancel = async () => {
+    if (!cancelling) return;
+    setCancelBusy(true);
+    setCancelError(null);
+    const res = await cancelPosRound({ postId: cancelling.id }).catch((): ActionResult => ({
+      ok: false,
+      message: "Koneksi bermasalah. Coba lagi.",
+      code: null,
+      retryable: true,
+    }));
+    setCancelBusy(false);
+    if (res.ok) {
+      toast.success(`Ronde ${cancelling.title} dibatalkan.`);
+      setCancelling(null);
+    } else {
+      setCancelError(res.message);
     }
+    void Promise.all([refresh(), refreshRounds()]);
   };
 
   // Ringkasan Tersedia/Tidak tersedia untuk pos rally (termasuk pos Remember Card, yang otomatis); lomba tidak punya status buka/tutup.
@@ -157,9 +190,9 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
         </div>
         <DataTable
           caption="Daftar pos"
-          head={["No", "Game", "Lokasi", "Penjaga / PIC", "Total hadiah", "Status", ""]}
-          widths={[64, 170, 170, 150, 150, 160, 176]}
-          minWidth={996}
+          head={["No", "Game / Lokasi", "Penjaga / PIC", "Aturan", "Total hadiah", "Status", ""]}
+          widths={[56, 0, 120, 190, 104, 150, 140]}
+          minWidth={900}
         >
           {shown.map((p) => (
             <tr key={p.id}>
@@ -168,51 +201,42 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
                   {p.number ?? "–"}
                 </span>
               </td>
-              <td className="text-ink text-base font-semibold">
-                {p.title}
-                {p.kind === "lomba" || p.rememberCard ? (
-                  <span className="text-brand-text ml-2 text-xs font-semibold tracking-[0.1em] uppercase">
-                    {p.kind === "lomba" ? "Lomba" : "Remember Card"}
-                  </span>
-                ) : null}
-              </td>
-              <td>{p.location}</td>
-              <td>{p.guard}</td>
-              <td className="money text-ink text-right font-bold">{formatRupiah(p.total)}</td>
               <td>
-                {p.kind === "lomba" ? (
-                  <span className="text-ink-muted text-base">–</span>
-                ) : (
-                  <>
-                    <StatusPill tone={p.open ? "ok" : "bad"}>
-                      {p.open ? "Tersedia" : "Tidak tersedia"}
-                    </StatusPill>
-                    {p.rememberCard ? (
-                      <span className="text-ink-muted ml-2 text-xs font-semibold">Otomatis</span>
-                    ) : null}
-                  </>
-                )}
+                <p className="text-ink text-base font-semibold">
+                  {p.title}
+                  {p.kind === "lomba" || p.rememberCard ? (
+                    <span className="text-brand-text ml-2 text-xs font-semibold tracking-[0.1em] uppercase">
+                      {p.kind === "lomba" ? "Lomba" : "Remember Card"}
+                    </span>
+                  ) : null}
+                </p>
+                <p className="text-ink-muted mt-0.5 text-sm">{p.location}</p>
+              </td>
+              <td className="text-base break-words">{p.guard}</td>
+              <td>
+                <RulesCell post={p} />
+              </td>
+              <td className="money text-ink text-right text-base font-bold">{formatRupiah(p.total)}</td>
+              <td>
+                <StatusCell post={p} round={roundOf.get(p.id)} />
               </td>
               <td className="text-right">
-                <div className="flex justify-end gap-2">
-                  {p.kind === "lomba" || p.rememberCard ? null : (
+                <div className="flex justify-end gap-1.5">
+                  {roundOf.has(p.id) ? (
                     <IconButton
-                      variant={p.open ? "danger" : "secondary"}
-                      icon={p.open ? DoorClosed : DoorOpen}
-                      label={`${p.open ? "Jadikan tidak tersedia" : "Jadikan tersedia"}: ${p.title}`}
-                      tooltip={
-                        finished
-                          ? "Game selesai: status pos tidak bisa diubah"
-                          : p.open
-                            ? "Jadikan tidak tersedia"
-                            : "Jadikan tersedia"
-                      }
-                      disabled={finished || busyId !== null}
-                      loading={busyId === p.id}
-                      onClick={() => void toggle(p)}
+                      size="iconSm"
+                      variant="danger"
+                      icon={Ban}
+                      label={`Batalkan ronde ${p.title}`}
+                      tooltip="Batalkan ronde yang sedang berjalan"
+                      onClick={() => {
+                        setCancelError(null);
+                        setCancelling({ id: p.id, title: p.title });
+                      }}
                     />
-                  )}
+                  ) : null}
                   <IconButton
+                    size="iconSm"
                     variant="secondary"
                     icon={Pencil}
                     label={`Ubah ${p.title}`}
@@ -220,6 +244,7 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
                     onClick={() => setEditing(p)}
                   />
                   <IconButton
+                    size="iconSm"
                     variant="danger"
                     icon={Trash2}
                     label={`Hapus ${p.title}`}
@@ -237,13 +262,14 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
           ))}
         </DataTable>
         <p className="text-ink-muted text-sm">
-          Pos baru selalu mulai Tidak tersedia. Tersedia = pos masih kurang tim atau belum ada tim untuk
-          memulai permainan; Tidak tersedia = pos penuh atau permainan sedang dimulai. Penjaga dan admin bisa
-          mengubahnya. Lomba (dijaga PIC lomba) tidak punya status buka/tutup.
-          {finished ? " Game selesai: status pos tidak bisa diubah." : ""} Total hadiah mengikuti halaman
-          Hadiah. Ubah mengganti nama game dan lokasi serta mengatur ulang kata sandi penjaga/PIC (boleh di
-          semua status game). Hapus menghilangkan pos beserta akun penjaganya; hanya bisa saat status game
-          Setup dan untuk pos yang belum pernah memberi hadiah (Reset game mengosongkan hadiah).
+          Ketersediaan pos rally otomatis: Tersedia = game berjalan, aturan sudah lengkap, dan slot tim belum penuh;
+          Tidak tersedia = slot penuh, ronde sedang berjalan, atau aturan belum diatur. Tim mengambil slot dengan
+          memindai kartunya di pos; penjaga menekan Mulai setelah kuota terpenuhi. Aturan (kuota tim, batas waktu,
+          hadiah juara) diatur lewat Tambah/Ubah dan hanya bisa diubah saat status game Setup. Remember Card dan
+          lomba (PIC) punya aturan sendiri. Total hadiah mengikuti halaman Hadiah. Ubah juga mengganti nama game,
+          lokasi, nama penjaga, dan mengatur ulang kata sandi (boleh di semua status game). Hapus menghilangkan pos
+          beserta akun penjaganya; hanya bisa saat status game Setup dan untuk pos yang belum pernah memberi hadiah
+          (Reset game mengosongkan hadiah dan ronde).
         </p>
         {blockedReason ? (
           <p id="hapus-pos-alasan" className="text-bad-text text-sm font-medium">
@@ -273,8 +299,31 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
         confirmDisabled={!canDelete}
         onConfirm={() => void runDelete()}
       />
+      <ConfirmDialog
+        open={cancelling !== null}
+        onOpenChange={(o) => {
+          if (!o) {
+            setCancelling(null);
+            setCancelError(null);
+          }
+        }}
+        title={`Batalkan ronde ${cancelling?.title ?? "pos"}?`}
+        description={
+          <>
+            Ronde yang sedang berjalan di <strong className="text-ink">{cancelling?.title}</strong> dibatalkan dan semua
+            tim dilepas. Hadiah yang sudah diklaim tetap; yang belum diklaim hangus. Pakai ini hanya untuk ronde yang
+            macet.
+          </>
+        }
+        confirmLabel="Batalkan ronde"
+        tone="danger"
+        loading={cancelBusy}
+        error={cancelError}
+        onConfirm={() => void runCancel()}
+      />
       <PostEditDialog
         post={editing}
+        gameState={game.state}
         onOpenChange={(o) => !o && setEditing(null)}
         onSaved={(what, title) => {
           if (what === "password") {
@@ -291,9 +340,44 @@ export function PostsBoard({ initial, initialGame }: { initial: AdminPost[]; ini
         onOpenChange={setCreating}
         onDone={() => {
           toast.success("Pos baru ditambahkan.");
-          void refresh();
+          void Promise.all([refresh(), refreshRounds()]);
         }}
       />
     </>
+  );
+}
+
+/** Aturan satu pos: "3 tim · 5 menit" + hadiah per juara; lomba dan Remember Card memakai aturan sendiri. */
+function RulesCell({ post }: { post: AdminPost }) {
+  if (post.kind === "lomba") return <span className="text-ink-muted text-base">–</span>;
+  if (post.rememberCard)
+    return <span className="text-ink-muted text-sm">Aturan di halaman Remember Card</span>;
+  const stored = { maxTeams: post.maxTeams, durationSec: post.durationSec, prizes: post.prizes };
+  if (!isConfigured(stored)) return <StatusPill tone="bad">Belum diatur</StatusPill>;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <p className="text-ink text-base font-semibold">{describeRules(stored)}</p>
+      <p className="text-ink-muted text-sm">
+        {describePrizes(post.prizes)
+          .map((x) => x.replace("Juara ", "J"))
+          .join(" · ")}
+      </p>
+    </div>
+  );
+}
+
+/** Status satu pos: Tersedia/Tidak tersedia (otomatis) + keadaan ronde bila ada. */
+function StatusCell({ post, round }: { post: AdminPost; round: AdminRoundRow | undefined }) {
+  if (post.kind === "lomba") return <span className="text-ink-muted text-base">–</span>;
+  let detail: string | null = null;
+  if (post.rememberCard) detail = "Otomatis";
+  else if (round?.status === "lobby") detail = `Menunggu tim ${round.teams}/${round.maxTeams}`;
+  else if (round?.status === "running")
+    detail = round.unclaimed > 0 ? `Ronde berjalan · ${round.unclaimed} hadiah belum diklaim` : "Ronde berjalan";
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <StatusPill tone={post.open ? "ok" : "bad"}>{post.open ? "Tersedia" : "Tidak tersedia"}</StatusPill>
+      {detail ? <span className="text-ink-muted text-xs font-semibold">{detail}</span> : null}
+    </div>
   );
 }

@@ -16,7 +16,7 @@ export function Toaster() {
         unstyled: true,
         classNames: {
           toast:
-            "flex w-[356px] items-start gap-3 rounded-panel border border-line border-l-4 bg-card p-4 text-[15px] text-ink shadow-dialog",
+            "flex w-full items-start gap-3 rounded-panel border border-line border-l-4 bg-card p-4 text-[15px] text-ink shadow-dialog",
           title: "font-semibold text-ink",
           description: "text-ink-muted",
           success: "border-l-ok",

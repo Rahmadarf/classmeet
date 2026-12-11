@@ -5,6 +5,7 @@ import { DisplayGate } from "@/components/display/game-gate";
 import { parseMascotParam } from "@/lib/display/mascot-poses";
 import { DisplayRotator } from "@/components/display/display-rotator";
 import { fetchLeaderboard, fetchMarketBoard, fetchNewsBoard } from "@/lib/display/data";
+import { fetchCtfDisplay } from "@/lib/ctf/data";
 import { fetchFutsalBoard } from "@/lib/futsal/data";
 import { fetchGame } from "@/lib/market/data";
 import { fetchPosts } from "@/lib/posts/data";
@@ -23,10 +24,10 @@ export default function DisplayHome({ searchParams }: { searchParams: SearchPara
   );
 }
 
-const SCREENS = ["leaderboard", "market", "news", "posts", "futsal"] as const;
+const SCREENS = ["leaderboard", "market", "news", "posts", "futsal", "ctf"] as const;
 
 /**
- * Layar ruang publik bergilir: 5 tim teratas, Display pasar, Display berita, Daftar Pos, Klasemen Futsal. `?screen=leaderboard|market|news|posts|futsal`
+ * Layar ruang publik bergilir: 5 tim teratas, Display pasar, Display berita, Daftar Pos, Klasemen Futsal, CTF. Selama game trading `setup`, layar trading diganti "Game belum di mulai" dan futsal/CTF tetap bergilir. `?screen=leaderboard|market|news|posts|futsal|ctf`
  * menahan satu layar (untuk uji dan pemasangan); `?mascot=<pose>` memaksa pose maskot. Tiap layar memuat ulang datanya sendiri di browser.
  */
 async function DisplayContent({ searchParams }: { searchParams: SearchParams }) {
@@ -38,20 +39,31 @@ async function DisplayContent({ searchParams }: { searchParams: SearchParams }) 
   // `?mascot=wave|present|rest|celebrate`: paksa pose maskot (dan status tampilan yang sesuai) untuk uji, tanpa mengubah database.
   const mascot = parseMascotParam(params.mascot);
 
-  const [leaderboard, market, news, posts, futsal] = await Promise.all([
+  const [leaderboard, market, news, posts, futsal, ctf] = await Promise.all([
     fetchLeaderboard(supabase),
     fetchMarketBoard(supabase),
     fetchNewsBoard(supabase),
     fetchPosts(supabase),
     fetchFutsalBoard(supabase),
+    fetchCtfDisplay(supabase),
   ]);
   return (
     <DisplayGate
       previewPose={mascot}
-      skipSetupCover={pin === "futsal"}
+      skipSetupCover={pin === "futsal" || pin === "ctf"}
+      setupInRotator={pin === undefined}
       initialState={market?.game.state ?? (await fetchGame(supabase))?.state ?? null}
     >
-      <DisplayRotator leaderboard={leaderboard} market={market} news={news} posts={posts ?? []} futsal={futsal} pin={pin} />
+      <DisplayRotator
+        leaderboard={leaderboard}
+        market={market}
+        news={news}
+        posts={posts ?? []}
+        futsal={futsal}
+        ctf={ctf}
+        gameState={market?.game.state ?? null}
+        pin={pin}
+      />
     </DisplayGate>
   );
 }

@@ -63,6 +63,28 @@ info "Menulis $out (peran akun: $ROLES) ..."
   echo "set session_replication_role = origin;"
   echo "-- ===== PENGATURAN GAME (bawaan: state setup) ====="
   echo "insert into public.game_settings default values on conflict do nothing;"
+  # pg_dump --schema-only tidak membawa baris apa pun, padahal fitur berikut mengharapkan baris tunggal ini ada (skrip SQL aslinya membuatnya
+  # dengan insert ... on conflict do nothing). Dibuat bawaan (keadaan awal), BUKAN disalin dari laptop (state CTF, saklar tempel QR, dan
+  # saklar lomba di laptop adalah keadaan permainan yang sedang berjalan).
+  echo "-- ===== BARIS KONFIGURASI BAWAAN (app_settings, shop_clock, gamble_config, submission_contests, ctf_event) ====="
+  echo "insert into public.app_settings (id) values (true) on conflict (id) do nothing;"
+  echo "insert into public.shop_clock (id) values (true) on conflict do nothing;"
+  echo "insert into public.gamble_config (id) values (true) on conflict (id) do nothing;"
+  echo "insert into public.submission_contests (contest) values ('scratch'), ('website') on conflict (contest) do nothing;"
+  echo "insert into public.ctf_event (id) values (true) on conflict (id) do nothing;"
+  # Konten CTF disusun panitia (fase, soal, flag, prasyarat, petunjuk, berkas dan skrip terminal), jadi DISALIN apa adanya dari laptop. Tabel
+  # keadaan (ctf_sessions, ctf_solves, ctf_submissions, ctf_hint_unlocks, ctf_terminal_log, ctf_adjustments, ctf_integrity_events) tidak ikut.
+  # Urutan mengikuti kunci asing; session_replication_role = replica (seperti bagian akun) menonaktifkan pemicu selama muat.
+  echo "-- ===== KONTEN CTF ====="
+  echo "set session_replication_role = replica;"
+  for t in ctf_phases ctf_challenges ctf_challenge_flags ctf_challenge_requires ctf_hints ctf_terminal_files ctf_terminal_scripts; do
+    copy_rows "public.$t" public "$t" "true"
+  done
+  # Kolom identitas (ctf_phases, ctf_hints, ctf_challenge_flags) terisi nilai eksplisit lewat COPY: majukan urutannya agar baris baru tidak bentrok.
+  for t in ctf_phases ctf_hints ctf_challenge_flags; do
+    echo "select setval(pg_get_serial_sequence('public.$t', 'id'), coalesce((select max(id) from public.$t), 1), (select count(*) > 0 from public.$t));"
+  done
+  echo "set session_replication_role = origin;"
   echo "-- ===== JOB CRON ====="
   psql_q -c "select format('select cron.schedule(%L, %L, %L);', jobname, schedule, command) from cron.job order by jobid"
   echo "-- ===== TABEL REALTIME ====="
