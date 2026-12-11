@@ -1,0 +1,3 @@
+Outfit (Outfit Project Authors) and Bebas Neue (Dharma Type) are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
+Files are the latin subsets from Fontsource (https://fontsource.org): outfit-latin-wght-normal.woff2 (variable) and bebas-neue-latin-400-normal.woff2.
+Used only by the public futsal display (components/display/futsal-*.tsx).

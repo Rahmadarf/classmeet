@@ -35,7 +35,7 @@ async function FutsalContent() {
 
 function ScreenSkeleton() {
   return (
-    <main role="status" aria-label="Memuat klasemen futsal" className="bg-page flex min-h-dvh flex-col gap-8 px-12 py-10">
+    <main role="status" aria-label="Memuat klasemen futsal" className="flex min-h-dvh flex-col gap-8 bg-[#0011fd] px-12 py-10">
       <Skeleton className="h-24 w-96" />
       <Skeleton className="h-[700px]" />
       <span className="sr-only">Memuat…</span>

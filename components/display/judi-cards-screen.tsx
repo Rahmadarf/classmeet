@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CardDefs, PlayingCard } from "@/components/display/playing-card";
-import { ScaledStage } from "@/components/display/scaled-stage";
+import { DisplayStage, LIME } from "@/components/display/display-stage";
 import { useTick } from "@/lib/hooks/use-tick";
 import { formatClock, remainingMs } from "@/lib/judi/cards";
 import { fetchJudiDisplay, mapDisplay } from "@/lib/judi/data";
@@ -182,7 +182,7 @@ export function JudiCardsScreen({
   const pickSlots: readonly number[] = display.pick?.slots ?? [];
 
   return (
-    <ScaledStage>
+    <DisplayStage>
       <CardDefs />
       <div className="relative h-full w-full">
         {slotsView.map((s, i) => {
@@ -233,8 +233,8 @@ export function JudiCardsScreen({
           <p
             role="timer"
             aria-label="Sisa waktu mengingat"
-            className="text-ink-muted tnum absolute inset-x-0 text-center font-mono text-[30px] font-semibold"
-            style={{ bottom: 36 }}
+            className="tnum absolute inset-x-0 text-center text-[40px] font-bold"
+            style={{ bottom: 30, color: LIME }}
           >
             {formatClock(memorizeMs)}
           </p>
@@ -244,8 +244,8 @@ export function JudiCardsScreen({
           <p
             role="timer"
             aria-label="Sisa waktu"
-            className="text-ink-muted tnum absolute inset-x-0 text-center font-mono text-[30px] font-semibold"
-            style={{ bottom: 36 }}
+            className="tnum absolute inset-x-0 text-center text-[40px] font-bold"
+            style={{ bottom: 30, color: LIME }}
           >
             {formatClock(ms)}
           </p>
@@ -262,6 +262,6 @@ data: ${live ? "hidup" : "contoh"}  umur data: ${fetchedAt && debugNow ? Math.ro
           </pre>
         ) : null}
       </div>
-    </ScaledStage>
+    </DisplayStage>
   );
 }

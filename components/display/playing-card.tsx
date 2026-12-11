@@ -174,7 +174,7 @@ export function CardBack({ number }: { number?: number | null }) {
         stroke="#c9cdd8"
         strokeWidth="1.5"
       />
-      <rect x="6" y="6" width="88" height="128" rx="6" fill="var(--primary, #0d2be3)" />
+      <rect x="6" y="6" width="88" height="128" rx="6" fill="#00099e" />
       <rect x="6" y="6" width="88" height="128" rx="6" fill="url(#judi-back-lattice)" />
       <rect
         x="10"
@@ -256,7 +256,7 @@ export function PlayingCard({
         </motion.div>
       </motion.div>
       {highlight ? (
-        <div aria-hidden className="ring-accent absolute -inset-1.5 rounded-[14px] ring-4" />
+        <div aria-hidden className="absolute -inset-1.5 rounded-[14px] ring-4 ring-[#fa9f1f]" />
       ) : null}
     </div>
   );

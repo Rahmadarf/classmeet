@@ -4,6 +4,9 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "rec
 import { valueDomain, type IkcSample } from "@/lib/display/ikc";
 import { formatNumber } from "@/lib/money";
 
+const LIME = "#befe74";
+const AXIS = "rgba(255,255,255,0.75)";
+
 /**
  * Grafik IHAI memakai Recharts (menggantikan SVG buatan sendiri). Ukuran tetap (panggung 1920×1080 sudah diskalakan oleh
  * `ScaledStage`), kurva halus antar titik (`monotone`: halus tanpa melampaui nilai asli; `stepAfter` dulu membuat grafik berkotak-kotak karena titik hanya dicatat saat IHAI berubah), tanpa animasi dan tanpa tooltip (layar publik tanpa interaksi). Sumbu Y mengikuti data (`valueDomain`);
@@ -27,7 +30,7 @@ export function IkcChart({
       <div
         role="img"
         aria-label={label}
-        className="text-ink-muted grid place-items-center text-[22px]"
+        className="grid place-items-center text-[22px] opacity-80"
         style={{ width, height }}
       >
         Grafik terbentuk beberapa saat setelah layar menyala
@@ -51,11 +54,11 @@ export function IkcChart({
       >
         <defs>
           <linearGradient id="ikc-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.16} />
-            <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+            <stop offset="0%" stopColor={LIME} stopOpacity={0.3} />
+            <stop offset="100%" stopColor={LIME} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid stroke="var(--border)" strokeDasharray="4 6" vertical={false} />
+        <CartesianGrid stroke="rgba(255,255,255,0.3)" strokeDasharray="4 6" vertical={false} />
         <XAxis
           dataKey="t"
           type="number"
@@ -65,7 +68,7 @@ export function IkcChart({
           tickFormatter={(t: number) => axisTime(t)}
           tickLine={false}
           axisLine={false}
-          tick={{ fill: "var(--text-muted)", fontSize: 13 }}
+          tick={{ fill: AXIS, fontSize: 14 }}
           padding={{ left: 0, right: 0 }}
         />
         <YAxis
@@ -76,16 +79,16 @@ export function IkcChart({
           tickLine={false}
           axisLine={false}
           width={56}
-          tick={{ fill: "var(--text-muted)", fontSize: 13 }}
+          tick={{ fill: AXIS, fontSize: 14 }}
         />
         {domain.baselineInside ? (
-          <ReferenceLine y={1000} stroke="var(--border-strong)" strokeWidth={1.5} />
+          <ReferenceLine y={1000} stroke="rgba(255,255,255,0.7)" strokeWidth={1.5} />
         ) : null}
         <Area
           type="monotone"
           strokeLinejoin="round"
           dataKey="v"
-          stroke="var(--primary)"
+          stroke={LIME}
           strokeWidth={3}
           fill="url(#ikc-fill)"
           isAnimationActive={false}

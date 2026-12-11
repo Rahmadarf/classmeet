@@ -25,8 +25,8 @@ async function PostsContent() {
   const posts = await fetchPosts(supabase);
   if (!posts) {
     return (
-      <main className="bg-page grid min-h-dvh place-items-center px-8">
-        <p role="alert" className="text-bad-text text-3xl font-semibold">
+      <main className="grid min-h-dvh place-items-center bg-[#0011fd] px-8 text-white">
+        <p role="alert" className="text-3xl font-semibold">
           Daftar pos belum bisa dimuat. Muat ulang halaman ini.
         </p>
       </main>
@@ -46,7 +46,7 @@ function ScreenSkeleton() {
     <main
       role="status"
       aria-label="Memuat daftar pos"
-      className="bg-page flex min-h-dvh flex-col gap-8 px-12 py-10"
+      className="flex min-h-dvh flex-col gap-8 bg-[#0011fd] px-12 py-10"
     >
       <Skeleton className="h-24 w-96" />
       <div className="grid gap-4 xl:grid-cols-2">

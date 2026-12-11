@@ -2,12 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
-import { BrandMark } from "@/components/shell/brand-mark";
 import { useMemo, type ReactNode } from "react";
 import { CyclingBubble, TransientBubble } from "@/components/display/mascot-bubble";
 import { MascotRig } from "@/components/display/mascot-rig";
 import { POSE_BUBBLE, poseForGameState, SETUP_BUBBLES, type MascotPose } from "@/lib/display/mascot-poses";
 import { ScaledStage } from "@/components/display/scaled-stage";
+import { DisplayStage, GLASS, LogoPill } from "@/components/display/display-stage";
 import type { Game } from "@/lib/market/data";
 import { pollOptions } from "@/lib/query/options";
 import { gameQuery } from "@/lib/query/queries";
@@ -78,62 +78,42 @@ function GateInner({
     <>
       {children}
       {state === "setup" ? (
-        <div role="status" className="bg-page fixed inset-0 z-50" aria-label="Game belum dimulai">
-          <ScaledStage>
-            <div className="flex h-full flex-col px-[80px] py-[48px]">
-              <header className="flex shrink-0 items-center gap-4">
-                <BrandMark className="h-14" />
-                <p className="text-ink text-[36px] font-bold">CLASSMEET MARKET</p>
-              </header>
-              <div className="grid min-h-0 flex-1 grid-cols-[1.12fr_1fr] items-end gap-[48px]">
-                {/* Kiri (urutan seperti ruang tunggu Around): judul, satu kalimat penjelas, lalu penanda menunggu. */}
-                <div className="flex flex-col gap-[40px] self-center">
-                  <p className="text-ink text-[168px] leading-[1.02] font-extrabold text-balance">
-                    Game belum di mulai
-                  </p>
-                  <p className="text-ink-muted max-w-[900px] text-[44px] leading-[1.35] font-medium text-pretty">
-                    Tim, bersiaplah. Layar ini berganti sendiri begitu game dimulai.
-                  </p>
-                  <div className="text-ink-muted flex items-center gap-[28px]">
-                    <span
-                      aria-hidden
-                      className="border-line-strong border-t-primary size-[56px] animate-spin rounded-full border-[7px] motion-reduce:animate-none"
-                    />
-                    <p className="text-[52px] font-medium">Menunggu panitia memulai</p>
-                  </div>
-                </div>
-                {/* Kanan: panggung berlatar `--tint` dengan lingkaran halus (ala panel Weekrise); kepala maskot sedikit keluar dari tepi atas. */}
-                <div className="relative h-[800px] self-end">
-                  <div aria-hidden className="bg-tint absolute inset-0 overflow-hidden rounded-[56px]">
-                    <div
-                      className="absolute inset-0"
-                      style={{
-                        backgroundImage:
-                          "repeating-radial-gradient(circle at 62% 58%, rgba(13,43,227,0.07) 0 3px, transparent 3px 76px)",
-                      }}
-                    />
-                    <div className="bg-card/70 absolute top-[22%] left-[62%] size-[560px] -translate-x-1/2 rounded-full" />
-                  </div>
-                  <div
-                    aria-hidden
-                    className="bg-primary/15 absolute bottom-[26px] left-[62%] h-[54px] w-[52%] -translate-x-1/2 rounded-[50%] blur-xl"
-                  />
-                  {/* Balon di belakang maskot (kiri kepala), dua baris supaya sempit dan tidak menutupi wajah. */}
-                  <CyclingBubble
-                    phrases={SETUP_BUBBLES}
-                    reduced={reduced}
-                    tail="right"
-                    className="top-[92px] left-[8px] max-w-[300px] text-center whitespace-normal"
-                    textClassName="text-[40px]"
-                  />
-                  <MascotRig
-                    pose="wave"
-                    className="absolute bottom-[10px] left-[62%] h-[900px] -translate-x-1/2"
-                  />
-                </div>
+        <div role="status" className="fixed inset-0 z-50 overflow-hidden" aria-label="Game belum dimulai">
+          <DisplayStage>
+            <LogoPill />
+            {/* Kiri: judul, satu kalimat penjelas, lalu penanda menunggu. */}
+            <div className="absolute flex flex-col gap-[40px]" style={{ left: 80, top: 250, width: 1000 }}>
+              <p className="font-[family-name:var(--font-bebas)] text-[230px] leading-[1.02] text-balance">
+                Game belum di mulai
+              </p>
+              <p className="max-w-[900px] text-[44px] leading-[1.35] font-medium text-pretty opacity-90">
+                Tim, bersiaplah. Layar ini berganti sendiri begitu game dimulai.
+              </p>
+              <div className="flex items-center gap-[28px]">
+                <span
+                  aria-hidden
+                  className="size-[56px] animate-spin rounded-full border-[7px] border-white/30 border-t-[#befe74] motion-reduce:animate-none"
+                />
+                <p className="text-[52px] font-medium">Menunggu panitia memulai</p>
               </div>
             </div>
-          </ScaledStage>
+            {/* Kanan: panel kaca dengan maskot; kepala maskot sedikit keluar dari tepi atas. */}
+            <div className="absolute" style={{ left: 1120, top: 220, width: 760, height: 800 }}>
+              <div aria-hidden className={`absolute inset-0 rounded-[56px] ${GLASS}`} />
+              {/* Balon di belakang maskot (kiri kepala), dua baris supaya sempit dan tidak menutupi wajah. */}
+              <CyclingBubble
+                phrases={SETUP_BUBBLES}
+                reduced={reduced}
+                tail="right"
+                className="top-[92px] left-[8px] max-w-[300px] text-center whitespace-normal"
+                textClassName="text-[40px]"
+              />
+              <MascotRig
+                pose="wave"
+                className="absolute bottom-[10px] left-[62%] h-[900px] -translate-x-1/2"
+              />
+            </div>
+          </DisplayStage>
         </div>
       ) : pose ? (
         <div className="pointer-events-none fixed inset-0 z-40" aria-hidden={false}>

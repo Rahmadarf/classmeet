@@ -2,9 +2,8 @@
 
 import { Megaphone, Snowflake } from "lucide-react";
 import { useMemo } from "react";
-import { ScaledStage } from "@/components/display/scaled-stage";
+import { BigTitle, DOWN, DisplayStage, GLASS, LIME, LogoPill } from "@/components/display/display-stage";
 import { useSecondsSince } from "@/components/ctf/ctf-timer";
-import { BrandMark } from "@/components/shell/brand-mark";
 import { fetchCtfDisplay, type CtfDisplayData } from "@/lib/ctf/data";
 import {
   formatClock,
@@ -31,6 +30,7 @@ const FEED_MAX = 6;
 
 /** Warna badge menurut POSISI: 1 kuning, 2 biru muda, 3 oranye, sisanya abu (DESIGN.md §6). */
 const BADGE = ["bg-accent-2", "bg-brand-light", "bg-accent"] as const;
+const ORANGE = "#fa9f1f";
 
 /**
  * Layar publik CTF `/display/ctf` (peran display; hanya baca): papan skor semua tim berbentuk tabel yang bergeser halus saat
@@ -50,43 +50,53 @@ export function CtfScreen({ initial, live = true }: { initial: CtfDisplayData | 
   });
 
   return (
-    <ScaledStage>
-      <div className="flex h-full flex-col px-[80px] py-[44px]">
-        <Top clock={data?.clock ?? null} receivedAt={updatedAt} />
+    <DisplayStage>
+      <Top clock={data?.clock ?? null} receivedAt={updatedAt} />
 
-        {data === null ? (
-          <p className="text-ink-muted mt-24 text-center text-[40px] font-medium">Memuat papan skor…</p>
-        ) : data.clock.state === "setup" ? (
-          <Waiting />
-        ) : (
-          <div className="mt-8 grid min-h-0 flex-1 grid-cols-[1.45fr_1fr] gap-[56px]">
-            <Board rows={data.leaderboard} finished={data.clock.state === "finished"} />
-            <Feed items={data.activity} frozen={data.clock.frozen} />
-          </div>
-        )}
+      {data === null ? (
+        <p className="absolute inset-x-0 top-[420px] text-center text-[40px] font-medium">
+          Memuat papan skor…
+        </p>
+      ) : data.clock.state === "setup" ? (
+        <Waiting />
+      ) : (
+        <>
+          <Board rows={data.leaderboard} finished={data.clock.state === "finished"} />
+          <Feed items={data.activity} frozen={data.clock.frozen} />
+        </>
+      )}
 
-        <footer className="mt-5 flex shrink-0 items-center gap-6">
-          {data && data.announcements[0] ? (
-            <p className="bg-card rounded-control border-line-strong text-ink flex min-w-0 flex-1 items-center gap-4 border px-6 py-3 text-[30px]">
-              <Megaphone aria-hidden className="text-brand-text size-8 shrink-0" />
-              <span className="text-brand-text shrink-0 font-bold">Pengumuman</span>
-              <span className="min-w-0 truncate">{data.announcements[0].body}</span>
-            </p>
-          ) : (
-            <span className="flex-1" />
-          )}
-          {stale ? (
-            <span role="status" className="text-ink-muted shrink-0 text-[22px]">
-              Terputus, mencoba menyambung kembali…
+      <footer
+        className="absolute flex items-center gap-6"
+        style={{ left: 40, width: 1840, top: 1000, height: 56 }}
+      >
+        {data && data.announcements[0] ? (
+          <p
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-4 rounded-[16px] px-6 py-2 text-[28px]",
+              GLASS,
+            )}
+          >
+            <Megaphone aria-hidden className="size-8 shrink-0" style={{ color: LIME }} />
+            <span className="shrink-0 font-bold" style={{ color: LIME }}>
+              Pengumuman
             </span>
-          ) : null}
-        </footer>
-      </div>
-    </ScaledStage>
+            <span className="min-w-0 truncate">{data.announcements[0].body}</span>
+          </p>
+        ) : (
+          <span className="flex-1" />
+        )}
+        {stale ? (
+          <span role="status" className="shrink-0 text-[22px] font-semibold" style={{ color: DOWN }}>
+            Terputus, mencoba menyambung kembali…
+          </span>
+        ) : null}
+      </footer>
+    </DisplayStage>
   );
 }
 
-/** Kepala: merek, penanda keadaan, sisa waktu besar, dan (setelah dimulai) strip fase. Satu detak jam untuk keduanya. */
+/** Kepala: lambang, judul besar, penanda keadaan, sisa waktu, dan (setelah dimulai) strip fase. Satu detak jam untuk keduanya. */
 function Top({ clock, receivedAt }: { clock: CtfClock | null; receivedAt: number }) {
   const since = useSecondsSince(receivedAt);
   const remaining = clock ? liveRemaining(clock, since) : 0;
@@ -99,36 +109,42 @@ function Top({ clock, receivedAt }: { clock: CtfClock | null; receivedAt: number
         : null;
   return (
     <>
-      <header className="flex shrink-0 items-center gap-6">
-        <BrandMark className="h-14" />
-        <p className="text-ink text-[36px] font-bold">Classmeet CTF</p>
-        {clock ? (
-          <div className="ml-auto flex items-center gap-6" role="timer" aria-label="Sisa waktu kompetisi">
-            {flag ? (
-              <span
-                className={cn(
-                  "rounded-control border-line-strong border px-5 py-2 text-[28px] font-bold",
-                  clock.state === "finished" ? "bg-ok/16 text-ok-text" : "bg-accent/20 text-accent-text",
-                )}
-              >
-                {flag}
-              </span>
-            ) : null}
-            {clock.frozen && clock.state !== "setup" ? (
-              <span className="rounded-control border-line-strong bg-accent/20 text-accent-text flex items-center gap-3 border px-5 py-2 text-[28px] font-bold">
-                <Snowflake aria-hidden className="size-7" />
-                Papan skor dibekukan
-              </span>
-            ) : null}
-            <span className="flex flex-col items-end leading-none">
-              <span className="text-ink-muted text-[22px] font-semibold">Sisa waktu</span>
-              <span className="text-ink tnum text-[72px] font-bold">
-                {formatClock(clock.state === "setup" ? clock.totalSec : remaining)}
-              </span>
+      <LogoPill />
+      <BigTitle size={110} top={14}>
+        CTF
+      </BigTitle>
+      {clock ? (
+        <div
+          className="absolute flex items-center gap-5"
+          style={{ right: 40, top: 24 }}
+          role="timer"
+          aria-label="Sisa waktu kompetisi"
+        >
+          {flag ? (
+            <span
+              className={cn("rounded-full px-5 py-2 text-[24px] font-bold", GLASS)}
+              style={{ color: clock.state === "finished" ? LIME : ORANGE }}
+            >
+              {flag}
             </span>
-          </div>
-        ) : null}
-      </header>
+          ) : null}
+          {clock.frozen && clock.state !== "setup" ? (
+            <span
+              className={cn("flex items-center gap-3 rounded-full px-5 py-2 text-[24px] font-bold", GLASS)}
+              style={{ color: ORANGE }}
+            >
+              <Snowflake aria-hidden className="size-7" />
+              Papan skor dibekukan
+            </span>
+          ) : null}
+          <span className="flex flex-col items-end leading-none">
+            <span className="text-[20px] font-semibold opacity-85">Sisa waktu</span>
+            <span className="tnum text-[64px] font-bold">
+              {formatClock(clock.state === "setup" ? clock.totalSec : remaining)}
+            </span>
+          </span>
+        </div>
+      ) : null}
       {clock && clock.state !== "setup" ? <PhaseStrip clock={clock} since={since} /> : null}
     </>
   );
@@ -139,7 +155,11 @@ function PhaseStrip({ clock, since }: { clock: CtfClock; since: number }) {
   const elapsed = Math.max(0, clock.totalSec - liveRemaining(clock, since));
   const phaseLeft = livePhaseRemaining(clock, since);
   return (
-    <ol aria-label="Fase kompetisi" className="mt-5 flex shrink-0 gap-3">
+    <ol
+      aria-label="Fase kompetisi"
+      className="absolute flex gap-3"
+      style={{ left: 40, width: 1840, top: 150 }}
+    >
       {clock.phases.map((p) => {
         const start = p.startsSec;
         const len = Math.max(1, p.durationMin * 60);
@@ -152,18 +172,19 @@ function PhaseStrip({ clock, since }: { clock: CtfClock; since: number }) {
             aria-current={current ? "step" : undefined}
             style={{ flex: `${p.durationMin} 1 0` }}
             className={cn(
-              "rounded-control relative flex min-w-0 items-baseline gap-3 overflow-hidden border px-5 pt-2 pb-3.5 text-[24px]",
-              current
-                ? "border-brand-text bg-card text-ink border-2 font-bold"
-                : "border-line bg-card text-ink-muted font-medium",
+              "relative flex min-w-0 items-baseline gap-3 overflow-hidden rounded-[16px] px-5 pt-2 pb-3.5 text-[24px]",
+              GLASS,
+              current ? "border-2 border-[#befe74] font-bold" : "font-medium opacity-80",
             )}
           >
             <span className="truncate">{p.name}</span>
             {current && phaseLeft !== null ? (
-              <span className="text-brand-text tnum shrink-0 font-bold">{formatClock(phaseLeft)} lagi</span>
+              <span className="tnum shrink-0 font-bold" style={{ color: LIME }}>
+                {formatClock(phaseLeft)} lagi
+              </span>
             ) : null}
-            <span aria-hidden className="bg-tint absolute inset-x-0 bottom-0 h-[6px]">
-              <span className="bg-brand-text block h-full" style={{ width: `${fill * 100}%` }} />
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-[6px] bg-white/20">
+              <span className="block h-full bg-[#befe74]" style={{ width: `${fill * 100}%` }} />
             </span>
           </li>
         );
@@ -177,15 +198,16 @@ function Waiting() {
     <div
       role="status"
       aria-label="CTF belum dimulai"
-      className="flex flex-1 flex-col items-center justify-center gap-[40px]"
+      className="absolute inset-x-0 flex flex-col items-center gap-[40px]"
+      style={{ top: 300 }}
     >
-      <p className="text-ink text-center text-[160px] leading-[1.02] font-extrabold text-balance">
+      <p className="text-center font-[family-name:var(--font-bebas)] text-[200px] leading-[1.02] text-balance">
         CTF belum dimulai
       </p>
-      <div className="text-ink-muted flex items-center gap-[28px]">
+      <div className="flex items-center gap-[28px] opacity-90">
         <span
           aria-hidden
-          className="border-line-strong border-t-primary size-[56px] animate-spin rounded-full border-[7px] motion-reduce:animate-none"
+          className="size-[56px] animate-spin rounded-full border-[7px] border-white/30 border-t-[#befe74] motion-reduce:animate-none"
         />
         <p className="text-[48px] font-medium">Menunggu panitia memulai</p>
       </div>
@@ -196,7 +218,9 @@ function Waiting() {
 function Board({ rows, finished }: { rows: LeaderRow[]; finished: boolean }) {
   if (rows.length === 0) {
     return (
-      <p className="text-ink-muted mt-24 text-center text-[40px] font-medium">Belum ada tim terdaftar.</p>
+      <p className="absolute inset-x-0 top-[420px] text-center text-[40px] font-medium">
+        Belum ada tim terdaftar.
+      </p>
     );
   }
   const cardH = Math.max(
@@ -208,14 +232,18 @@ function Board({ rows, finished }: { rows: LeaderRow[]; finished: boolean }) {
   const stable = [...rows].sort((a, b) => a.teamId.localeCompare(b.teamId));
   const big = cardH >= 64;
   return (
-    <section aria-label="Papan skor" className="flex min-w-0 flex-col">
-      <h2 aria-hidden className="text-ink text-[32px] font-bold">
+    <section
+      aria-label="Papan skor"
+      className={cn("absolute flex flex-col rounded-[20px] px-7 pt-6 pb-4", GLASS)}
+      style={{ left: 40, top: 240, width: 1090, height: 740 }}
+    >
+      <h2 aria-hidden className="text-[32px] font-bold">
         Papan skor
       </h2>
       {/* Kepala kolom: lebar kolom angka sama dengan baris di bawahnya supaya sejajar. */}
       <div
         aria-hidden
-        className="text-ink-muted mt-3 mb-2 flex items-center gap-6 pr-8 pl-4 text-[22px] font-semibold"
+        className="mt-3 mb-2 flex items-center gap-6 pr-8 pl-4 text-[22px] font-semibold opacity-80"
       >
         <span className={cn("shrink-0 text-center", big ? "w-[84px]" : "w-[64px]")}>#</span>
         <span className="min-w-0 flex-1">Tim</span>
@@ -229,42 +257,35 @@ function Board({ rows, finished }: { rows: LeaderRow[]; finished: boolean }) {
             <li
               key={r.teamId}
               className={cn(
-                "board-card shadow-card rounded-panel absolute inset-x-0 flex items-center gap-6 border pr-8 pl-4",
-                r.rank === 1 ? "border-accent-2 bg-accent-2/20" : "border-line bg-card",
-                finished && r.rank === 1 && "border-accent border-4",
+                "board-card absolute inset-x-0 flex items-center gap-6 rounded-[16px] border pr-8 pl-4",
+                r.rank === 1 ? "border-[#befe74]/70 bg-[#befe74]/15" : "border-white/20 bg-white/10",
+                finished && r.rank === 1 && "border-4 border-[#fa9f1f]",
               )}
               style={{ height: cardH, transform: `translateY(${index * (cardH + GAP)}px)` }}
             >
               <span
                 className={cn(
-                  "text-ink-on-accent rounded-control tnum grid shrink-0 place-items-center font-bold",
+                  "tnum grid shrink-0 place-items-center rounded-[12px] font-bold text-[#0b1437]",
                   big ? "h-[56px] w-[84px] text-[34px]" : "h-[30px] w-[64px] text-[22px]",
-                  BADGE[r.rank - 1] ?? "bg-rank-gray",
+                  BADGE[r.rank - 1] ?? "bg-white/20 text-white",
                 )}
               >
                 {String(r.rank).padStart(2, "0")}
               </span>
-              <span
-                className={cn(
-                  "text-ink min-w-0 flex-1 truncate font-bold",
-                  big ? "text-[38px]" : "text-[26px]",
-                )}
-              >
+              <span className={cn("min-w-0 flex-1 truncate font-bold", big ? "text-[38px]" : "text-[26px]")}>
                 {r.name}
               </span>
               <span
                 className={cn(
-                  "text-ink-muted tnum w-[170px] text-right font-medium",
+                  "tnum w-[170px] text-right font-medium opacity-80",
                   big ? "text-[28px]" : "text-[22px]",
                 )}
               >
                 {r.solved} soal
               </span>
               <span
-                className={cn(
-                  "text-ink tnum w-[190px] text-right font-bold",
-                  big ? "text-[52px]" : "text-[34px]",
-                )}
+                className={cn("tnum w-[190px] text-right font-bold", big ? "text-[52px]" : "text-[34px]")}
+                style={{ color: LIME }}
               >
                 {r.score}
               </span>
@@ -288,55 +309,60 @@ function Board({ rows, finished }: { rows: LeaderRow[]; finished: boolean }) {
 function Feed({ items, frozen }: { items: ActivityItem[]; frozen: boolean }) {
   const shown = items.slice(0, FEED_MAX);
   return (
-    <section aria-label="Solve terbaru" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
-      <h2 aria-hidden className="text-ink text-[32px] font-bold">
+    <section
+      aria-label="Solve terbaru"
+      className={cn("absolute flex flex-col gap-3 overflow-hidden rounded-[20px] px-7 pt-6 pb-4", GLASS)}
+      style={{ left: 1150, top: 240, width: 730, height: 740 }}
+    >
+      <h2 aria-hidden className="text-[32px] font-bold">
         Solve terbaru
       </h2>
       {frozen ? (
         <p
           role="status"
-          className="rounded-control bg-accent/20 text-accent-text w-fit px-4 py-2 text-[24px] font-bold"
+          className="w-fit rounded-full bg-[#fa9f1f]/25 px-4 py-2 text-[24px] font-bold"
+          style={{ color: ORANGE }}
         >
           Solve baru disembunyikan sampai pengumuman
         </p>
       ) : null}
       {shown.length === 0 ? (
-        <p className="text-ink-muted text-[32px] font-medium">Belum ada solve.</p>
+        <p className="text-[32px] font-medium opacity-85">Belum ada solve.</p>
       ) : (
         <ol className="relative flex flex-col gap-[10px]">
-          <span aria-hidden className="bg-line-strong absolute top-4 bottom-4 left-[126px] w-[3px]" />
+          <span aria-hidden className="absolute top-4 bottom-4 left-[126px] w-[3px] bg-white/30" />
           {shown.map((a) => (
             <li key={a.key} className="board-card flex items-center gap-4">
-              <span className="text-ink-muted tnum w-[104px] shrink-0 text-right text-[24px] font-medium">
+              <span className="tnum w-[104px] shrink-0 text-right text-[24px] font-medium opacity-80">
                 {formatTimeWib(a.solvedAt)}
               </span>
               <span
                 aria-hidden
                 className={cn(
                   "z-10 size-[16px] shrink-0 rounded-full border-[3px]",
-                  a.firstBlood ? "border-accent bg-accent" : "border-brand-text bg-page",
+                  a.firstBlood ? "border-[#fa9f1f] bg-[#fa9f1f]" : "border-[#befe74] bg-[#0011fd]",
                 )}
               />
               <div
                 className={cn(
-                  "rounded-control flex min-w-0 flex-1 items-center gap-4 border px-5 py-2.5",
-                  a.firstBlood ? "border-accent bg-accent/20" : "border-line bg-card",
+                  "flex min-w-0 flex-1 items-center gap-4 rounded-[14px] border px-5 py-2.5",
+                  a.firstBlood ? "border-[#fa9f1f] bg-[#fa9f1f]/20" : "border-white/20 bg-white/10",
                 )}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-3">
-                    <p className="text-ink min-w-0 truncate text-[28px] leading-tight font-bold">{a.team}</p>
+                    <p className="min-w-0 truncate text-[28px] leading-tight font-bold">{a.team}</p>
                     {a.firstBlood ? (
-                      <span className="rounded-control bg-accent text-ink-on-accent shrink-0 px-3 py-0.5 text-[20px] font-bold">
+                      <span className="shrink-0 rounded-full bg-[#fa9f1f] px-3 py-0.5 text-[20px] font-bold text-[#0b1437]">
                         FIRST BLOOD
                       </span>
                     ) : null}
                   </div>
-                  <p className="text-ink-muted truncate text-[23px] leading-tight">
-                    menyelesaikan {a.challenge}
-                  </p>
+                  <p className="truncate text-[23px] leading-tight opacity-80">menyelesaikan {a.challenge}</p>
                 </div>
-                <span className="text-ink tnum shrink-0 text-[30px] font-bold">+{a.pointsAwarded}</span>
+                <span className="tnum shrink-0 text-[30px] font-bold" style={{ color: LIME }}>
+                  +{a.pointsAwarded}
+                </span>
               </div>
             </li>
           ))}

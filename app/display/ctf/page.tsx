@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "CTF: papan skor" };
  */
 export default function DisplayCtfPage() {
   return (
-    <Suspense fallback={<div className="bg-page fixed inset-0" />}>
+    <Suspense fallback={<div className="fixed inset-0 bg-[#0011fd]" />}>
       <Content />
     </Suspense>
   );

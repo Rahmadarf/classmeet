@@ -4,7 +4,7 @@ import { Newspaper } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { DisplayHeader } from "@/components/display/display-header";
-import { ScaledStage } from "@/components/display/scaled-stage";
+import { BigTitle, DisplayStage, GLASS, LIME } from "@/components/display/display-stage";
 import type { NewsBoardData } from "@/lib/display/data";
 import { dayKeyWib, formatDateWib, formatTimeWib } from "@/lib/money";
 import { pollOptions, seedMaybe } from "@/lib/query/options";
@@ -12,6 +12,7 @@ import { newsBoardQuery } from "@/lib/query/queries";
 import { firstParagraph, paragraphsOf } from "@/lib/team/news-text";
 import { createClient } from "@/lib/supabase/client";
 import type { NewsItem } from "@/lib/team/data";
+import { cn } from "@/lib/utils";
 
 const POLL_MS = 5_000;
 /** Berita tayang dalam jendela ini diberi lencana "Baru" (sama dengan kartu Berita di halaman tim). */
@@ -49,31 +50,33 @@ export function NewsScreen({ initial, live = true }: { initial: NewsBoardData | 
   const [latest, ...previous] = data?.news ?? [];
 
   return (
-    <ScaledStage>
-      <div className="flex h-full flex-col gap-5 p-10">
-        <DisplayHeader state={data?.game.state ?? null} now={now} offline={offline} />
+    <DisplayStage>
+      <DisplayHeader state={data?.game.state ?? null} now={now} offline={offline} />
+      <BigTitle size={110} top={14}>
+        BERITA
+      </BigTitle>
 
-        {data === null ? (
-          <p className="text-ink-muted mt-32 text-center text-[40px] font-medium">Memuat berita…</p>
-        ) : !latest ? (
-          <section
-            aria-label="Berita"
-            className="border-line bg-card shadow-card rounded-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-5 border"
-          >
-            <span className="bg-tint text-ink grid size-28 place-items-center rounded-full">
-              <Newspaper className="size-14" aria-hidden />
-            </span>
-            <p className="text-ink text-[44px] font-bold">Belum ada berita</p>
-            <p className="text-ink-muted text-[26px]">Berita akan tampil di sini begitu pasar berjalan.</p>
-          </section>
-        ) : (
-          <div className="flex min-h-0 flex-1 gap-5">
-            <Featured item={latest} now={now} />
-            <Timeline items={previous.slice(0, PREVIOUS)} now={now} />
-          </div>
-        )}
-      </div>
-    </ScaledStage>
+      {data === null ? (
+        <p className="absolute inset-x-0 top-[420px] text-center text-[40px] font-medium">Memuat berita…</p>
+      ) : !latest ? (
+        <section
+          aria-label="Berita"
+          className={cn("absolute flex flex-col items-center justify-center gap-5 rounded-[20px]", GLASS)}
+          style={{ left: 40, top: 150, width: 1840, height: 890 }}
+        >
+          <span className="grid size-28 place-items-center rounded-full bg-white/15">
+            <Newspaper className="size-14" aria-hidden />
+          </span>
+          <p className="text-[44px] font-bold">Belum ada berita</p>
+          <p className="text-[26px] opacity-80">Berita akan tampil di sini begitu pasar berjalan.</p>
+        </section>
+      ) : (
+        <div className="absolute flex gap-5" style={{ left: 40, top: 150, width: 1840, height: 890 }}>
+          <Featured item={latest} now={now} />
+          <Timeline items={previous.slice(0, PREVIOUS)} now={now} />
+        </div>
+      )}
+    </DisplayStage>
   );
 }
 
@@ -83,31 +86,31 @@ function Featured({ item, now }: { item: NewsItem; now: number | null }) {
   return (
     <section
       aria-label="Berita terbaru"
-      className="border-line bg-card shadow-card rounded-panel flex min-w-0 flex-[1.45] flex-col gap-7 overflow-hidden border p-12"
+      className={cn("flex min-w-0 flex-[1.45] flex-col gap-7 overflow-hidden rounded-[20px] p-12", GLASS)}
     >
       <div className="flex shrink-0 items-center gap-4">
-        <span className="bg-tint text-ink grid size-14 place-items-center rounded-full">
+        <span className="grid size-14 place-items-center rounded-full bg-white/15">
           <Newspaper className="size-7" aria-hidden />
         </span>
-        <p className="text-brand-text text-[20px] font-semibold tracking-[0.12em] uppercase">
+        <p className="text-[20px] font-semibold tracking-[0.12em] uppercase" style={{ color: LIME }}>
           Berita terbaru
         </p>
         {fresh ? (
-          <span className="bg-cyan text-ink-on-accent rounded-full px-4 py-1 text-[18px] font-bold">
+          <span className="rounded-full bg-[#befe74] px-4 py-1 text-[18px] font-bold text-[#0b1437]">
             Baru
           </span>
         ) : null}
         <div className="flex-1" />
-        <time dateTime={item.publishedAt} className="tnum text-ink-muted text-[22px] font-semibold">
+        <time dateTime={item.publishedAt} className="tnum text-[22px] font-semibold opacity-85">
           {timeLabel(item.publishedAt, now)} WIB
         </time>
       </div>
 
-      <h1 className="text-ink shrink-0 text-[64px] leading-[1.12] font-bold [overflow-wrap:anywhere]">
+      <h1 className="shrink-0 text-[64px] leading-[1.12] font-bold [overflow-wrap:anywhere]">
         <span className="line-clamp-3">{item.title}</span>
       </h1>
-      <div className="bg-line h-px shrink-0" aria-hidden />
-      <div className="text-ink-muted flex min-h-0 flex-col gap-6 text-[29px] leading-[1.5] [overflow-wrap:anywhere]">
+      <div className="h-px shrink-0 bg-white/30" aria-hidden />
+      <div className="flex min-h-0 flex-col gap-6 text-[29px] leading-[1.5] [overflow-wrap:anywhere] opacity-90">
         {paragraphsOf(item.body)
           .slice(0, 2)
           .map((p, i) => (
@@ -117,7 +120,7 @@ function Featured({ item, now }: { item: NewsItem; now: number | null }) {
           ))}
       </div>
       <div className="flex-1" />
-      {age !== null ? <p className="text-ink-dim shrink-0 text-[22px] font-medium">{agoLabel(age)}</p> : null}
+      {age !== null ? <p className="shrink-0 text-[22px] font-medium opacity-75">{agoLabel(age)}</p> : null}
     </section>
   );
 }
@@ -126,31 +129,31 @@ function Timeline({ items, now }: { items: NewsItem[]; now: number | null }) {
   return (
     <section
       aria-label="Berita sebelumnya"
-      className="border-line bg-card shadow-card rounded-panel flex min-w-0 flex-1 flex-col gap-2 overflow-hidden border px-8 py-7"
+      className={cn("flex min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-[20px] px-8 py-7", GLASS)}
     >
-      <p className="text-brand-text shrink-0 text-[16px] font-semibold tracking-[0.12em] uppercase">
+      <p className="shrink-0 text-[16px] font-semibold tracking-[0.12em] uppercase" style={{ color: LIME }}>
         Sebelumnya
       </p>
       {items.length === 0 ? (
-        <p className="text-ink-muted py-6 text-[24px] font-medium">Belum ada berita sebelumnya.</p>
+        <p className="py-6 text-[24px] font-medium opacity-85">Belum ada berita sebelumnya.</p>
       ) : (
         <ol className="relative flex min-h-0 flex-1 flex-col">
           {items.map((item) => (
             <li
               key={item.id}
-              className="border-line relative flex min-h-0 flex-1 items-start gap-5 border-t py-4 first:border-t-0"
+              className="relative flex min-h-0 flex-1 items-start gap-5 border-t border-white/25 py-4 first:border-t-0"
             >
               <div className="flex w-[104px] shrink-0 flex-col items-start gap-1 pt-1">
-                <span className="tnum text-brand-text text-[26px] leading-none font-bold">
+                <span className="tnum text-[26px] leading-none font-bold" style={{ color: LIME }}>
                   {formatTimeWib(item.publishedAt)}
                 </span>
-                <span className="tnum text-ink-dim text-[15px]">{dateLabel(item.publishedAt, now)}</span>
+                <span className="tnum text-[15px] opacity-75">{dateLabel(item.publishedAt, now)}</span>
               </div>
               <div className="min-w-0 flex-1 overflow-hidden">
-                <p className="text-ink line-clamp-2 text-[26px] leading-tight font-bold [overflow-wrap:anywhere]">
+                <p className="line-clamp-2 text-[26px] leading-tight font-bold [overflow-wrap:anywhere]">
                   {item.title}
                 </p>
-                <p className="text-ink-muted mt-1.5 line-clamp-2 text-[19px] leading-snug [overflow-wrap:anywhere]">
+                <p className="mt-1.5 line-clamp-2 text-[19px] leading-snug [overflow-wrap:anywhere] opacity-85">
                   {firstParagraph(item.body)}
                 </p>
               </div>

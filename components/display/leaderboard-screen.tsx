@@ -1,9 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BrandMark } from "@/components/shell/brand-mark";
 import { useMemo } from "react";
-import { ScaledStage } from "@/components/display/scaled-stage";
+import { BigTitle, DisplayStage, GLASS, LIME, LogoPill } from "@/components/display/display-stage";
 import type { LeaderboardResult } from "@/lib/display/data";
 import type { LeaderRow } from "@/lib/display/view";
 import { formatNumber } from "@/lib/money";
@@ -15,20 +14,29 @@ import { cn } from "@/lib/utils";
 /** docs/07 §5: layar publik memuat ulang `get_leaderboard()` tiap ±5 detik (tanpa Realtime). */
 const POLL_MS = 5_000;
 /** Lebar kolom angka (px); kepala tabel dan tiap baris memakai ukuran yang sama supaya sejajar. */
+const COL_NO = "w-[96px]";
 const COL_CASH = "w-[300px]";
 const COL_HOLD = "w-[300px]";
-const COL_TOTAL = "w-[450px]";
-const CARD_H = 144;
-const GAP = 12;
+const COL_TOTAL = "w-[400px]";
+const ROW_H = 120;
+const PANEL_W = 1641.419;
+/** Panel: padding 16 + kepala 49,854 + jarak 18 (Figma "/display/futsal", panel kaca yang sama dengan klasemen). */
+const HEAD_H = 49.854;
+const PANEL_TOP = 250;
 
-/** Warna badge menurut POSISI (bukan tim): 1 kuning, 2 biru muda, 3 oranye, 4–5 abu (DESIGN.md §6). */
-const BADGE = ["bg-accent-2", "bg-brand-light", "bg-accent", "bg-rank-gray", "bg-rank-gray"] as const;
+/** Warna badge menurut POSISI (bukan tim): 1 kuning, 2 biru muda, 3 oranye; sisanya kaca putih (DESIGN.md §6). */
+const BADGE = [
+  "bg-accent-2 text-ink-on-accent",
+  "bg-brand-light text-ink-on-accent",
+  "bg-accent text-ink-on-accent",
+  "bg-white/20 text-white",
+  "bg-white/20 text-white",
+] as const;
 
 /**
- * Layar publik "5 tim teratas" (Figma `Layar publik — 5 tim teratas`, 1084:336; docs/07 §2.4, §3.6).
- * Dua kolom terpisah: badge 1–5 TETAP di tempat, dan kartu tim di sebelahnya bergeser dengan animasi saat urutan
- * berubah (kartu memakai `translateY` menurut posisi; kuncinya id tim). Dibekukan → snapshot dari server tanpa
- * penanda apa pun; disembunyikan → layar tunggu bertema. Tanpa ticker berita, status pasar, atau lencana beku.
+ * Layar publik "5 tim teratas" (Figma "/display/futsal" gaya baru: latar biru, judul Bebas Neue, panel kaca). Badge 1–5 TETAP di tempat,
+ * dan isi baris tim di sebelahnya bergeser dengan animasi saat urutan berubah (memakai `translateY` menurut posisi; kuncinya id tim).
+ * Dibekukan → snapshot dari server tanpa penanda apa pun; disembunyikan → layar tunggu bertema. Tanpa ticker berita, status pasar, atau lencana beku.
  */
 export function LeaderboardScreen({
   initial,
@@ -47,83 +55,111 @@ export function LeaderboardScreen({
   });
   const result: LeaderboardResult | null = q.data ?? null;
   const offline = q.isError;
+  const rows = result && !result.hidden ? result.rows : [];
+  const panelH = 32 + HEAD_H + 18 + rows.length * ROW_H;
 
   return (
-    <ScaledStage>
-      <div className="flex h-full flex-col gap-4 px-[80px] py-[56px]">
-        <header className="flex shrink-0 items-center gap-4 pb-4">
-          <BrandMark className="h-14" />
-          <p className="text-ink text-[36px] font-bold">CLASSMEET MARKET</p>
-        </header>
+    <DisplayStage>
+      <LogoPill />
+      <BigTitle size={150} top={30}>
+        PERINGKAT
+      </BigTitle>
 
-        {result === null ? (
-          <p className="text-ink-muted mt-24 text-center text-[40px] font-medium">Memuat peringkat…</p>
-        ) : result.hidden ? (
-          <Waiting />
-        ) : (
-          <Board rows={result.rows} />
-        )}
+      {result === null ? (
+        <Notice>Memuat peringkat…</Notice>
+      ) : result.hidden ? (
+        <Waiting />
+      ) : rows.length === 0 ? (
+        <Notice>Belum ada tim terdaftar.</Notice>
+      ) : (
+        <Board rows={rows} />
+      )}
 
-        <footer className="text-ink-muted mt-auto flex justify-end gap-6 text-[22px]">
-          {offline ? <span role="status">Terputus, mencoba menyambung kembali…</span> : null}
-          {result && !result.hidden ? <span>Angka dalam rupiah</span> : null}
-        </footer>
-      </div>
-    </ScaledStage>
+      <footer
+        className="absolute flex justify-between text-[22px] opacity-80"
+        style={{ left: (1920 - PANEL_W) / 2, width: PANEL_W, top: PANEL_TOP + panelH + 18 }}
+      >
+        <span>{offline ? <span role="status">Terputus, mencoba menyambung kembali…</span> : null}</span>
+        {result && !result.hidden && rows.length > 0 ? <span>Angka dalam rupiah</span> : null}
+      </footer>
+    </DisplayStage>
+  );
+}
+
+/** Pesan di panel kaca (memuat / kosong). */
+function Notice({ children }: { children: string }) {
+  return (
+    <div
+      className={cn(
+        "absolute left-1/2 grid h-[300px] -translate-x-1/2 place-items-center rounded-[20px]",
+        GLASS,
+      )}
+      style={{ top: PANEL_TOP, width: PANEL_W }}
+    >
+      <p className="text-[40px] font-medium">{children}</p>
+    </div>
   );
 }
 
 function Board({ rows }: { rows: LeaderRow[] }) {
-  if (rows.length === 0) {
-    return (
-      <p className="text-ink-muted mt-24 text-center text-[40px] font-medium">Belum ada tim terdaftar.</p>
-    );
-  }
-  const height = rows.length * CARD_H + (rows.length - 1) * GAP;
+  const height = rows.length * ROW_H;
   const stable = [...rows].sort((a, b) => a.teamId.localeCompare(b.teamId));
   return (
-    <section aria-label="Lima tim teratas" className="flex shrink-0 flex-col gap-3">
-      {/* Kepala kolom SEKALI di atas (pola tabel klasemen The Athletic), bukan label di tiap baris. */}
+    <section
+      aria-label="Lima tim teratas"
+      className={cn(
+        "absolute left-1/2 flex -translate-x-1/2 flex-col gap-[18px] rounded-[20px] px-[10px] py-[16px]",
+        GLASS,
+      )}
+      style={{ top: PANEL_TOP, width: PANEL_W }}
+    >
+      {/* Kepala kolom SEKALI di atas (pola tabel klasemen), bukan label di tiap baris. */}
       <div
         aria-hidden
-        className="text-ink-muted flex gap-6 text-[24px] font-semibold tracking-[0.08em] uppercase"
+        className="flex items-center px-[16.5px] text-[24.927px] font-bold"
+        style={{ height: HEAD_H }}
       >
-        <span className="w-24 shrink-0" />
-        <div className="flex min-w-0 flex-1 items-end pr-10 pl-8">
-          <span className="min-w-0 flex-1">Tim</span>
-          <span className={cn("pr-4 text-right", COL_CASH)}>Saldo</span>
-          <span className={cn("pr-4 text-right", COL_HOLD)}>Nilai aset</span>
-          <span className={cn("pr-4 text-right", COL_TOTAL)}>Total</span>
-        </div>
+        <span className={cn("font-semibold", COL_NO)}>No</span>
+        <span className="min-w-0 flex-1 font-semibold">Tim</span>
+        <span className={cn("text-center", COL_CASH)}>Saldo</span>
+        <span className={cn("text-center", COL_HOLD)}>Nilai aset</span>
+        <span className={cn("text-center", COL_TOTAL)}>Total</span>
       </div>
-      <div className="flex gap-6">
-        {/* Kolom badge: tetap, tidak ikut bergeser */}
-        <ol aria-hidden className="flex shrink-0 flex-col gap-[12px]">
+
+      <div className="relative" style={{ height }}>
+        {/* Lapisan tetap: badge 1–5 dan garis pemisah tidak ikut bergeser. */}
+        <ol aria-hidden>
           {rows.map((_, i) => (
-            <li key={i} className="grid h-[144px] w-24 place-items-center">
+            <li
+              key={i}
+              className="absolute inset-x-0 flex items-center px-[16.5px]"
+              style={{ top: i * ROW_H, height: ROW_H }}
+            >
               <span
                 className={cn(
-                  "text-ink-on-accent rounded-control grid size-24 place-items-center text-[56px] font-bold",
+                  "grid size-[72px] place-items-center rounded-[16px] text-[44px] font-bold",
                   BADGE[i],
                 )}
               >
                 {i + 1}
               </span>
+              {i < rows.length - 1 ? (
+                <span aria-hidden className="absolute right-0 bottom-0 left-0 h-[1.56px] bg-white/70" />
+              ) : null}
             </li>
           ))}
         </ol>
 
-        {/* Urutan DOM kartu dibuat STABIL (menurut id tim) dan posisinya diatur lewat translateY. Memindahkan simpul
-          DOM akan membatalkan transisi CSS, sehingga kartu tidak akan bergeser halus. */}
-        <ol aria-hidden className="relative min-w-0 flex-1" style={{ height }}>
+        {/* Urutan DOM isi baris dibuat STABIL (menurut id tim) dan posisinya diatur lewat translateY. Memindahkan simpul
+          DOM akan membatalkan transisi CSS, sehingga baris tidak akan bergeser halus. */}
+        <ol aria-hidden className="absolute inset-y-0 right-0 left-[112.5px]">
           {stable.map((r) => (
             <li
               key={r.teamId}
-              className="board-card border-line bg-card shadow-card rounded-panel absolute inset-x-0 flex h-[144px] items-center border pr-10 pl-8"
-              style={{ transform: `translateY(${rows.indexOf(r) * (CARD_H + GAP)}px)` }}
+              className="board-card absolute inset-x-0 flex items-center pr-[16.5px]"
+              style={{ height: ROW_H, transform: `translateY(${rows.indexOf(r) * ROW_H}px)` }}
             >
-              <p className="text-ink min-w-0 flex-1 truncate text-[52px] leading-tight font-bold">{r.name}</p>
-              {/* Tiga kolom angka dengan lebar tetap, sejajar dengan kepala tabel di atas papan. */}
+              <p className="min-w-0 flex-1 truncate text-[44px] font-medium">{r.name}</p>
               <Num value={r.cash} className={COL_CASH} />
               <Num value={r.holdings} className={COL_HOLD} />
               <Num value={r.total} strong className={COL_TOTAL} />
@@ -145,23 +181,19 @@ function Board({ rows }: { rows: LeaderRow[] }) {
   );
 }
 
-/** Sel angka tabel: rata kanan, garis tipis di kiri sebagai pemisah kolom; `strong` = kolom Total (angka utama). */
+/** Sel angka tabel: rata tengah; `strong` = kolom Total (angka utama, hijau lime). */
 function Num({ value, strong = false, className }: { value: number; strong?: boolean; className: string }) {
   const text = formatNumber(value);
+  const long = text.length >= 11;
   return (
     <p
       className={cn(
-        "tnum border-line flex h-[88px] items-center justify-end border-l pr-4 pl-4 text-right leading-none whitespace-nowrap",
-        strong ? "text-ink font-bold" : "text-ink font-semibold",
-        strong
-          ? text.length >= 11
-            ? "text-[60px]"
-            : "text-[72px]"
-          : text.length >= 11
-            ? "text-[42px]"
-            : "text-[50px]",
+        "tnum text-center leading-none whitespace-nowrap",
+        strong ? "font-bold" : "font-normal",
+        strong ? (long ? "text-[44px]" : "text-[52px]") : long ? "text-[30px]" : "text-[36px]",
         className,
       )}
+      style={strong ? { color: LIME } : undefined}
     >
       {text}
     </p>
@@ -173,11 +205,17 @@ function Waiting() {
   return (
     <section
       aria-label="Peringkat belum dibuka"
-      className="flex flex-1 flex-col items-center justify-center gap-6 text-center"
+      className={cn(
+        "absolute left-1/2 flex -translate-x-1/2 flex-col items-center justify-center gap-4 rounded-[20px] text-center",
+        GLASS,
+      )}
+      style={{ top: PANEL_TOP, width: PANEL_W, height: 560 }}
     >
-      <p className="text-brand-text text-[28px] font-semibold tracking-[0.16em] uppercase">Papan peringkat</p>
-      <p className="text-ink text-[96px] leading-[1.05] font-bold">Segera dibuka</p>
-      <p className="text-ink-muted max-w-[1100px] text-[36px]">
+      <p className="text-[28px] font-semibold tracking-[0.16em] uppercase" style={{ color: LIME }}>
+        Papan peringkat
+      </p>
+      <p className="font-[family-name:var(--font-bebas)] text-[200px] leading-none">Segera dibuka</p>
+      <p className="max-w-[1100px] text-[36px] opacity-90">
         Peringkat akan tampil di sini. Terus berdagang dan kumpulkan hadiah dari pos.
       </p>
     </section>

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DisplayHeader } from "@/components/display/display-header";
 import { IkcChart } from "@/components/display/ikc-chart";
-import { ScaledStage } from "@/components/display/scaled-stage";
+import { BigTitle, DOWN, DisplayStage, GLASS, LIME } from "@/components/display/display-stage";
 import { fetchMarketBoard, type MarketBoardData } from "@/lib/display/data";
 import { appendSample, mergeSeries, parseSamples, todaySeries, type IkcSample } from "@/lib/display/ikc";
 import type { Mover } from "@/lib/display/view";
@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 const POLL_MS = 5_000;
 const STORAGE_KEY = "classmeet:display:ikc:v1";
 const CHART_W = 1184; // lebar dalam kartu IHAI
-const CHART_H = 400;
+const CHART_H = 300;
 
 const ikcFormat = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const ikc = (n: number) => ikcFormat.format(n);
@@ -120,121 +120,131 @@ export function MarketScreen({ initial, live = true }: { initial: MarketBoardDat
   const diff = value === null ? null : value - 1000;
 
   return (
-    <ScaledStage>
-      <div className="flex h-full flex-col gap-5 p-10">
-        <DisplayHeader state={data?.game.state ?? null} now={now} offline={offline} />
+    <DisplayStage>
+      <DisplayHeader state={data?.game.state ?? null} now={now} offline={offline} />
+      <BigTitle size={110} top={14}>
+        PASAR
+      </BigTitle>
 
-        {data === null ? (
-          <p className="text-ink-muted mt-32 text-center text-[40px] font-medium">Memuat data pasar…</p>
-        ) : (
-          <>
-            <div className="flex shrink-0 items-start gap-5">
-              {/* Indeks gabungan */}
-              <section
-                aria-label="Indeks gabungan"
-                className="border-line bg-card shadow-card rounded-panel flex w-[1240px] shrink-0 flex-col gap-[18px] self-stretch border p-7"
-              >
-                <div className="flex items-center gap-5">
-                  <div className="flex flex-col gap-0.5">
-                    <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">
-                      IHAI · Indeks Harga Aset ISSC ({data.assetCount} aset, basis 1.000)
-                    </p>
-                    <div className="flex items-center gap-4">
-                      <p className="tnum text-ink text-[64px] leading-tight font-bold">
-                        {value === null ? "–" : ikc(value)}
-                      </p>
-                      {pct !== null && diff !== null ? (
-                        <Change pct={pct} extra={ikc(Math.abs(diff))} big />
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex-1" />
-                  <p className="bg-field text-ink-muted rounded-row px-4 py-2 text-[15px] font-semibold">
-                    {series.length > 1
-                      ? `Grafik ${series.length < full.length ? "hari ini " : ""}sejak ${formatTimeWib(series[0][0])}`
-                      : "Grafik terbentuk setelah layar berjalan"}
+      {data === null ? (
+        <p className="absolute inset-x-0 top-[420px] text-center text-[40px] font-medium">
+          Memuat data pasar…
+        </p>
+      ) : (
+        <div className="absolute flex flex-col gap-5" style={{ left: 40, top: 150, width: 1840 }}>
+          <div className="flex shrink-0 items-start gap-5">
+            {/* Indeks gabungan */}
+            <section
+              aria-label="Indeks gabungan"
+              className={cn("flex w-[1240px] shrink-0 flex-col gap-[14px] rounded-[20px] p-7", GLASS)}
+            >
+              <div className="flex items-center gap-5">
+                <div className="flex flex-col">
+                  <p
+                    className="text-[16px] font-semibold tracking-[0.08em] uppercase"
+                    style={{ color: LIME }}
+                  >
+                    IHAI · Indeks Harga Aset ISSC ({data.assetCount} aset, basis 1.000)
                   </p>
-                </div>
-
-                <IkcChart
-                  series={series}
-                  width={CHART_W}
-                  height={CHART_H}
-                  axisTime={axisTime}
-                  label={value === null ? "Grafik IHAI" : `Grafik IHAI, sekarang ${ikc(value)}`}
-                />
-
-                <div className="flex gap-3">
-                  {data.index.sectors.map((s) => (
-                    <div
-                      key={s.name}
-                      className="bg-field rounded-row flex min-w-0 flex-1 flex-col gap-1 px-4 py-3.5"
-                    >
-                      <p className="text-ink-muted text-[12px] leading-tight font-semibold tracking-[0.08em] [overflow-wrap:anywhere] uppercase">
-                        {s.name}
-                      </p>
-                      <p className="tnum text-ink text-[24px] font-bold">{ikc(s.value)}</p>
-                      <Change pct={s.pct} />
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              {/* Kolom kanan */}
-              <div className="flex min-w-0 flex-1 flex-col gap-5">
-                <Movers title="Terbaik" movers={data.best} empty="Belum ada yang naik." />
-                <Movers title="Terlemah" movers={data.worst} empty="Belum ada yang turun." />
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-start gap-5 leading-normal">
-              <section
-                aria-label="Berita terbaru"
-                className="border-line bg-card shadow-card rounded-panel flex w-[1240px] shrink-0 flex-col gap-1.5 border p-5"
-              >
-                <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">
-                  Berita terbaru
-                </p>
-                {data.news ? (
-                  <>
-                    <p className="text-ink truncate text-[26px] font-bold">{data.news.title}</p>
-                    <p className="text-ink-muted line-clamp-2 text-[16px]">
-                      {firstParagraph(data.news.body)}
+                  <div className="flex items-center gap-4">
+                    <p className="tnum text-[72px] leading-[1.1] font-bold">
+                      {value === null ? "–" : ikc(value)}
                     </p>
-                  </>
-                ) : (
-                  <p className="text-ink-muted text-[22px] font-medium">Belum ada berita.</p>
-                )}
-              </section>
-              <section
-                aria-label="Transaksi terakhir"
-                className="border-line bg-card shadow-card rounded-panel flex min-w-0 flex-1 flex-col gap-2 border p-5"
-              >
-                <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">
-                  Transaksi terakhir
+                    {pct !== null && diff !== null ? (
+                      <Change pct={pct} extra={ikc(Math.abs(diff))} big />
+                    ) : null}
+                  </div>
+                </div>
+                <div className="flex-1" />
+                <p className="rounded-full bg-white/15 px-4 py-1.5 text-[18px] font-medium">
+                  {series.length > 1
+                    ? `Grafik ${series.length < full.length ? "hari ini " : ""}sejak ${formatTimeWib(series[0][0])}`
+                    : "Grafik terbentuk setelah layar berjalan"}
                 </p>
-                {data.lastTrades.length === 0 ? (
-                  <p className="text-ink-muted text-[18px] font-medium">Belum ada transaksi.</p>
-                ) : (
-                  data.lastTrades.map((t) => (
-                    <div key={`${t.symbol}-${t.at}`} className="flex items-center gap-3">
-                      <p className="text-brand-text w-14 shrink-0 text-[16px] font-bold">{t.symbol}</p>
-                      <p className="tnum text-ink min-w-0 flex-1 truncate text-[16px] font-semibold">
-                        <span className={t.side === "buy" ? "text-ok-text" : "text-bad-text"}>
-                          {t.side === "buy" ? "Beli" : "Jual"}
-                        </span>{" "}
-                        {formatNumber(t.qty)} unit @ {formatNumber(t.price)}
-                      </p>
-                      <p className="tnum text-ink-muted shrink-0 text-[14px]">{formatTimeWib(t.at)}</p>
-                    </div>
-                  ))
-                )}
-              </section>
+              </div>
+
+              <IkcChart
+                series={series}
+                width={CHART_W}
+                height={CHART_H}
+                axisTime={axisTime}
+                label={value === null ? "Grafik IHAI" : `Grafik IHAI, sekarang ${ikc(value)}`}
+              />
+
+              <div className="flex gap-3">
+                {data.index.sectors.map((s) => (
+                  <div
+                    key={s.name}
+                    className="flex min-w-0 flex-1 flex-col gap-1 rounded-[14px] bg-white/12 px-3.5 py-3"
+                  >
+                    <p className="text-[13px] leading-tight font-semibold tracking-[0.08em] [overflow-wrap:anywhere] uppercase opacity-85">
+                      {s.name}
+                    </p>
+                    <p className="tnum text-[26px] leading-tight font-bold">{ikc(s.value)}</p>
+                    <Change pct={s.pct} />
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Kolom kanan */}
+            <div className="flex min-w-0 flex-1 flex-col gap-5">
+              <Movers title="Terbaik" movers={data.best} empty="Belum ada yang naik." />
+              <Movers title="Terlemah" movers={data.worst} empty="Belum ada yang turun." />
             </div>
-          </>
-        )}
-      </div>
-    </ScaledStage>
+          </div>
+
+          <div className="flex shrink-0 items-start gap-5">
+            <section
+              aria-label="Berita terbaru"
+              className={cn("flex w-[1240px] shrink-0 flex-col gap-1.5 rounded-[20px] p-5", GLASS)}
+            >
+              <Label>Berita terbaru</Label>
+              {data.news ? (
+                <>
+                  <p className="truncate text-[30px] leading-tight font-bold">{data.news.title}</p>
+                  <p className="line-clamp-2 text-[18px] opacity-85">{firstParagraph(data.news.body)}</p>
+                </>
+              ) : (
+                <p className="text-[22px] font-medium opacity-85">Belum ada berita.</p>
+              )}
+            </section>
+            <section
+              aria-label="Transaksi terakhir"
+              className={cn("flex min-w-0 flex-1 flex-col gap-2 rounded-[20px] p-5", GLASS)}
+            >
+              <Label>Transaksi terakhir</Label>
+              {data.lastTrades.length === 0 ? (
+                <p className="text-[18px] font-medium opacity-85">Belum ada transaksi.</p>
+              ) : (
+                data.lastTrades.map((t) => (
+                  <div key={`${t.symbol}-${t.at}`} className="flex items-center gap-3">
+                    <p className="w-[60px] shrink-0 text-[18px] font-bold" style={{ color: LIME }}>
+                      {t.symbol}
+                    </p>
+                    <p className="tnum min-w-0 flex-1 truncate text-[18px] font-medium">
+                      <span className="font-semibold" style={{ color: t.side === "buy" ? LIME : DOWN }}>
+                        {t.side === "buy" ? "Beli" : "Jual"}
+                      </span>{" "}
+                      {formatNumber(t.qty)} unit @ {formatNumber(t.price)}
+                    </p>
+                    <p className="tnum shrink-0 text-[16px] opacity-75">{formatTimeWib(t.at)}</p>
+                  </div>
+                ))
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+    </DisplayStage>
+  );
+}
+
+function Label({ children }: { children: string }) {
+  return (
+    <p className="text-[16px] font-semibold tracking-[0.08em] uppercase" style={{ color: LIME }}>
+      {children}
+    </p>
   );
 }
 
@@ -246,8 +256,8 @@ function Change({ pct, extra, big }: { pct: number; extra?: string; big?: boolea
     <span
       className={cn(
         "tnum inline-flex w-fit items-center rounded-full font-bold",
-        big ? "px-3 py-1 text-[18px]" : "px-3 py-1 text-[13px]",
-        up ? "bg-ok/16 text-ok-text" : down ? "bg-bad/16 text-bad-text" : "bg-soft text-ink-muted",
+        big ? "px-3.5 py-1 text-[20px]" : "px-2.5 py-[3px] text-[14px]",
+        up ? "bg-[#befe74]/20 text-[#befe74]" : down ? "bg-[#ff8f8f]/20 text-[#ff8f8f]" : "bg-white/15",
       )}
     >
       {up ? "▲ " : down ? "▼ " : ""}
@@ -261,20 +271,20 @@ function Movers({ title, movers, empty }: { title: string; movers: Mover[]; empt
   return (
     <section
       aria-label={title}
-      className="border-line bg-card shadow-card rounded-panel flex flex-col gap-2.5 border px-6 py-5"
+      className={cn("flex flex-col gap-[10px] rounded-[20px] px-[22px] py-[18px]", GLASS)}
     >
-      <p className="text-brand-text text-[13px] font-semibold tracking-[0.12em] uppercase">{title}</p>
+      <Label>{title}</Label>
       {movers.length === 0 ? (
-        <p className="text-ink-muted py-4 text-[20px] font-medium">{empty}</p>
+        <p className="py-4 text-[20px] font-medium opacity-85">{empty}</p>
       ) : (
         movers.map((m) => (
-          <div key={m.symbol} className="bg-field rounded-row flex items-center gap-3.5 px-3 py-2">
-            <span className="rounded-control bg-primary text-on-primary grid h-11 w-[52px] shrink-0 place-items-center text-[15px] font-bold">
+          <div key={m.symbol} className="flex items-center gap-3.5 rounded-[14px] bg-white/12 px-3 py-2">
+            <span className="grid h-11 w-[56px] shrink-0 place-items-center rounded-[10px] bg-white text-[16px] font-bold text-[#0011fd]">
               {m.symbol}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-ink truncate text-[20px] leading-tight font-bold">{m.name}</p>
-              <p className="tnum text-ink-muted text-[15px]">{formatRupiah(m.price)}</p>
+              <p className="truncate text-[22px] leading-tight font-medium">{m.name}</p>
+              <p className="tnum text-[16px] leading-tight opacity-80">{formatRupiah(m.price)}</p>
             </div>
             <Change pct={m.pct} big />
           </div>

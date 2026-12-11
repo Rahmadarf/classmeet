@@ -268,3 +268,70 @@ input:-webkit-autofill:focus {
     background: var(--bg-2);
   }
 }
+
+/* Latar layar futsal (Figma "KLASEMEN FUTSAL TV"). Api: bentuk arsir dipotong jadi irisan vertikal 50 px; tiap irisan bergoyang (miring, memanjang, berkedip) dari dasar layar
+   dengan fase bergeser antar irisan, sehingga gelombang api merambat ke samping tanpa sambungan yang robek. Pita hijau/pink bergeser pelan berlawanan arah.
+   Hanya transform/opacity (jalan di GPU); prefers-reduced-motion mematikannya lewat aturan global di atas. */
+@keyframes futsal-flame {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1) skewX(-0.6deg);
+    opacity: 0.8;
+  }
+  30% {
+    transform: translateY(-5px) scaleY(1.04) skewX(0.45deg);
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(-2px) scaleY(1.01) skewX(0.65deg);
+    opacity: 0.88;
+  }
+  80% {
+    transform: translateY(-7px) scaleY(1.055) skewX(-0.4deg);
+    opacity: 1;
+  }
+}
+@keyframes futsal-sway {
+  from {
+    translate: -44px 0;
+  }
+  to {
+    translate: 44px 0;
+  }
+}
+.futsal-flame {
+  transform-origin: 50% 100%;
+  animation: futsal-flame 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.15s);
+}
+.futsal-sway-a {
+  animation: futsal-sway 22s ease-in-out infinite alternate;
+}
+.futsal-sway-b {
+  animation: futsal-sway 24s ease-in-out infinite alternate-reverse;
+}
+
+/* Pergantian layar futsal: dorong (push). Layar baru masuk dari kanan sementara yang lama keluar ke kiri; latar tetap diam.
+   Kurva ease-in-out kuat (pelan di awal, cepat di tengah, berhenti halus) seperti wipe/push siaran TV, tanpa overshoot. */
+@keyframes futsal-slide-in {
+  from {
+    translate: 100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes futsal-slide-out {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -100% 0;
+  }
+}
+.futsal-slide-in {
+  animation: futsal-slide-in 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.futsal-slide-out {
+  animation: futsal-slide-out 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+}

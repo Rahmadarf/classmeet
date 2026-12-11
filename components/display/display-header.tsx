@@ -1,4 +1,4 @@
-import { BrandMark } from "@/components/shell/brand-mark";
+import { DOWN, GLASS, LIME, LogoPill } from "@/components/display/display-stage";
 import { formatTimeWib } from "@/lib/money";
 import type { Game } from "@/lib/market/data";
 import { cn } from "@/lib/utils";
@@ -11,8 +11,9 @@ const STATE_PILL: Record<Game["state"], { text: string; tone: "ok" | "warn" }> =
 };
 
 /**
- * Bilah atas layar publik 1920×1080 (dipakai Display pasar dan Display berita): merek, peringatan terputus,
- * status pasar (titik + teks, bukan hanya warna), dan jam WIB (kosong sampai terukur di browser).
+ * Bilah atas layar publik 1920×1080 bergaya futsal (dipakai Display pasar dan Display berita): lambang di kapsul putih kiri atas, lalu di kanan atas
+ * peringatan terputus, status pasar (titik + teks di kapsul kaca, bukan hanya warna), dan jam WIB (kosong sampai terukur di browser).
+ * Judul besar layar dipasang oleh pemanggil (`BigTitle`).
  */
 export function DisplayHeader({
   state,
@@ -25,32 +26,31 @@ export function DisplayHeader({
 }) {
   const pill = state ? STATE_PILL[state] : null;
   return (
-    <header className="flex shrink-0 items-center gap-4">
-      <div className="flex items-center gap-3">
-        <BrandMark className="h-10" />
-        <p className="text-ink text-[24px] font-bold">CLASSMEET MARKET</p>
-      </div>
-      <div className="flex-1" />
-      {offline ? (
-        <span role="status" className="text-bad-text text-[18px] font-semibold">
-          Terputus, mencoba menyambung kembali…
-        </span>
-      ) : null}
-      {pill ? (
-        <span
-          className={cn(
-            "border-line bg-card inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[15px] font-bold tracking-[0.06em]",
-            pill.tone === "ok" ? "text-ok-text" : "text-accent-text",
-          )}
-        >
+    <>
+      <LogoPill />
+      <div className="absolute flex items-center gap-5" style={{ right: 40, top: 36 }}>
+        {offline ? (
+          <span role="status" className="text-[18px] font-semibold" style={{ color: DOWN }}>
+            Terputus, mencoba menyambung kembali…
+          </span>
+        ) : null}
+        {pill ? (
           <span
-            aria-hidden
-            className={cn("size-3 rounded-full", pill.tone === "ok" ? "bg-ok-text" : "bg-accent")}
-          />
-          {pill.text}
-        </span>
-      ) : null}
-      <p className="tnum text-ink text-[28px] font-bold">{now ? formatTimeWib(now) : ""}</p>
-    </header>
+            className={cn(
+              "inline-flex items-center gap-[10px] rounded-full px-5 py-2 text-[20px] font-semibold tracking-[0.06em]",
+              GLASS,
+            )}
+          >
+            <span
+              aria-hidden
+              className="size-3 rounded-full"
+              style={{ backgroundColor: pill.tone === "ok" ? LIME : "#fa9f1f" }}
+            />
+            {pill.text}
+          </span>
+        ) : null}
+        <p className="tnum text-[40px] leading-none font-bold">{now ? formatTimeWib(now) : ""}</p>
+      </div>
+    </>
   );
 }

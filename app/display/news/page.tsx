@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Display berita" };
 
 export default function DisplayNewsPage() {
   return (
-    <Suspense fallback={<div className="bg-page fixed inset-0" />}>
+    <Suspense fallback={<div className="fixed inset-0 bg-[#0011fd]" />}>
       <Content />
     </Suspense>
   );

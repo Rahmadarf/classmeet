@@ -150,6 +150,8 @@ Layout admin: **sidebar tetap** (§0.1) berisi menu di atas; tiap halaman memaka
 
 ### 2.4 Layar ruang publik (`display`)
 
+> **Gaya futsal (11 Des):** semua layar publik (Peringkat, Pasar, Berita, Daftar Pos, CTF, Remember Card, penutup "Game belum di mulai", futsal) kini memakai satu gaya: latar biru dengan pita dan api bergerak, panel kaca (`bg-black/40` + blur), judul Bebas Neue, teks Outfit, aksen lime `#befe74`, merah muda `#ff8f8f`, dan oranye `#fa9f1f`. Komponen bersama ada di `components/display/display-stage.tsx`. Keterangan "terang" dan "bernuansa terminal" di bawah (khususnya CTF) tidak berlaku lagi; yang tetap: panggung 1920×1080, hanya baca, status selalu berupa teks.
+
 > **Tambahan 17 Nov:** akun `display` juga mendapat layar **Display pasar** (indeks gabungan IHAI, indeks sektor, terbaik/terlemah, berita, transaksi terakhir; Figma `Layar publik — Display pasar`), bergilir dengan layar 5 tim teratas. Keduanya hanya baca. Tidak memuat saldo tim.
 
 Satu halaman penuh layar, tanpa interaksi, **tanpa bilah atas dan laci**. Peringkat memakai pola baris daftar yang diperbesar. **Badge peringkat 1–5 adalah kolom tersendiri yang tetap** (elemen terpisah dari kartu), dan **kartu tim di sebelah kanannya adalah daftar yang bergeser dengan animasi** saat urutan berubah; badge tidak ikut bergerak, jadi warnanya mengikuti posisi, bukan tim. Isi: nama acara dan **5 tim teratas** (kartu, §3.6). Tidak ada ticker berita, lencana pembekuan, maupun status pasar. Dimuat ulang tiap ±5 detik lewat `get_leaderboard()`. Saat leaderboard dibekukan, layar menampilkan snapshot beku tanpa penanda apa pun; saat disembunyikan (`leaderboard_hidden`), tampilkan layar tunggu bertema.

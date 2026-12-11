@@ -17,7 +17,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  */
 export default function DisplayJudiPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<div className="bg-page fixed inset-0" />}>
+    <Suspense fallback={<div className="fixed inset-0 bg-[#0011fd]" />}>
       <Content searchParams={searchParams} />
     </Suspense>
   );
