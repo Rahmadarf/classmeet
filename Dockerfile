@@ -18,6 +18,9 @@ ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY=""
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
     NEXT_PUBLIC_VAPID_PUBLIC_KEY=$NEXT_PUBLIC_VAPID_PUBLIC_KEY
+# scripts/seed-dev.ts dan seed-lib.test.ts mengimpor scripts/data/news-pool.json (isi berita: di-ignore git dan SFTP, tidak ada di server). `next build`
+# memeriksa tipe semua berkas **/*.ts, jadi tanpa berkas itu build gagal (TS2307). Keduanya alat laptop, bukan bagian aplikasi: dibuang bila datanya tidak ada.
+RUN [ -f scripts/data/news-pool.json ] || rm -f scripts/seed-dev.ts scripts/seed-lib.test.ts
 RUN npm run build
 
 FROM node:22-slim AS run

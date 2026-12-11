@@ -9,13 +9,22 @@ coverage
 **/*.log
 *.tsbuildinfo
 .DS_Store
+**/.DS_Store
 # rahasia: dibaca saat berjalan lewat env_file, bukan masuk image
 .env*
 !.env.example
+*.local.md
 KREDENSIAL.local.md
+LINK-PENJAGA.local.md
+*.pem
 scripts/.seed-output.local.json
 scripts/.qr-output.local
-# tidak dipakai aplikasi saat berjalan
+# tidak dipakai aplikasi saat berjalan (deploy memuat stack/ dan bundle/ berisi rahasia dan data)
 deploy
 docs
+assets
+*.md
 Dockerfile
+# skrip SQL/k6 hanya dipakai di laptop/server lewat psql; scripts/*.ts TETAP masuk (diperiksa tipenya oleh `next build`; scripts/copy-zxing-wasm.mjs dipakai prebuild)
+scripts/sql
+scripts/k6

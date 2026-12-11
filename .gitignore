@@ -56,8 +56,9 @@ next-env.d.ts
 /deploy/supabase/stack/
 /deploy/supabase/dump/
 
-# daftar kredensial lokal (kata sandi, PIN, pascode): JANGAN di-commit
+# daftar kredensial dan link masuk lokal (kata sandi, PIN, token): JANGAN di-commit
 /KREDENSIAL.local.md
+*.local.md
 
 # konfigurasi SFTP (memuat kata sandi server; jangan di-commit)
 /.vscode/sftp.json
@@ -70,4 +71,7 @@ next-env.d.ts
 /docs/14-kumpulan-berita.md
 /scripts/data/news-pool.json
 /scripts/data/news-pool.auto.json
-/LINK-PENJAGA.local.md
+
+# izin lokal agen (bukan untuk dibagikan) dan cadangan sunting (*.bak; .env* sudah tercakup di atas)
+/.claude/settings.local.json
+*.bak

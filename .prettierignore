@@ -7,3 +7,13 @@ deploy/supabase/stack
 deploy/supabase/dump
 scripts/data/news-pool.json
 docs/14-kumpulan-berita.md
+public/vendor
+public/sw.js
+.claude
+.impeccable
+.playwright-mcp
+coverage
+deploy/supabase/bundle
+scripts/data/news-pool.auto.json
+docs/berita-650
+*.local.md
