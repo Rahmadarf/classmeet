@@ -51,6 +51,18 @@ export const DEFAULT_POINTS: Record<CtfDifficulty, number> = {
 export type CtfScoring = { decayPct: number; floorPct: number; firstBloodPct: number };
 export const DEFAULT_SCORING: CtfScoring = { decayPct: 8, floorPct: 50, firstBloodPct: 20 };
 
+
+/** Panjang minimum flag isian yang aman dari tebakan beruntun (jawaban 3 digit tertebak dalam menit). */
+export const MIN_FLAG_LENGTH = 6;
+
+/** Flag (tanpa pembungkus FLAG{...}) yang lebih pendek dari batas aman; dipakai peringatan non-blokir di builder admin. */
+export function shortFlags(flags: string[], min = MIN_FLAG_LENGTH): string[] {
+  return flags.filter((f) => {
+    const m = /^flag\{(.*)\}$/i.exec(f.trim());
+    return (m ? m[1] : f).trim().length < min;
+  });
+}
+
 /**
  * Poin (sebelum penalti hint) untuk solve berikutnya bila `priorSolves` tim sudah solve. Challenge `final` tidak turun.
  * Cermin `ctf_dynamic_points` di scripts/sql/ctf.sql: aritmetika bilangan bulat, dibulatkan ke atas pada .5, supaya
@@ -98,6 +110,8 @@ export type CtfClock = {
   /** Keadaan efektif: `open` yang waktunya habis sudah `finished`. */
   state: CtfState;
   rawState: CtfState;
+  /** Awal putaran (null saat setup/setelah reset); dipakai sebagai kunci penyimpanan lokal supaya riwayat putaran lama tidak ikut. */
+  startedAt: string | null;
   elapsedSec: number;
   totalSec: number;
   remainingSec: number;

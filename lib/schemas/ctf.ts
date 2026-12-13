@@ -38,6 +38,9 @@ export const reportEventSchema = z.object({
     "copy",
     "paste",
     "offline",
+    "bot_input",
+    "bot_click",
+    "webdriver",
   ]),
   durationMs: z.number().int().min(0).max(86_400_000).optional(),
 });

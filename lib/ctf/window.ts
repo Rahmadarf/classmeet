@@ -89,6 +89,40 @@ export function winReducer(s: WinSet, a: WinAction): WinSet {
 
 export const rectKey = (id: string) => `ctf-win:${id}`;
 
+export const SHELL_KEY = "ctf-shell";
+const WIN_PREFIX = "ctf-win:";
+
+/**
+ * Cakupan riwayat terminal: tim + awal putaran. Riwayat hanya dipakai lagi bila cakupannya sama, jadi transkrip dry-run,
+ * tim lain di perangkat yang sama, atau putaran sebelum `admin_ctf_reset` tidak pernah tampil. Null (belum mulai atau tim
+ * tak dikenal) = jangan simpan dan jangan pulihkan apa pun.
+ */
+export function ctfStorageScope(teamId: string | null, startedAt: string | null): string | null {
+  return teamId && startedAt ? `${teamId}@${startedAt}` : null;
+}
+
+/** Kunci penyimpanan riwayat untuk satu cakupan. */
+export const shellKey = (scope: string) => `${SHELL_KEY}:${scope}`;
+
+/**
+ * Hapus riwayat terminal dan posisi window CTF dari sessionStorage (Keluar, scan tim lain, belum mulai). `keep` = kunci
+ * riwayat yang dipertahankan (cakupan yang sedang berlaku); riwayat cakupan lain tetap dibuang.
+ */
+export function clearCtfSessionStorage(storage?: Pick<Storage, "length" | "key" | "removeItem">, keep?: string): void {
+  try {
+    const st = storage ?? window.sessionStorage;
+    const doomed: string[] = [];
+    for (let i = 0; i < st.length; i++) {
+      const k = st.key(i);
+      if (k && k !== keep && (k === SHELL_KEY || k.startsWith(`${SHELL_KEY}:`) || (!keep && k.startsWith(WIN_PREFIX))))
+        doomed.push(k);
+    }
+    for (const k of doomed) st.removeItem(k);
+  } catch {
+    // sessionStorage tidak tersedia: tidak ada yang perlu dibersihkan
+  }
+}
+
 /** Baca ukuran/posisi tersimpan; null bila rusak atau bukan angka. */
 export function parseRect(raw: string | null): Rect | null {
   if (!raw) return null;

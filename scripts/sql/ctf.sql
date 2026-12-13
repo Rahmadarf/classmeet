@@ -274,7 +274,7 @@ begin
 
   return jsonb_build_object(
     'state', v_state, 'raw_state', e.state, 'elapsed_sec', v_el, 'total_sec', v_total,
-    'remaining_sec', greatest(v_total - v_el, 0),
+    'remaining_sec', greatest(v_total - v_el, 0), 'started_at', e.started_at,
     'server_now_ms', floor(extract(epoch from clock_timestamp()) * 1000)::bigint,
     'phase', v_phase, 'phases', v_phases,
     'frozen', e.scoreboard_frozen_at is not null, 'frozen_at', e.scoreboard_frozen_at,
@@ -1221,6 +1221,7 @@ declare
   v_pen   int;
   v_pts   int;
   v_n     int;
+  v_last  timestamptz;
   v_row   ctf_solves;
   e       ctf_event;
   v_prior int;
@@ -1250,6 +1251,15 @@ begin
   select count(*) into v_n from ctf_submissions
    where team_id = v_uid and challenge_id = p_challenge and created_at > now() - interval '15 seconds';
   if v_n >= 5 then raise exception 'rate_limited'; end if;
+
+  -- Anti tebak-tebakan (jawaban pendek/angka): 10 jawaban salah dalam 10 menit pada satu soal mengunci soal itu sampai 60 detik
+  -- sejak salah terakhir (kiriman apa pun ditolak sebelum dinilai, termasuk yang benar). Selain itu maks 60 kiriman per 5 menit
+  -- per tim lintas soal. Kiriman yang ditolak tidak dicatat, jadi penolakan tidak memperpanjang kunci.
+  select count(*), max(created_at) into v_n, v_last from ctf_submissions
+   where team_id = v_uid and challenge_id = p_challenge and not is_correct and created_at > now() - interval '10 minutes';
+  if v_n >= 10 and v_last > now() - interval '60 seconds' then raise exception 'ctf_cooldown'; end if;
+  select count(*) into v_n from ctf_submissions where team_id = v_uid and created_at > now() - interval '5 minutes';
+  if v_n >= 60 then raise exception 'rate_limited'; end if;
 
   v_ok := exists (select 1 from ctf_challenge_flags f where f.challenge_id = p_challenge and ctf_norm(f.flag) = ctf_norm(v_ans));
   insert into ctf_submissions (team_id, challenge_id, answer, is_correct) values (v_uid, p_challenge, v_ans, v_ok);

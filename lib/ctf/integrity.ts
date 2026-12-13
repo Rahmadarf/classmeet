@@ -14,7 +14,15 @@ export const MODE_LABEL: Record<IntegrityMode, string> = {
 
 /** Kejadian yang dilaporkan peramban. `other_device` hanya dicatat server (lewat detak), tidak dilaporkan klien. */
 export type ViolationKind = "tab_hidden" | "window_blur" | "fullscreen_exit" | "second_tab";
-export type LogKind = "reload" | "copy" | "paste" | "offline";
+export type LogKind =
+  | "reload"
+  | "copy"
+  | "paste"
+  | "offline"
+  // Sinyal otomatisasi (agen peramban/skrip): hanya dicatat, tidak pernah memotong poin.
+  | "bot_input"
+  | "bot_click"
+  | "webdriver";
 export type ReportKind = ViolationKind | LogKind;
 export type EventKind = ReportKind | "other_device";
 
@@ -28,7 +36,27 @@ export const KIND_LABEL: Record<EventKind, string> = {
   copy: "Salin",
   paste: "Tempel",
   offline: "Koneksi terputus",
+  bot_input: "Teks masuk sekaligus (dugaan otomatisasi)",
+  bot_click: "Klik tanpa gerak mouse (dugaan otomatisasi)",
+  webdriver: "Peramban dikendalikan otomatisasi",
 };
+
+/** Teks panjang masuk lewat satu event `input` (bukan ketikan, tempel, atau IME): ciri agen/skrip yang menyisipkan teks. */
+export const BULK_INPUT_MIN = 12;
+export function isBulkInsert(inputType: string | undefined, data: string | null | undefined): boolean {
+  return inputType === "insertText" && (data?.length ?? 0) >= BULK_INPUT_MIN;
+}
+
+/** Klik mouse yang mendarat jauh dari posisi gerak terakhir (tanpa `pointermove` di antaranya): ciri klik yang "melompat". */
+export const TELEPORT_PX = 40;
+export function isTeleportClick(
+  last: { x: number; y: number } | null,
+  at: { x: number; y: number },
+  pointerType: string,
+): boolean {
+  if (pointerType !== "mouse" || !last) return false;
+  return Math.hypot(at.x - last.x, at.y - last.y) > TELEPORT_PX;
+}
 
 /** Keadaan integritas tim (ctf_integrity_get / ctf_heartbeat). */
 export type IntegrityState = {

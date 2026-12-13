@@ -98,6 +98,7 @@ const CTF: CtfDisplayData = {
   clock: {
     state: "open",
     rawState: "open",
+    startedAt: null,
     elapsedSec: 2_400,
     totalSec: 7_200,
     remainingSec: 4_800,

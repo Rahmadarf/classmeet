@@ -3,6 +3,8 @@ import {
   awayKind,
   describeSchedule,
   guardEnabled,
+  isBulkInsert,
+  isTeleportClick,
   logoutLocked,
   monitoring,
   newEventKey,
@@ -137,5 +139,23 @@ describe("parseSteps", () => {
     expect(parseSteps("10, x")).toBeNull();
     expect(parseSteps("1,2,3,4,5,6,7,8,9,10,11")).toBeNull();
     expect(parseSteps("1,2,3,4,5,6,7,8,9,10")).toHaveLength(10);
+  });
+});
+
+describe("sinyal otomatisasi", () => {
+  it("isBulkInsert: hanya insertText panjang", () => {
+    expect(isBulkInsert("insertText", "a")).toBe(false);
+    expect(isBulkInsert("insertText", "flag FLAG{abc}")).toBe(true);
+    expect(isBulkInsert("insertCompositionText", "x".repeat(30))).toBe(false);
+    expect(isBulkInsert("insertFromPaste", "x".repeat(30))).toBe(false);
+    expect(isBulkInsert("insertText", null)).toBe(false);
+    expect(isBulkInsert(undefined, "x".repeat(30))).toBe(false);
+  });
+  it("isTeleportClick: mouse yang mendarat jauh dari gerak terakhir", () => {
+    expect(isTeleportClick({ x: 100, y: 100 }, { x: 105, y: 102 }, "mouse")).toBe(false);
+    expect(isTeleportClick({ x: 100, y: 100 }, { x: 400, y: 300 }, "mouse")).toBe(true);
+    expect(isTeleportClick(null, { x: 400, y: 300 }, "mouse")).toBe(false);
+    expect(isTeleportClick({ x: 0, y: 0 }, { x: 400, y: 300 }, "touch")).toBe(false);
+    expect(isTeleportClick({ x: 0, y: 0 }, { x: 400, y: 300 }, "pen")).toBe(false);
   });
 });

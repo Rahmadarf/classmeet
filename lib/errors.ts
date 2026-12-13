@@ -49,6 +49,7 @@ const MESSAGES: Record<string, string> = {
   invalid_description: "Deskripsi 10–5000 huruf.",
   invalid_link: "Isi minimal satu link (maksimal 2000 karakter).",
   // CTF (scripts/sql/ctf.sql). `rate_limited` dipakai bersama di atas.
+  ctf_cooldown: "Terlalu banyak tebakan salah di soal ini. Tunggu 1 menit, lalu pikirkan lagi jawabannya.",
   ctf_not_started: "Kompetisi CTF belum dimulai.",
   ctf_paused: "Kompetisi sedang dijeda. Tunggu panitia melanjutkan.",
   ctf_finished: "Kompetisi CTF sudah selesai.",

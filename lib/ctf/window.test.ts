@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { clampRect, defaultRect, emptyWinSet, MAP_ID, MAX_WINDOWS, parseRect, winReducer, type WinSet } from "./window";
+import {
+  clampRect,
+  clearCtfSessionStorage,
+  ctfStorageScope,
+  defaultRect,
+  emptyWinSet,
+  MAP_ID,
+  MAX_WINDOWS,
+  parseRect,
+  rectKey,
+  shellKey,
+  winReducer,
+  type WinSet,
+} from "./window";
 
 const b = { w: 1000, h: 600 };
 const r = { x: 10, y: 10, w: 400, h: 300 };
@@ -100,5 +113,50 @@ describe("parseRect", () => {
     expect(parseRect(null)).toBeNull();
     expect(parseRect("{")).toBeNull();
     expect(parseRect('{"x":"1","y":2,"w":3,"h":4}')).toBeNull();
+  });
+});
+
+describe("cakupan penyimpanan", () => {
+  it("butuh tim dan awal putaran", () => {
+    expect(ctfStorageScope("t1", "2026-11-27T01:00:00Z")).toBe("t1@2026-11-27T01:00:00Z");
+    expect(ctfStorageScope(null, "x")).toBeNull();
+    expect(ctfStorageScope("t1", null)).toBeNull();
+  });
+  it("kunci riwayat berbeda per cakupan", () => {
+    expect(shellKey("a")).not.toBe(shellKey("b"));
+  });
+  it("clearCtfSessionStorage hanya menghapus kunci CTF", () => {
+    const m = new Map<string, string>([
+      ["ctf-shell", "1"],
+      [shellKey("t@x"), "2"],
+      [rectKey("c1"), "3"],
+      ["lain", "4"],
+    ]);
+    const st = {
+      get length() {
+        return m.size;
+      },
+      key: (i: number) => [...m.keys()][i] ?? null,
+      removeItem: (k: string) => void m.delete(k),
+    };
+    clearCtfSessionStorage(st);
+    expect([...m.keys()]).toEqual(["lain"]);
+  });
+  it("dengan keep: riwayat cakupan lain dibuang, cakupan aktif dan posisi window tetap", () => {
+    const m = new Map<string, string>([
+      ["ctf-shell", "lama"],
+      [shellKey("t@lama"), "2"],
+      [shellKey("t@baru"), "3"],
+      [rectKey("c1"), "4"],
+    ]);
+    const st = {
+      get length() {
+        return m.size;
+      },
+      key: (i: number) => [...m.keys()][i] ?? null,
+      removeItem: (k: string) => void m.delete(k),
+    };
+    clearCtfSessionStorage(st, shellKey("t@baru"));
+    expect([...m.keys()].sort()).toEqual([rectKey("c1"), shellKey("t@baru")].sort());
   });
 });

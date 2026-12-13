@@ -71,6 +71,7 @@ export function mapClock(j: Json): CtfClock {
   return {
     state: str(o.state) as CtfState,
     rawState: str(o.raw_state) as CtfState,
+    startedAt: strOrNull(o.started_at),
     elapsedSec: int(o.elapsed_sec),
     totalSec: int(o.total_sec),
     remainingSec: int(o.remaining_sec),

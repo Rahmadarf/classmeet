@@ -181,6 +181,21 @@ begin
   perform pg_temp.ok(v_n = 5, 'semua percobaan salah tercatat (5), yang ditolak laju tidak');
   delete from ctf_submissions where team_id = c_a;  -- lewati jeda laju untuk uji berikutnya
 
+  -- ---- jeda tebakan beruntun: 10 salah / 10 menit mengunci soal 60 dtk; 60 kiriman / 5 menit lintas soal ----
+  insert into ctf_submissions (team_id, challenge_id, answer, is_correct, created_at)
+    select c_a, ch_a, 'g' || g, false, now() - interval '30 seconds' from generate_series(1, 10) g;
+  perform pg_temp.expect_err(format($q$select public.ctf_submit_flag(%L, 'number_32')$q$, ch_a), 'ctf_cooldown');
+  select count(*) into v_n from ctf_submissions where team_id = c_a;
+  perform pg_temp.ok(v_n = 10 and pg_temp.score(c_a) = 0, 'kunci tebakan: kiriman (bahkan yang benar) ditolak dan tidak dicatat');
+  update ctf_submissions set created_at = now() - interval '90 seconds' where team_id = c_a;
+  r := public.ctf_submit_flag(ch_a, 'zz');
+  perform pg_temp.ok(r->>'result' = 'incorrect', 'kunci tebakan lepas 60 detik sesudah salah terakhir');
+  delete from ctf_submissions where team_id = c_a;  -- pisahkan dari kunci tebakan: uji batas 60 kiriman / 5 menit saja
+  insert into ctf_submissions (team_id, challenge_id, answer, is_correct, created_at)
+    select c_a, ch_a, 'h' || g, false, now() - interval '3 minutes' from generate_series(1, 60) g;
+  perform pg_temp.expect_err(format($q$select public.ctf_submit_flag(%L, 'number_32')$q$, ch_a), 'rate_limited');
+  delete from ctf_submissions where team_id = c_a;
+
   r := public.ctf_submit_flag(ch_a, 'number_32');
   perform pg_temp.ok(r->>'result' = 'correct' and (r->>'points_awarded')::int = 120 and (r->>'hint_penalty')::int = 0
                      and (r->>'bonus_points')::int = 20 and (r->>'first_blood')::boolean and (r->>'solve_rank')::int = 1,

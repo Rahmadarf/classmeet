@@ -30,6 +30,8 @@ import {
   firstBloodBonus,
   KIND_KEYS,
   KIND_LABEL,
+  MIN_FLAG_LENGTH,
+  shortFlags,
   STATUS_LABEL,
   type AdminChallengeDetail,
   type CtfCategory,
@@ -641,6 +643,12 @@ export function CtfBuilder({
           autoComplete="off"
           spellCheck={false}
         />
+        {kind !== "choice" && shortFlags(lines(flags)).length > 0 ? (
+          <p role="status" className="text-warn-text mt-2 text-sm">
+            Flag terlalu pendek ({shortFlags(lines(flags)).join(", ")}): mudah ditebak berulang-ulang. Pakai minimal{" "}
+            {MIN_FLAG_LENGTH} karakter atau bentuk FLAG{"{...}"} yang panjang.
+          </p>
+        ) : null}
         {initial ? (
           <div className="mt-4 flex flex-col gap-2">
             <p className="text-ink-muted text-base font-medium">

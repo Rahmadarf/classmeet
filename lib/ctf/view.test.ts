@@ -10,6 +10,7 @@ import {
   formatClock,
   groupByPhase,
   hintConfirmText,
+  shortFlags,
   isAllowedAttachmentUrl,
   layoutMap,
   leaderboardCsv,
@@ -25,6 +26,7 @@ import {
 const clock = (over: Partial<CtfClock> = {}): CtfClock => ({
   state: "open",
   rawState: "open",
+  startedAt: null,
   elapsedSec: 600,
   totalSec: 10800,
   remainingSec: 10200,
@@ -240,5 +242,12 @@ describe("soal berantai", () => {
   it("baris feed", () => {
     expect(activityLine({ team: "Tim 3", challenge: "Kode Biner", pointsAwarded: 120, firstBlood: true })).toBe(`Tim 3 FIRST BLOOD "Kode Biner" (+120)`);
     expect(activityLine({ team: "Tim 3", challenge: "Kode Biner", pointsAwarded: 92, firstBlood: false })).toBe(`Tim 3 menembus "Kode Biner" (+92)`);
+  });
+});
+
+describe("shortFlags", () => {
+  it("menandai jawaban pendek, mengabaikan pembungkus FLAG{}", () => {
+    expect(shortFlags(["598", "FLAG{62}", "FLAG{GERBANG_TERBUKA}", "panjang sekali"])).toEqual(["598", "FLAG{62}"]);
+    expect(shortFlags(["abcdef"])).toEqual([]);
   });
 });

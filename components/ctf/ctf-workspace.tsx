@@ -31,11 +31,14 @@ import {
 import { activityLine, layoutMap, lockMessage, outcomeMessage } from "@/lib/ctf/view";
 import { terminalPrompt, TERMINAL_COMMAND_NAMES, type TerminalConfig } from "@/lib/ctf/terminal";
 import {
+  clearCtfSessionStorage,
+  ctfStorageScope,
   defaultRect,
   emptyWinSet,
   MAP_ID,
   parseRect,
   rectKey,
+  shellKey,
   winReducer,
   type Bounds,
   type Rect,
@@ -49,7 +52,6 @@ import { cn } from "@/lib/utils";
 const POLL_MS = 8_000;
 const MAX_ENTRIES = 120;
 const MAX_HISTORY = 100;
-const STORAGE_KEY = "ctf-shell";
 const FALLBACK_BOUNDS: Bounds = { w: 1000, h: 600 };
 
 type Saved = { entries: SurfaceEntry[]; history: string[]; cwds: Record<string, string> };
@@ -58,9 +60,10 @@ type Tab = "terminal" | "soal" | "info";
 
 const noopSubscribe = () => () => {};
 
-function readSaved(): Saved | null {
+function readSaved(scope: string | null): Saved | null {
+  if (!scope) return null; // belum mulai atau tim tak dikenal: tidak ada riwayat yang boleh dipulihkan
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(shellKey(scope));
     if (!raw) return null;
     const s = JSON.parse(raw) as Partial<Saved>;
     return {
@@ -157,7 +160,11 @@ export function CtfWorkspace({
     () => true,
     () => false,
   );
-  const saved = useMemo(() => (client ? readSaved() : null), [client]);
+  const scope = ctfStorageScope(
+    initial.leaderboard.find((r) => r.isMe)?.teamId ?? null,
+    initial.clock.startedAt,
+  );
+  const saved = useMemo(() => (client ? readSaved(scope) : null), [client, scope]);
   if (!client) {
     return (
       <div role="status" aria-label="Memuat terminal" className="bg-field h-full min-h-[320px] w-full" />
@@ -199,6 +206,19 @@ function Workspace({
   const [cwds, setCwds] = useState<Record<string, string>>(saved?.cwds ?? {});
   const [conn, setConn] = useState<Conn | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Cakupan riwayat mengikuti jam langsung: putaran baru atau reset oleh panitia mengosongkan log di layar (bukan hanya di storage).
+  const scope = ctfStorageScope(meId, clock.startedAt);
+  const [seenScope, setSeenScope] = useState(scope);
+  if (seenScope !== scope) {
+    setSeenScope(scope);
+    if (seenScope !== null) {
+      setEntries(append([], [{ prompt: "", line: "", output: bootText(data.announcements), tone: "info" }]));
+      setHistory([]);
+      setCwds({});
+      setConn(null);
+    }
+  }
   const [tab, setTab] = useState<Tab>("terminal");
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -210,10 +230,16 @@ function Workspace({
     () => true,
   );
 
+  // Buang riwayat putaran/tim lain (atau semuanya bila belum mulai) begitu workspace tampil.
   useEffect(() => {
+    clearCtfSessionStorage(undefined, scope ? shellKey(scope) : undefined);
+  }, [scope]);
+
+  useEffect(() => {
+    if (!scope) return; // belum mulai: jangan menyimpan apa pun
     try {
       window.sessionStorage.setItem(
-        STORAGE_KEY,
+        shellKey(scope),
         JSON.stringify({
           entries: entries.slice(-MAX_ENTRIES),
           history: history.slice(-MAX_HISTORY),
@@ -223,7 +249,7 @@ function Workspace({
     } catch {
       // abaikan: penyimpanan penuh atau dimatikan
     }
-  }, [entries, history, cwds]);
+  }, [entries, history, cwds, scope]);
 
   // Pengumuman dan solve tim lain yang baru muncul sebagai baris di log (dibandingkan saat render, tanpa efek).
   const [seen, setSeen] = useState(() => ({

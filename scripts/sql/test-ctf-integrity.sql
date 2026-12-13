@@ -130,6 +130,10 @@ begin
   perform pg_temp.ok((r->>'recorded')::boolean and not (r->>'counted')::boolean and not (r->>'merged')::boolean, 'salin: dicatat saja');
   r := public.ctf_report_event('kunci-uji-offl', 'offline', 1500);
   r := public.ctf_report_event('kunci-uji-rlod', 'reload');
+  r := public.ctf_report_event('kunci-uji-bot1', 'bot_input');
+  perform pg_temp.ok((r->>'recorded')::boolean and not (r->>'counted')::boolean, 'sinyal otomatisasi (bot_input): dicatat saja');
+  r := public.ctf_report_event('kunci-uji-bot2', 'bot_click');
+  r := public.ctf_report_event('kunci-uji-bot3', 'webdriver');
   perform pg_temp.ok(pg_temp.score(c_a) = 1275 and public.ctf_integrity_violations(c_a) = 6, 'jenis dicatat saja tidak memotong atau menambah hitungan');
 
   -- ---- skor boleh minus, tanpa batas bawah ----

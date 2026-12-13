@@ -62,6 +62,7 @@ describe("mapRpcError: CTF", () => {
     ["challenge_has_solves", "Flag"],
     ["no_flag", "flag"],
     ["rate_limited", "Terlalu banyak"],
+    ["ctf_cooldown", "tebakan"],
   ])("%s dipetakan ke pesan Indonesia", (code, fragment) => {
     const m = mapRpcError({ message: code });
     expect(m.code).toBe(code);

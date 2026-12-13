@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useLogoutLocked } from "@/components/ctf/ctf-guard";
 import { Button } from "@/components/ui/button";
+import { clearCtfSessionStorage } from "@/lib/ctf/window";
 import { createClient } from "@/lib/supabase/client";
 
 /**
@@ -27,6 +28,7 @@ export function CtfLogoutButton({
       loadingText="Keluar…"
       onClick={async () => {
         setBusy(true);
+        clearCtfSessionStorage();
         try {
           await createClient().auth.signOut({ scope: "local" });
         } catch {

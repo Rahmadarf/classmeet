@@ -23,6 +23,7 @@ function fakeClient(results: Record<string, RpcResult>) {
 const clockJson: Json = {
   state: "open",
   raw_state: "open",
+  started_at: "2026-11-27T01:00:00Z",
   elapsed_sec: 120,
   total_sec: 10800,
   remaining_sec: 10680,
@@ -40,6 +41,7 @@ describe("pemetaan jam", () => {
     const c = mapClock(clockJson);
     expect(c.state).toBe("open");
     expect(c.remainingSec).toBe(10680);
+    expect(c.startedAt).toBe("2026-11-27T01:00:00Z");
     expect(c.phase).toEqual({ id: 1, name: "Warm-up", hintsFree: true, endsInSec: 1680 });
     expect(c.phases[0]).toMatchObject({ durationMin: 30, hintsFree: true });
     expect(c.me).toEqual({ rank: 3, score: 100, solved: 1 });
@@ -54,6 +56,7 @@ describe("pemetaan jam", () => {
     expect(c.elapsedSec).toBe(0);
     expect(c.frozen).toBe(false);
     expect(c.frozenAt).toBeNull();
+    expect(c.startedAt).toBeNull();
     expect(c.scoring).toEqual({ decayPct: 8, floorPct: 50, firstBloodPct: 20 });
   });
 });

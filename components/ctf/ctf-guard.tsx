@@ -15,6 +15,8 @@ import { AwayScreen, GateScreen } from "@/components/ctf/ctf-guard-screens";
 import {
   awayKind,
   guardEnabled,
+  isBulkInsert,
+  isTeleportClick,
   KIND_LABEL,
   logoutLocked,
   monitoring,
@@ -36,7 +38,7 @@ import {
  *   - layar masuk "Mode ujian" menutup halaman sampai peserta menekan Mulai (gestur untuk meminta layar penuh);
  *   - satu kepergian (tab disembunyikan, window kehilangan fokus >1,5 dtk, atau keluar layar penuh) = satu laporan, lalu layar
  *     penghalang menampilkan hasilnya dan tombol kembali;
- *   - tab kedua (BroadcastChannel), salin/tempel, dan offline dicatat; menu klik kanan dan pintasan devtools dinonaktifkan;
+ *   - tab kedua (BroadcastChannel), salin/tempel, offline, dan sinyal otomatisasi (teks masuk sekaligus, klik tanpa gerak mouse, webdriver) dicatat; menu klik kanan dan pintasan devtools dinonaktifkan;
  *   - tombol Keluar disembunyikan (mode ketat) lewat `useLogoutLocked`.
  * Detak ±20 detik mendaftarkan perangkat utama dan memperbarui mode/jadwal dari server. Mode `off` membuat semuanya tidak aktif.
  */
@@ -310,6 +312,20 @@ export function CtfGuard({
     const onCopy = () => logOnce("copy");
     const onPaste = () => logOnce("paste");
     const onOffline = () => logOnce("offline");
+    // Sinyal otomatisasi (hanya dicatat): teks panjang masuk sekaligus, klik yang melompat tanpa gerak mouse, peramban webdriver.
+    if (navigator.webdriver === true) logOnce("webdriver");
+    let lastPointer: { x: number; y: number } | null = null;
+    const onPointerMove = (e: PointerEvent) => {
+      lastPointer = { x: e.clientX, y: e.clientY };
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (isTeleportClick(lastPointer, { x: e.clientX, y: e.clientY }, e.pointerType)) logOnce("bot_click");
+      lastPointer = { x: e.clientX, y: e.clientY };
+    };
+    const onInput = (e: Event) => {
+      const ie = e as InputEvent;
+      if (isBulkInsert(ie.inputType, ie.data)) logOnce("bot_input");
+    };
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!locked) return;
       e.preventDefault();
@@ -319,6 +335,9 @@ export function CtfGuard({
     document.addEventListener("keydown", onKey);
     document.addEventListener("copy", onCopy);
     document.addEventListener("paste", onPaste);
+    document.addEventListener("pointermove", onPointerMove, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("input", onInput, true);
     window.addEventListener("offline", onOffline);
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
@@ -326,6 +345,9 @@ export function CtfGuard({
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("copy", onCopy);
       document.removeEventListener("paste", onPaste);
+      document.removeEventListener("pointermove", onPointerMove, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("input", onInput, true);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };

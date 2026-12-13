@@ -281,6 +281,7 @@ function clock(over: Partial<CtfClock> = {}): CtfClock {
   return {
     state: "open",
     rawState: "open",
+    startedAt: null,
     elapsedSec: 0,
     totalSec: 7200,
     remainingSec: 3600,

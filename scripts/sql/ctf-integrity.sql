@@ -45,7 +45,7 @@ create table if not exists public.ctf_integrity_events (
   team_id       uuid not null references public.teams (id) on delete cascade,
   event_key     text not null check (char_length(event_key) between 8 and 80),
   kind          text not null check (kind in ('tab_hidden', 'window_blur', 'fullscreen_exit', 'second_tab', 'other_device',
-                                              'reload', 'copy', 'paste', 'offline')),
+                                              'reload', 'copy', 'paste', 'offline', 'bot_input', 'bot_click', 'webdriver')),
   duration_ms   int check (duration_ms is null or duration_ms between 0 and 86400000),
   n             int check (n is null or n >= 1),   -- nomor pelanggaran; null = tidak dihitung (dicatat atau digabung)
   penalty       int not null default 0 check (penalty >= 0),  -- poin yang benar-benar dipotong
@@ -57,6 +57,21 @@ create table if not exists public.ctf_integrity_events (
   created_at    timestamptz not null default now(),
   unique (team_id, event_key)
 );
+
+-- Tabel lama (sebelum sinyal otomatisasi) punya daftar kind yang lebih pendek: perbarui batasannya (idempoten).
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid = 'public.ctf_integrity_events'::regclass and contype = 'c'
+       and pg_get_constraintdef(oid) like '%bot_input%'
+  ) then
+    alter table public.ctf_integrity_events drop constraint if exists ctf_integrity_events_kind_check;
+    alter table public.ctf_integrity_events add constraint ctf_integrity_events_kind_check
+      check (kind in ('tab_hidden', 'window_blur', 'fullscreen_exit', 'second_tab', 'other_device',
+                      'reload', 'copy', 'paste', 'offline', 'bot_input', 'bot_click', 'webdriver'));
+  end if;
+end $$;
 create index if not exists ctf_integrity_events_team_idx on public.ctf_integrity_events (team_id, created_at desc);
 create index if not exists ctf_integrity_events_time_idx on public.ctf_integrity_events (created_at desc);
 
@@ -94,6 +109,9 @@ as $$
     when 'copy'            then 'salin'
     when 'paste'           then 'tempel'
     when 'offline'         then 'koneksi terputus'
+    when 'bot_input'       then 'teks masuk sekaligus (dugaan otomatisasi)'
+    when 'bot_click'       then 'klik tanpa gerak mouse (dugaan otomatisasi)'
+    when 'webdriver'       then 'peramban dikendalikan otomatisasi'
     else p_kind
   end
 $$;
@@ -205,7 +223,8 @@ as $$
 begin
   if app_role() is distinct from 'team' then raise exception 'forbidden'; end if;
   if p_key is null or char_length(p_key) not between 8 and 80
-     or p_kind is null or p_kind not in ('tab_hidden', 'window_blur', 'fullscreen_exit', 'second_tab', 'reload', 'copy', 'paste', 'offline')
+     or p_kind is null or p_kind not in ('tab_hidden', 'window_blur', 'fullscreen_exit', 'second_tab', 'reload', 'copy', 'paste', 'offline',
+                          'bot_input', 'bot_click', 'webdriver')
      or (p_duration_ms is not null and p_duration_ms not between 0 and 86400000) then
     raise exception 'invalid_input';
   end if;
