@@ -29,6 +29,14 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0
+# Suara berita (docs/27-tts-berita.md): aplikasi memanggil perintah `edge-tts` (paket Python, memakai layanan suara Microsoft Edge; butuh internet saat
+# bagian berita BARU dibacakan, hasilnya disimpan di cache). Tanpa ini aplikasi tetap jalan; berita hanya ditandai chime.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-venv \
+ && python3 -m venv /opt/edge-tts \
+ && /opt/edge-tts/bin/pip install --no-cache-dir edge-tts \
+ && rm -rf /var/lib/apt/lists/*
+ENV EDGE_TTS_BIN=/opt/edge-tts/bin/edge-tts
 # node_modules ikut (lib/admin/qr-png.ts membaca wasm dari node_modules saat berjalan).
 COPY --from=build --chown=node:node /app ./
 USER node

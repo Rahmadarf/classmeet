@@ -75,3 +75,7 @@ next-env.d.ts
 # izin lokal agen (bukan untuk dibagikan) dan cadangan sunting (*.bak; .env* sudah tercakup di atas)
 /.claude/settings.local.json
 *.bak
+
+# TTS berita (edge-tts): venv Python lokal dan cache audio
+/.tts-venv/
+/.tts-cache/
